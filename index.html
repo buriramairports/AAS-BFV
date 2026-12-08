@@ -5332,8 +5332,10 @@ function refreshHomeData(isSilent = false) {
         {
             title: 'รายงานและประวัติ',
             items: [
-                { id: 'reports', icon: 'file-spreadsheet', label: 'รายงาน / ประวัติ', r: ['admin'] }
-            ]
+        		{ id: 'reports', icon: 'file-spreadsheet', label: 'รายงาน / ประวัติ', r: ['admin'] },
+        		// >>> เพิ่มเมนูนี้เข้าไป <<<
+        		{ id: 'openPatrolSystem', icon: 'shield-alert', label: 'ระบบตรวจความปลอดภัย (ลาดตระเวน)', r: ['admin'] }
+    		]
         },
         {
             title: 'ดูแลระบบ',
@@ -5427,7 +5429,11 @@ function navigateTo(p){
     }
     else if(p === 'manageTypeVehicles') {
         renderTypeVehiclesTable();
-    }
+    }else if (p === 'openPatrolSystem') {
+    // เปิดระบบลาดตระเวนในแท็บใหม่
+    window.open('?page=patrol', '_blank');
+    return;
+	}
 }
     function toggleSidebar(show=true){ document.getElementById('sidebar').classList.toggle('-translate-x-full',!show); document.getElementById('sidebarOverlay').classList.toggle('hidden',!show); }
 
