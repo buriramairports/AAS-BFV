@@ -1478,6 +1478,9 @@
       refreshAdminDashboard();
     }
 
+    // ========================================================
+    // 1. ฟังก์ชันโหลดข้อมูลแดชบอร์ด (เพิ่มการเรียงวันเวลาน้อยไปหามาก)
+    // ========================================================
     async function refreshAdminDashboard() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
@@ -1488,6 +1491,13 @@
       try {
         let logs = await patrolApi('getPatrolFilteredLogs', { month, year, formId });
         hidePatrolLoader();
+
+        // >>> จุดที่แก้ไข: เรียงวันเวลาจากน้อยไปหามาก (เก่าสุด -> ใหม่สุด) <<<
+        logs.sort((a, b) => {
+          const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
+          const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
+          return tA - tB;
+        });
 
         const total = logs.length;
         const normal = logs.filter(l => l.overallStatus === 'NORMAL').length;
@@ -1675,7 +1685,7 @@
     // ฟังก์ชันสร้าง PDF ฉบับปรับปรุงใหม่ (Page-by-Page + ทำซ้ำหัวตาราง + เลขหน้า + กระชับพื้นที่)
     // ========================================================
     // ========================================================
-    // ฟังก์ชันสร้าง PDF ฉบับแก้ไขบั๊กข้อความทับซ้อนและหน้าว่าง
+    // 2. ฟังก์ชัน Export PDF (แก้ปัญหาข้อความทับซ้อน + หน้าเปล่า + จัดเรียงเวลา)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1693,7 +1703,14 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
         const yearThai = parseInt(year) + 543;
 
-        // 1. ดึงภาพ Base64
+        // บังคับเรียงลำดับวันเวลาจากน้อยไปมากอีกครั้งเพื่อความแม่นยำ 100%
+        currentAdminFilteredLogs.sort((a, b) => {
+          const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
+          const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
+          return tA - tB;
+        });
+
+        // ดึงภาพ Base64
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
           if (l.imageUrls) l.imageUrls.split(',').filter(x => x).forEach(u => allUrls.push(u));
@@ -1701,7 +1718,7 @@
 
         let b64Map = {};
         try {
-          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 40) });
+          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 50) });
           if (Array.isArray(b64List)) {
             b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
           }
@@ -1709,7 +1726,7 @@
           console.warn("Base64 Fetch Warning:", err);
         }
 
-        // 2. ออกแบบคอลัมน์ "พื้นที่ลาดตระเวน" ใหม่: คมชัด สวยงาม ประหยัดพื้นที่ และแก้ปัญหาสระทับซ้อน 100%
+        // ดีไซน์ใหม่: ตัดข้อความยาวเฟื้อยทิ้งทั้งหมด ป้องกันบั๊ก html2canvas ตัวหนังสือทับซ้อน 100%
         const renderCleanAreaSummary = (l) => {
           if (!l.detailsJson) {
             return `<div style="font-size: 11px; line-height: 18px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
@@ -1721,10 +1738,10 @@
             const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
             const isAllNormal = abnormalKeys.length === 0;
 
-            // จัดกลุ่มตามโซนแม่
+            // จัดกลุ่มโซนแม่
             const grouped = {};
             Object.keys(dObj).forEach(k => {
-              let p = 'พื้นที่ทั่วไป';
+              let p = '';
               let c = k;
               if (k.includes(' > ')) {
                 const pts = k.split(' > ');
@@ -1737,18 +1754,19 @@
                   if (parentObj) p = parentObj.areaName.trim();
                 }
               }
-              if (!grouped[p]) grouped[p] = [];
-              grouped[p].push({ name: c, status: dObj[k] });
+              const zoneLabel = p ? `[${p}]` : '';
+              if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
+              grouped[zoneLabel].push({ name: c, status: dObj[k] });
             });
 
             let out = '';
 
-            // แถบสรุปสถานะการตรวจ
+            // แถบสรุปผลลัพธ์
             if (isAllNormal) {
               out += `
                 <div style="margin-bottom: 4px;">
                   <span style="font-size: 11px; font-weight: bold; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 4px; border: 1px solid #86efac; display: inline-block;">
-                    ✓ ตรวจครบทุกจุด (${totalPoints} จุดตรวจ - ปกติ)
+                    ✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)
                   </span>
                 </div>`;
             } else {
@@ -1760,36 +1778,29 @@
                 </div>`;
             }
 
-            // แสดงรายการพื้นที่
+            // แสดงเฉพาะชื่อพื้นที่/โซนแบบย่อ ไม่ร่ายรายชื่อจุดตรวจให้ล้นบรรทัด
             const zoneKeys = Object.keys(grouped);
-            if (zoneKeys.length === 1 && zoneKeys[0] === 'พื้นที่ทั่วไป') {
-              // กรณีไม่มีโซนแม่ (เช่น ฟอร์มเขตการบิน ที่มี 10 จุด)
+            if (zoneKeys.length === 1 && zoneKeys[0] === '') {
+              // กรณีฟอร์มเดี่ยว (เช่น เขตการบิน)
               if (isAllNormal) {
-                out += `<div style="font-size: 10px; color: #64748b; line-height: 16px;">ครอบคลุม: ทางวิ่ง, ทางขับ, ลานจอด, อาคารดับเพลิง, AFL, แนวรั้วเขตการบิน</div>`;
+                out += `<div style="font-size: 10px; color: #475569; font-weight: 600; line-height: 16px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
               } else {
-                // ถ้ามีจุดผิดปกติ ให้แสดงเฉพาะจุดที่ผิดปกติให้เด่นชัด
-                const abList = abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k} (ไม่ปกติ)</span>`).join('<br>');
-                out += `<div style="font-size: 10px; line-height: 16px; margin-top: 3px;">${abList}</div>`;
+                const badNames = abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ');
+                out += `<div style="font-size: 10px; line-height: 16px;">จุดที่พบปัญหา: ${badNames}</div>`;
               }
             } else {
-              // กรณีมีหลายโซน (เช่น อาคาร 1, อาคาร 2)
-              zoneKeys.forEach(zone => {
-                const zPoints = grouped[zone];
+              // กรณีฟอร์มที่มีหลายโซน (เช่น อาคาร 1, อาคาร 2)
+              const zonesSummaryText = zoneKeys.map(z => {
+                const zPoints = grouped[z];
                 const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                
                 if (zAbnormal.length === 0) {
-                  out += `
-                    <div style="font-size: 10px; line-height: 16px; color: #334155; margin-bottom: 2px;">
-                      <b style="color: #0369a1;">[${zone}]</b> ตรวจครบ ${zPoints.length} จุด (ปกติ)
-                    </div>`;
+                  return `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)`;
                 } else {
-                  const badNames = zAbnormal.map(pt => pt.name).join(', ');
-                  out += `
-                    <div style="font-size: 10px; line-height: 16px; color: #334155; margin-bottom: 2px;">
-                      <b style="color: #0369a1;">[${zone}]</b> <span style="color: #b91c1c; font-weight: bold;">ผิดปกติที่: ${badNames}</span>
-                    </div>`;
+                  return `<span style="color: #0369a1; font-weight: bold;">${z}</span> (<span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด</span>)`;
                 }
-              });
+              }).join(' | ');
+
+              out += `<div style="font-size: 10px; color: #334155; line-height: 16px;">${zonesSummaryText}</div>`;
             }
 
             return out;
@@ -1799,31 +1810,18 @@
           }
         };
 
-        // 3. แบ่งหน้าอย่างแม่นยำ (หน้าแรกใส่ 5 รายการ, หน้าต่อๆ ไปใส่ 7 รายการ)
+        // จัดหน้า: หน้าละ 5 รายการ เพื่อให้พอดีกับกระดาษ A4 แนวนอน ไม่ล้นหน้ากระดาษ
+        const ROWS_PER_PAGE = 5;
         const pagesData = [];
-        let curRows = [];
-        let isFirstPage = true;
-
-        currentAdminFilteredLogs.forEach(log => {
-          const maxRows = isFirstPage ? 5 : 7;
-          if (curRows.length >= maxRows) {
-            pagesData.push(curRows);
-            curRows = [log];
-            isFirstPage = false;
-          } else {
-            curRows.push(log);
-          }
-        });
-        if (curRows.length > 0) {
-          pagesData.push(curRows);
+        for (let i = 0; i < currentAdminFilteredLogs.length; i += ROWS_PER_PAGE) {
+          pagesData.push(currentAdminFilteredLogs.slice(i, i + ROWS_PER_PAGE));
         }
 
         const totalPages = pagesData.length;
 
-        // 4. สร้าง HTML เอกสารโดยไม่มีการตัดหน้าซ้ำซ้อน
+        // สร้างคอนเทนเนอร์เอกสารขนาด A4 แนวนอนตายตัว (1080px x 764px)
         const pdfWrapper = document.createElement('div');
-        pdfWrapper.style.width = '1060px';
-        pdfWrapper.style.margin = '0 auto';
+        pdfWrapper.style.width = '1080px';
         pdfWrapper.style.background = '#ffffff';
 
         let fullHtml = '';
@@ -1832,11 +1830,10 @@
           const pageNum = pageIdx + 1;
           const isP1 = pageNum === 1;
 
-          // หัวกระดาษ
           let headerHtml = '';
           if (isP1) {
             headerHtml = `
-              <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 10px;">
+              <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
                 <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #0369a1; line-height: 24px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
                 <p style="margin: 2px 0; font-size: 13px; font-weight: 700; color: #0f172a; line-height: 20px;">(${formTitleText})</p>
                 <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #475569; line-height: 18px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
@@ -1849,20 +1846,20 @@
               </div>`;
           }
 
-          // แถวข้อมูลในตาราง
           let rowsHtml = '';
           pageRows.forEach(l => {
             const isNorm = l.overallStatus === 'NORMAL';
             const urls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
             
+            // แสดงรูปภาพแบบเรียงแนวนอน (ไม่ซ้อนขึ้นลง)
             const imgTags = urls.map(u => {
               const src = b64Map[u];
               if (src && src.startsWith('data:image')) {
-                return `<img src="${src}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 4px; margin: 1px; display: inline-block; border: 1px solid #cbd5e1;">`;
+                return `<img src="${src}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
               } else {
-                return `<span style="width: 34px; height: 34px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #64748b; margin: 1px;">รูปภาพ</span>`;
+                return `<span style="width: 32px; height: 32px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #64748b;">รูปภาพ</span>`;
               }
-            }).join('');
+            }).join(' ');
 
             rowsHtml += `
               <tr style="border-bottom: 1px solid #e2e8f0; vertical-align: top;">
@@ -1875,7 +1872,11 @@
                 <td style="text-align: left; font-size: 10px; padding: 6px 4px; line-height: 16px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
                   ${isNorm ? '-' : (l.abnormalDetails || '-')}
                 </td>
-                <td style="text-align: center; padding: 4px; line-height: 1;">${imgTags || '-'}</td>
+                <td style="text-align: center; padding: 4px; line-height: 1;">
+                  <div style="display: flex; gap: 3px; justify-content: center; align-items: center; flex-wrap: wrap;">
+                    ${imgTags || '-'}
+                  </div>
+                </td>
                 <td style="padding: 6px 4px; line-height: 16px;">
                   <b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b>
                   <span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span>
@@ -1883,41 +1884,44 @@
               </tr>`;
           });
 
-          // ท้ายกระดาษ (แสดงเลขหน้า)
           const footerHtml = `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto;">
               <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
               <span style="font-weight: bold; color: #0f172a;">หน้า ${pageNum} จากทั้งหมด ${totalPages} หน้า</span>
             </div>`;
 
-          // โครงสร้างหน้าเอกสารแต่ละแผ่น (ไม่มี page-break ซ้ำซ้อน)
-          const pageBreakCss = pageNum < totalPages ? 'page-break-after: always;' : '';
+          // ล็อคขนาดหน้ากระดาษตายตัว 1080px x 764px พอดีกับ A4 แนวนอน
+          // ใส่ page-break เฉพาะหน้าที่ยังไม่ใช่หน้าสุดท้าย เพื่อไม่ให้เกิดหน้าเปล่าตามหลัง
+          const pageBreakCss = (pageNum < totalPages) ? 'page-break-after: always;' : '';
+          
           fullHtml += `
-            <div style="box-sizing: border-box; width: 1060px; padding: 20px 25px; background: #ffffff; font-family: 'Sarabun', 'Prompt', sans-serif; ${pageBreakCss}">
-              ${headerHtml}
-              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="5">
-                <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
-                  <tr>
-                    <th style="width: 11%; padding: 6px 2px; line-height: 18px;">วัน-เวลาบันทึก</th>
-                    <th style="width: 15%; padding: 6px 2px; line-height: 18px;">รอบการตรวจ</th>
-                    <th style="width: 32%; padding: 6px 6px; line-height: 18px;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                    <th style="width: 8%; padding: 6px 2px; line-height: 18px;">ผลตรวจ</th>
-                    <th style="width: 13%; padding: 6px 4px; line-height: 18px;">รายละเอียดไม่ปกติ</th>
-                    <th style="width: 9%; padding: 6px 2px; line-height: 18px;">รูปหลักฐาน</th>
-                    <th style="width: 12%; padding: 6px 4px; line-height: 18px;">ผู้ตรวจ / ตำแหน่ง</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rowsHtml}
-                </tbody>
-              </table>
+            <div class="pdf-page-container" style="box-sizing: border-box; width: 1080px; height: 764px; max-height: 764px; overflow: hidden; padding: 24px 28px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; ${pageBreakCss} font-family: 'Sarabun', 'Prompt', sans-serif;">
+              <div>
+                ${headerHtml}
+                <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="5">
+                  <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
+                    <tr>
+                      <th style="width: 11%; padding: 6px 2px; line-height: 18px;">วัน-เวลาบันทึก</th>
+                      <th style="width: 15%; padding: 6px 2px; line-height: 18px;">รอบการตรวจ</th>
+                      <th style="width: 32%; padding: 6px 6px; line-height: 18px;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                      <th style="width: 8%; padding: 6px 2px; line-height: 18px;">ผลตรวจ</th>
+                      <th style="width: 13%; padding: 6px 4px; line-height: 18px;">รายละเอียดไม่ปกติ</th>
+                      <th style="width: 9%; padding: 6px 2px; line-height: 18px;">รูปหลักฐาน</th>
+                      <th style="width: 12%; padding: 6px 4px; line-height: 18px;">ผู้ตรวจ / ตำแหน่ง</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsHtml}
+                  </tbody>
+                </table>
+              </div>
               ${footerHtml}
             </div>`;
         });
 
         pdfWrapper.innerHTML = fullHtml;
 
-        // 5. รอโหลดภาพและฟอนต์
+        // รอโหลดภาพและฟอนต์
         const imgs = pdfWrapper.querySelectorAll('img');
         await Promise.all(Array.from(imgs).map(img => {
           if (img.complete) return Promise.resolve();
@@ -1928,19 +1932,21 @@
         await document.fonts.load('bold 11px "Sarabun"');
         await document.fonts.ready;
 
-        // 6. ตั้งค่า html2pdf แนวนอน A4 แบบแม่นยำ ไม่เกิดหน้าว่าง
+        // ตั้งค่า PDF จับคู่พิกเซล 1:1 กับหน้าจอ A4 แนวนอน
         const opt = {
-          margin: [8, 8, 8, 8],
+          margin: 0,
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: {
             scale: 2,
             useCORS: true,
             logging: false,
-            letterRendering: false
+            letterRendering: false,
+            width: 1080,
+            windowWidth: 1080
           },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-          pagebreak: { mode: 'css' } // ใช้คำสั่ง page-break จาก CSS อย่างเดียว ป้องกันการแทรกหน้าว่างซ้ำ
+          jsPDF: { unit: 'px', format: [1080, 764], orientation: 'landscape' },
+          pagebreak: { mode: ['css', 'legacy'] }
         };
 
         await html2pdf().set(opt).from(pdfWrapper).save();
