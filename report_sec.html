@@ -34,16 +34,20 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2">
-      <div id="officerBadge" class="hidden items-center gap-2 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl">
-        <img id="headerOfficerImg" src="" class="w-6 h-6 rounded-full object-cover">
-        <span id="headerOfficerName" class="text-xs font-bold text-slate-200 truncate max-w-[110px]"></span>
-        <button onclick="logoutPatrolStaff()" class="text-slate-400 hover:text-red-400 transition ml-1" title="ออกจากเวร">
+    <!-- ส่วนโปรไฟล์และสลับโหมด (แสดงชื่อ-ตำแหน่ง และบทบาท) -->
+    <div class="flex items-center gap-2.5">
+      <div id="userHeaderBadge" class="hidden items-center gap-2 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl">
+        <img id="headerUserImg" src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" class="w-6 h-6 rounded-full object-cover">
+        <div class="text-left leading-tight max-w-[130px] sm:max-w-[180px]">
+          <span id="headerUserName" class="text-xs font-bold text-slate-200 truncate block"></span>
+          <span id="headerUserRole" class="text-[9px] text-blue-400 font-medium truncate block"></span>
+        </div>
+        <button onclick="handleUserLogout()" class="text-slate-400 hover:text-red-400 transition ml-1" title="ออกจากระบบ">
           <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
         </button>
       </div>
 
-      <button id="btnSwitchView" onclick="handleAdminDashboardAccess()" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow">
+      <button id="btnSwitchView" onclick="toggleMainView()" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow">
         <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> <span id="lblSwitchView">แดชบอร์ดผู้ดูแล</span>
       </button>
     </div>
@@ -52,7 +56,7 @@
   <!-- Container กลาง -->
   <main class="flex-1 overflow-y-auto bg-slate-100 flex flex-col relative custom-scrollbar">
 
-    <!-- ข้อ 5: หน้า Splash ตรวจสอบสิทธิ์ (แสดงตอนแรก ป้องกันหน้าจอกรอกรหัสกะพริบ) -->
+    <!-- หน้า Splash ตรวจสอบสิทธิ์ (ป้องกันหน้าจอกรอกรหัสกะพริบ) -->
     <div id="viewAuthSplash" class="flex-1 flex flex-col items-center justify-center p-4 bg-slate-900 text-white">
       <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-2xl ring-4 ring-white/10 mb-4 animate-bounce">
         <i data-lucide="shield-check" class="w-8 h-8 text-white"></i>
@@ -90,9 +94,9 @@
     <div id="viewStaffHome" class="hidden p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5 animate-fadeIn">
       <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-5 rounded-3xl shadow-xl flex items-center justify-between">
         <div class="flex items-center gap-3.5">
-          <img id="staffProfileImg" src="" class="w-14 h-14 rounded-2xl object-cover ring-2 ring-white/50 bg-white">
+          <img id="staffProfileImg" src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" class="w-14 h-14 rounded-2xl object-cover ring-2 ring-white/50 bg-white">
           <div>
-            <span class="text-[9px] font-black uppercase tracking-widest text-blue-200 bg-white/20 px-2 py-0.5 rounded-full">เจ้าหน้าที่ผู้ปฏิบัติการ</span>
+            <span id="staffRoleBadge" class="text-[9px] font-black uppercase tracking-widest text-blue-200 bg-white/20 px-2 py-0.5 rounded-full">เจ้าหน้าที่ผู้ปฏิบัติการ</span>
             <h3 id="staffProfileName" class="font-black text-lg leading-tight mt-1">-</h3>
             <p id="staffProfilePosition" class="text-xs text-blue-200 font-bold">-</p>
             <p id="staffProfileOrg" class="text-[11px] text-blue-300 font-medium">-</p>
@@ -139,7 +143,7 @@
     <!-- 3. แบบฟอร์มกรอกรายงาน / แก้ไขรายงาน -->
     <div id="viewFormFill" class="hidden p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5 animate-fadeIn pb-44">
       <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
-        <button onclick="backToStaffHome()" class="p-2 bg-white rounded-xl border border-slate-200 hover:bg-slate-50 transition text-slate-600 shadow-sm">
+        <button onclick="backToPreviousOrigin()" class="p-2 bg-white rounded-xl border border-slate-200 hover:bg-slate-50 transition text-slate-600 shadow-sm">
           <i data-lucide="arrow-left" class="w-5 h-5"></i>
         </button>
         <div>
@@ -234,7 +238,7 @@
       <!-- แถบปุ่มบันทึกด้านล่างสุด -->
       <div class="fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-md border-t border-slate-200 z-20 flex justify-center">
         <div class="w-full max-w-2xl flex gap-3">
-          <button onclick="backToStaffHome()" class="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-2xl transition text-sm">
+          <button onclick="backToPreviousOrigin()" class="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-2xl transition text-sm">
             ยกเลิก
           </button>
           <button id="btnSubmitPatrol" onclick="submitPatrolReport()" class="flex-[2] py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl shadow-xl transition flex items-center justify-center gap-2 text-sm">
@@ -303,7 +307,7 @@
           </div>
         </div>
 
-        <!-- ตารางแดชบอร์ด (ข้อ 4: เปลี่ยนไอคอนแก้ไขเป็น pencil) -->
+        <!-- ตารางแดชบอร์ด -->
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h4 id="adminTableHeading" class="font-black text-slate-800 text-sm flex items-center gap-2">
@@ -557,7 +561,7 @@
     let patrolData = { forms: [], areas: [], rounds: [], recentLogs: [] };
     let activeFormId = null;
     let editingLogItem = null;
-    let editOrigin = 'staff'; // ข้อ 3: จำแหล่งที่มาของการแก้ไข ('staff' หรือ 'admin')
+    let editOrigin = 'staff'; // จำแหล่งที่มาก่อนหน้า ('staff' หรือ 'admin')
     let selectedFormPhotos = [];
     let selectedZones = [];
     let currentLightboxImages = [];
@@ -574,10 +578,12 @@
       lucide.createIcons();
       setupStaffFilters();
       setupAdminFilters();
-      await loadPatrolSystemData();
       
-      // ข้อ 5: ตรวจสอบสิทธิ์ตั้งแต่โหลดหน้าจอ
-      evaluateInitialAccess();
+      // ข้อ 5: เช็ค Session ทันทีเพื่อความลื่นไหล
+      evaluateImmediateAuth();
+      
+      // โหลดข้อมูลจากระบบ
+      await loadPatrolSystemData();
     };
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
@@ -621,35 +627,50 @@
       }
     }
 
-    // ข้อ 5: ฟังก์ชันตรวจสอบสิทธิ์ครั้งแรก (ไม่ให้หน้าจอกรอกรหัสกะพริบ)
-    function evaluateInitialAccess() {
+    // ข้อ 2 & 5: ระบบตรวจสอบสิทธิ์ทันทีตอนเปิดหน้าเว็บ และอัปเดต Header
+    function evaluateImmediateAuth() {
       const splash = document.getElementById('viewAuthSplash');
       
-      // 1. ตรวจสอบว่าเป็น Admin จากระบบหลักหรือไม่
-      let isAdmin = false;
+      // 1. ตรวจสอบสิทธิ์ Admin จากระบบหลัก Index.html
+      let aacUser = null;
       const aacUserStr = localStorage.getItem('aac_currentUser');
       if (aacUserStr) {
-        try {
-          const u = JSON.parse(aacUserStr);
-          if (u && u.role === 'admin') isAdmin = true;
-        } catch(e) {}
+        try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
       }
-      if (sessionStorage.getItem('bfv_admin_logged') === 'true') isAdmin = true;
+
+      const isAdmin = (aacUser && aacUser.role === 'admin') || sessionStorage.getItem('bfv_admin_logged') === 'true';
 
       if (isAdmin) {
         sessionStorage.setItem('bfv_admin_logged', 'true');
+        
+        // ผูกโปรไฟล์ให้ Admin สามารถกดเข้าตรวจได้ทันทีโดยไม่ต้องล็อกอินซ้ำ
+        currentPatrolStaff = {
+          cardId: aacUser ? (aacUser.cardId || aacUser.username || 'ADMIN') : 'ADMIN',
+          name: aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ',
+          position: aacUser ? (aacUser.position || 'ผู้ดูแลระบบ (Admin)') : 'ผู้ดูแลระบบ (Admin)',
+          organization: aacUser ? (aacUser.organization || 'ท่าอากาศยานบุรีรัมย์') : 'ท่าอากาศยานบุรีรัมย์',
+          imageUrl: aacUser ? (aacUser.imageUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png') : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
+          isAdminAccount: true
+        };
+
+        // จำเซสชัน 12 ชั่วโมง
+        localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
+
+        updateHeaderProfileUI(currentPatrolStaff.name, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
+
         splash.classList.add('hidden');
         showAdminDashboardDirectly();
         return;
       }
 
-      // 2. ตรวจสอบว่ามีเวรเจ้าหน้าที่ล็อกอินค้างอยู่หรือไม่
+      // 2. ตรวจสอบเซสชันเจ้าหน้าที่ลาดตระเวนเดิม
       const savedStr = localStorage.getItem('bfv_patrol_session');
       if (savedStr) {
         try {
           const session = JSON.parse(savedStr);
           if (Date.now() < session.expiresAt && session.staff) {
             currentPatrolStaff = session.staff;
+            updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
             splash.classList.add('hidden');
             showStaffDashboard();
             return;
@@ -658,9 +679,19 @@
       }
       localStorage.removeItem('bfv_patrol_session');
 
-      // 3. ถ้าไม่มีทั้งคู่ ให้เปิดหน้าจอกรอกรหัสบัตร
+      // 3. หากไม่มีทั้งคู่ แสดงหน้าต่างเข้างาน
       splash.classList.add('hidden');
       document.getElementById('viewLogin').classList.remove('hidden');
+    }
+
+    function updateHeaderProfileUI(name, roleOrPos, imgUrl) {
+      const badge = document.getElementById('userHeaderBadge');
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+      document.getElementById('headerUserImg').src = imgUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+      document.getElementById('headerUserName').textContent = name;
+      document.getElementById('headerUserRole').textContent = roleOrPos;
+      lucide.createIcons();
     }
 
     async function verifyPatrolStaff() {
@@ -728,14 +759,17 @@
     function loginSuccess() {
       const sessionObj = { staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) };
       localStorage.setItem('bfv_patrol_session', JSON.stringify(sessionObj));
+      updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
       showStaffDashboard();
     }
 
-    function logoutPatrolStaff() {
+    function handleUserLogout() {
       currentPatrolStaff = null;
       localStorage.removeItem('bfv_patrol_session');
-      document.getElementById('officerBadge').classList.add('hidden');
+      sessionStorage.removeItem('bfv_admin_logged');
+      document.getElementById('userHeaderBadge').classList.add('hidden');
       document.getElementById('viewStaffHome').classList.add('hidden');
+      document.getElementById('viewAdminDashboard').classList.add('hidden');
       document.getElementById('viewFormFill').classList.add('hidden');
       document.getElementById('viewLogin').classList.remove('hidden');
       document.getElementById('loginCardId').value = '';
@@ -746,11 +780,6 @@
       document.getElementById('viewAdminDashboard').classList.add('hidden');
       document.getElementById('viewFormFill').classList.add('hidden');
       document.getElementById('viewStaffHome').classList.remove('hidden');
-
-      document.getElementById('officerBadge').classList.remove('hidden');
-      document.getElementById('officerBadge').classList.add('flex');
-      document.getElementById('headerOfficerImg').src = currentPatrolStaff.imageUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
-      document.getElementById('headerOfficerName').textContent = currentPatrolStaff.name;
 
       document.getElementById('staffProfileImg').src = currentPatrolStaff.imageUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
       document.getElementById('staffProfileName').textContent = currentPatrolStaff.name;
@@ -837,7 +866,7 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}")' class="p-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length}</button>` : ''}
-            <button onclick="openFullEditForm(${l.id}, 'staff')" class="p-2 bg-slate-200 hover:bg-blue-600 hover:text-white rounded-xl text-slate-700 transition" title="แก้ไขรายงาน"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openFullEditForm(${l.id}, 'staff')" class="p-2 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-xl transition" title="แก้ไขรายงาน"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             <button onclick="deletePatrolLogItem(${l.id})" class="p-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
         </div>`;
@@ -893,12 +922,11 @@
       lucide.createIcons();
     }
 
-    // ข้อ 3: เปิดฟอร์มแก้ไข พร้อมบันทึกว่ามาจาก 'staff' หรือ 'admin'
     function openFullEditForm(logId, origin = 'staff') {
       const log = patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
       if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
 
-      editOrigin = origin;
+      editOrigin = origin; // จำว่ามาจากหน้าไหน ('admin' หรือ 'staff')
       editingLogItem = log;
       openPatrolForm(log.formId, log);
     }
@@ -924,8 +952,12 @@
         document.getElementById('lblSubmitBtn').textContent = 'ส่งรายงานตรวจความปลอดภัย';
       }
 
-      document.getElementById('fillOfficerName').textContent = `${currentPatrolStaff ? currentPatrolStaff.name : (existingLog ? existingLog.officerName : '')} (${currentPatrolStaff ? currentPatrolStaff.cardId : (existingLog ? existingLog.cardId : '')})`;
-      document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${currentPatrolStaff ? currentPatrolStaff.position : (existingLog ? existingLog.officerPosition : '')}`;
+      const offName = currentPatrolStaff ? currentPatrolStaff.name : (existingLog ? existingLog.officerName : '-');
+      const offCard = currentPatrolStaff ? currentPatrolStaff.cardId : (existingLog ? existingLog.cardId : '-');
+      const offPos = currentPatrolStaff ? currentPatrolStaff.position : (existingLog ? existingLog.officerPosition : '-');
+
+      document.getElementById('fillOfficerName').textContent = `${offName} (${offCard})`;
+      document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${offPos}`;
 
       const roundSelect = document.getElementById('selectPatrolRound');
       roundSelect.innerHTML = patrolData.rounds.map(r => `
@@ -1025,7 +1057,7 @@
           return `
           <div class="${colorClass} border-2 rounded-2xl p-3.5 space-y-2.5">
             <div class="flex justify-between items-center border-b border-slate-200/60 pb-2">
-              <span class="font-black text-xs text-slate-800 flex items-center gap-1.5">
+              <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
                 <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${parent.areaName}
               </span>
               <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${childAreas.length} จุดตรวจ</span>
@@ -1052,8 +1084,8 @@
       lucide.createIcons();
     }
 
-    // ข้อ 3: กดยกเลิกแล้วกลับไปยังหน้าที่กดมาอย่างถูกต้อง
-    function backToStaffHome() {
+    // ข้อ 3: กดยกเลิกแล้วย้อนกลับไปยังหน้าเดิมที่กดมาเสมอ
+    function backToPreviousOrigin() {
       editingLogItem = null;
       document.getElementById('viewFormFill').classList.add('hidden');
       
@@ -1135,7 +1167,7 @@
       renderPhotoThumbnails();
     }
 
-    // ข้อ 3: บันทึกข้อมูลแล้วกลับไปยังหน้าที่กดมา (Admin หรือ Staff)
+    // ข้อ 3: บันทึกรายงาน และกลับไปหน้าเดิม (Admin หรือ Staff)
     async function submitPatrolReport() {
       const roundName = document.getElementById('selectPatrolRound').value;
       const overallStatus = document.querySelector('input[name="overallStatus"]:checked').value;
@@ -1191,8 +1223,7 @@
 
       showPatrolToast(isEdit ? 'แก้ไขสำเร็จ กำลังซิงค์พื้นหลัง...' : 'ส่งรายงานแล้ว กำลังซิงค์พื้นหลัง...', 'success');
       
-      // กลับไปยังหน้าเดิม (Admin หรือ Staff)
-      backToStaffHome();
+      backToPreviousOrigin();
 
       backgroundUploadQueue.push({ action: isEdit ? 'updatePatrolReport' : 'savePatrolReport', payload });
       processBackgroundQueue();
@@ -1252,9 +1283,9 @@
     }
 
     // ---------------------------------------------------------
-    // แดชบอร์ดผู้ดูแล
+    // สลับมุมมอง และการเข้าถึงแดชบอร์ด
     // ---------------------------------------------------------
-    function handleAdminDashboardAccess() {
+    function toggleMainView() {
       const isAdminView = !document.getElementById('viewAdminDashboard').classList.contains('hidden');
       if (isAdminView) {
         document.getElementById('viewAdminDashboard').classList.add('hidden');
@@ -1262,11 +1293,15 @@
         else document.getElementById('viewLogin').classList.remove('hidden');
         document.getElementById('lblSwitchView').textContent = 'แดชบอร์ดผู้ดูแล';
       } else {
-        if (sessionStorage.getItem('bfv_admin_logged') === 'true') {
-          showAdminDashboardDirectly();
-        } else {
-          openModal('modalAdminLogin');
-        }
+        handleAdminDashboardAccess();
+      }
+    }
+
+    function handleAdminDashboardAccess() {
+      if (sessionStorage.getItem('bfv_admin_logged') === 'true') {
+        showAdminDashboardDirectly();
+      } else {
+        openModal('modalAdminLogin');
       }
     }
 
@@ -1277,9 +1312,22 @@
 
       showPatrolLoader('กำลังตรวจสอบสิทธิ์ Admin...');
       try {
-        await patrolApi('patrolAdminLogin', { username: u, password: p });
+        const res = await patrolApi('patrolAdminLogin', { username: u, password: p });
         hidePatrolLoader();
         sessionStorage.setItem('bfv_admin_logged', 'true');
+
+        currentPatrolStaff = {
+          cardId: 'ADMIN',
+          name: res.adminName,
+          position: 'ผู้ดูแลระบบ (Admin)',
+          organization: 'ท่าอากาศยานบุรีรัมย์',
+          imageUrl: 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
+          isAdminAccount: true
+        };
+
+        localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
+        updateHeaderProfileUI(res.adminName, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
+
         closeModal('modalAdminLogin');
         showAdminDashboardDirectly();
       } catch (e) {
@@ -1293,7 +1341,7 @@
       document.getElementById('viewStaffHome').classList.add('hidden');
       document.getElementById('viewFormFill').classList.add('hidden');
       document.getElementById('viewAdminDashboard').classList.remove('hidden');
-      document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่';
+      document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่ (ส่งตรวจ)';
       refreshAdminDashboard();
       lucide.createIcons();
     }
@@ -1370,7 +1418,7 @@
       }
     }
 
-    // ข้อ 4: ใช้ไอคอน pencil สำหรับปุ่มแก้ไข
+    // ข้อ 4: ใช้ไอคอนดินสอ pencil
     function renderAdminTable(logs) {
       const tbody = document.getElementById('adminLogsTableBody');
       if (logs.length === 0) {
@@ -1426,8 +1474,8 @@
           </td>
           <td class="p-3 text-center whitespace-nowrap">
             <button onclick="openLogDetailModal(${l.id})" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-xs font-bold mr-1" title="ดูรายละเอียดฉบับเต็ม"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
-            <button onclick="openFullEditForm(${l.id}, 'admin')" class="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs mr-1" title="แก้ไขรายงาน"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-            <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openFullEditForm(${l.id}, 'admin')" class="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-lg text-xs font-bold mr-1" title="แก้ไขรายงาน"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+            <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </td>
         </tr>`;
       }).join('');
@@ -1453,7 +1501,6 @@
           parentZone = parts[0];
           checkpointName = parts[1];
         } else {
-          // ค้นหาว่าจุดตรวจนี้มีโซนแม่อยู่ในฐานข้อมูลหรือไม่
           const areaObj = patrolData.areas.find(a => a.areaName === key);
           if (areaObj && areaObj.parentAreaId) {
             const parentObj = patrolData.areas.find(p => String(p.id) === String(areaObj.parentAreaId));
@@ -1527,7 +1574,7 @@
       lucide.createIcons();
     }
 
-    // ข้อ 2: PDF Export แก้ปัญหาสระเพี้ยน แสดงพื้นที่แม่ และจัดระเบียบสวยงาม
+    // ข้อ 2: PDF Export แก้ปัญหาสระเพี้ยน ป้องกันหน้าขาว และแสดงโครงสร้างพื้นที่แม่
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
@@ -1584,7 +1631,6 @@
             return `<img src="${src}" style="width:34px; height:34px; object-fit:cover; border-radius:3px; margin:1px; display:inline-block;">`;
           }).join('');
 
-          // จัดกลุ่มพื้นที่ลาดตระเวนแบบมีชื่อพื้นที่แม่
           let formattedAreasHtml = '';
           if (l.detailsJson) {
             try {
@@ -1645,26 +1691,25 @@
           </table>
         </div>`;
 
-        // นำคอนเทนเนอร์เข้า DOM จริงก่อนสั่งแปลง เพื่อแก้ปัญหาสระและวรรณยุกต์เพี้ยน
+        // วาง Container ในพิกัดปกติใต้ฉาก Loader (ไม่ใช้ left: -9999px เพื่อไม่ให้ PDF หน้าขาว)
         const printContainer = document.createElement('div');
         printContainer.id = 'tempPdfPrintContainer';
-        printContainer.style.cssText = 'position:fixed; left:-9999px; top:0; width:1120px; background:#ffffff; font-family:"Prompt", sans-serif;';
+        printContainer.style.cssText = 'position:fixed; left:0; top:0; width:1100px; z-index:100; background:#ffffff; font-family:"Prompt", sans-serif;';
         printContainer.innerHTML = html;
         document.body.appendChild(printContainer);
 
-        // รอโหลดฟอนต์ทั้งหมดให้สมบูรณ์
         await document.fonts.ready;
 
         const opt = {
           margin: 6,
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
           image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+          html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
         };
 
         await html2pdf().set(opt).from(printContainer).save();
-        printContainer.remove(); // ลบออกหลังทำเสร็จ
+        printContainer.remove();
 
         hidePatrolLoader();
         showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
@@ -1674,7 +1719,7 @@
       }
     }
 
-    // ข้อ 5: จัดการแบบฟอร์ม & จุดตรวจ (พับซ่อนเป็นค่าเริ่มต้น + Custom Modal)
+    // จัดการแบบฟอร์ม & จุดตรวจ
     function renderBuilderForms() {
       const container = document.getElementById('builderFormsList');
       if (patrolData.forms.length === 0) {
@@ -1684,7 +1729,7 @@
 
       container.innerHTML = patrolData.forms.map(f => {
         const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
-        const isCollapsed = formCollapseState[f.id] !== false; // ค่าเริ่มต้นพับซ่อน (true)
+        const isCollapsed = formCollapseState[f.id] !== false;
 
         return `
         <div class="bg-slate-50 border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 transition">
