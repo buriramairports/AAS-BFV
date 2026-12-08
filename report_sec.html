@@ -2226,7 +2226,7 @@
     }
 
     // ========================================================
-    // ฟังก์ชัน Export Excel (แก้ไขระยะเยื้องรูป 0.19 ไม่ให้หลุดคอลัมน์ G 100%)
+    // ฟังก์ชัน Export Excel (แก้ปัญหารูปภาพทับกันด้วย Native Pixel Offset)
     // ========================================================
     async function exportPatrolExcelReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
@@ -2277,6 +2277,7 @@
           views: [{ showGridLines: true }]
         });
 
+        // คอลัมน์ G กว้าง 48 เพื่อให้ภาพ 1-5 ภาพขนาด 44x44px วางเรียงได้สบาย
         wsReport.columns = [
           { key: 'no', width: 8 },          // A: ลำดับ
           { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
@@ -2284,7 +2285,7 @@
           { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
           { key: 'status', width: 14 },      // E: ผลตรวจ
           { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
-          { key: 'photos', width: 48 },      // G: รูปหลักฐาน (ความกว้าง 48 พอดีกับ 5 รูปเรียง)
+          { key: 'photos', width: 48 },      // G: รูปหลักฐาน (ช่องวางรูปแนวนอน)
           { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
           { key: 'org', width: 22 }          // I: สังกัด/หน่วยงาน
         ];
@@ -2295,6 +2296,7 @@
         titleCell.font = { name: 'Sarabun', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
         titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        worksheetHeight = 38;
         wsReport.getRow(1).height = 38;
 
         const headers = [
@@ -2378,7 +2380,7 @@
             } catch(e) {}
           }
 
-          row.height = urls.length > 0 ? 58 : 32;
+          row.height = urls.length > 0 ? 56 : 30;
           const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
 
           row.values = [
@@ -2418,8 +2420,15 @@
             }
           }
 
-          // **จัดวางรูปภาพให้อยู่ภายในคอลัมน์ G (Col Index 6) โดยใช้ระยะก้าว 0.19 ไม่ให้ล้นไปคอลัมน์ H**
+          // **จัดวางรูปภาพในคอลัมน์ G (Index 6) ด้วยระยะพิกเซลจริง (EMU) ไม่ทับกันแน่นอน 100%**
           if (urls.length > 0) {
+            const EMU = 9525; // 1 พิกเซล = 9,525 EMUs ใน OpenXML
+            const imgWidth = 44; // ขนาดภาพกว้าง 44px
+            const imgHeight = 44; // ขนาดภาพสูง 44px
+            const gap = 8; // ระยะห่างระหว่างรูป 8px
+            const leftPadding = 8; // ระยะห่างจากขอบซ้ายของเซลล์ 8px
+            const topPadding = 6; // ระยะห่างจากขอบบน 6px
+
             urls.slice(0, 5).forEach((u, imgIdx) => {
               const b64 = b64Map[u];
               if (b64 && b64.includes('base64,')) {
@@ -2430,11 +2439,19 @@
                     extension: 'jpeg'
                   });
 
-                  // คอลัมน์ G คือ Index 6 โดยรูปแรกอยู่ที่ 6.02 และรูปถัดไปขยับทีละ 0.19
-                  // รูปที่ 5 จะอยู่ที่ 6.02 + (4 * 0.19) = 6.78 ซึ่งอยู่ภายในคอลัมน์ 6 ไม่ข้ามไป 7.00 แน่นอน
+                  // คำนวณระยะพิกเซลแนวนอน: รูปที่ 0 = 8px, รูปที่ 1 = 60px, รูปที่ 2 = 112px ...
+                  const xPixelOffset = leftPadding + (imgIdx * (imgWidth + gap));
+
                   wsReport.addImage(imageId, {
-                    tl: { col: 6.02 + (imgIdx * 0.25), row: rowIdx - 0.88 },
-                    ext: { width: 44, height: 44 },
+                    tl: {
+                      col: 6, // ตรึงอยู่ที่คอลัมน์ G เท่านั้น
+                      row: rowIdx - 1,
+                      nativeCol: 6,
+                      nativeColOff: xPixelOffset * EMU, // ขยับพิกัดแนวนอนด้วยพิกเซลจริง
+                      nativeRow: rowIdx - 1,
+                      nativeRowOff: topPadding * EMU
+                    },
+                    ext: { width: imgWidth, height: imgHeight },
                     editAs: 'oneCell'
                   });
                 } catch (e) {
