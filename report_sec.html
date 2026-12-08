@@ -285,10 +285,15 @@
               <option value="ABNORMAL">เหตุการณ์ไม่ปกติ</option>
             </select>
           </div>
-          <button onclick="refreshAdminDashboard()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
+          <button onclick="adminLogsPagination.page=1; refreshAdminDashboard();" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
             <i data-lucide="search" class="w-4 h-4"></i> ค้นหา
           </button>
-          <div class="flex items-center gap-2 ml-auto">
+          
+          <div class="flex items-center gap-2 ml-auto flex-wrap">
+            <!-- ปุ่มลบข้อมูลรายเดือน -->
+            <button onclick="openPurgeMonthModal()" class="px-3.5 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> ลบข้อมูลรายเดือน
+            </button>
             <button onclick="exportPatrolPdfReport()" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
               <i data-lucide="file-text" class="w-4 h-4"></i> พิมพ์รายงาน PDF
             </button>
@@ -317,14 +322,29 @@
           </div>
         </div>
 
-        <!-- ตารางแดชบอร์ด -->
+        <!-- ตารางแดชบอร์ดแอดมิน พร้อมตัวเลือกแสดง 5/10/30/50/100 รายการ -->
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h4 id="adminTableHeading" class="font-black text-slate-800 text-sm flex items-center gap-2">
               <i data-lucide="list" class="w-4 h-4 text-blue-600"></i> รายการบันทึกผลการลาดตระเวน
             </h4>
-            <span id="adminTableCount" class="text-xs font-bold text-slate-500">พบ 0 รายการ</span>
+            
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="text-xs text-slate-600 font-bold flex items-center gap-1.5">
+                <span>แสดงต่อหน้า:</span>
+                <select id="adminPageSize" onchange="changeAdminPageSize(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-white">
+                  <option value="5">5 รายการ</option>
+                  <option value="10" selected>10 รายการ</option>
+                  <option value="30">30 รายการ</option>
+                  <option value="50">50 รายการ</option>
+                  <option value="100">100 รายการ</option>
+                  <option value="all">แสดงทั้งหมด</option>
+                </select>
+              </div>
+              <span id="adminTableCount" class="text-xs font-bold text-slate-500 bg-white px-2.5 py-1 rounded-lg border border-slate-200">พบ 0 รายการ</span>
+            </div>
           </div>
+
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs table-fixed">
               <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
@@ -341,6 +361,12 @@
               </thead>
               <tbody id="adminLogsTableBody" class="divide-y divide-slate-100 font-medium"></tbody>
             </table>
+          </div>
+
+          <!-- แถบควบคุมเปลี่ยนหน้าด้านล่างตารางแอดมิน -->
+          <div id="adminPaginationControls" class="flex flex-col sm:flex-row justify-between items-center p-3.5 border-t border-slate-100 text-xs bg-slate-50 gap-2">
+            <span id="adminPageCountText" class="text-slate-500 font-medium">แสดง 0 รายการ</span>
+            <div id="adminPageButtons" class="flex items-center gap-1"></div>
           </div>
         </div>
       </div>
@@ -546,6 +572,48 @@
       <div class="grid grid-cols-2 gap-2 pt-2">
         <button onclick="resolveCustomConfirm(false)" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs">ยกเลิก</button>
         <button onclick="resolveCustomConfirm(true)" class="py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-black text-xs shadow">ยืนยันลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ลบข้อมูลการตรวจรายเดือน -->
+  <div id="modalPurgeMonth" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl animate-fadeIn space-y-4">
+      <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+        <div class="w-12 h-12 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 class="font-black text-slate-800 text-base">ลบข้อมูลประวัติตามเดือน/ปี</h3>
+          <p class="text-xs text-slate-400">เลือกรอบเดือนและปีที่ต้องการล้างข้อมูล</p>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">เลือกเดือนที่ต้องการลบ <span class="text-red-500">*</span></label>
+          <select id="purgeSelectMonth" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 outline-none bg-slate-50"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">เลือกปี พ.ศ. <span class="text-red-500">*</span></label>
+          <select id="purgeSelectYear" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 outline-none bg-slate-50"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">เลือกแบบฟอร์ม</label>
+          <select id="purgeSelectForm" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 outline-none bg-slate-50"></select>
+        </div>
+        <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium leading-relaxed">
+          ⚠️ <b>คำเตือน:</b> ประวัติการส่งรายงานตรวจทั้งหมดในช่วงเดือน/ปีที่เลือก <u>รวมถึงรูปภาพหลักฐานทั้งหมดใน Google Drive</u> จะถูกลบทิ้งอย่างถาวรและไม่สามารถกู้คืนได้
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="closeModal('modalPurgeMonth')" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition">
+          ยกเลิก
+        </button>
+        <button onclick="executePurgeMonthLogs()" class="py-2.5 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl text-xs shadow transition">
+          ยืนยันลบข้อมูลทั้งหมด
+        </button>
       </div>
     </div>
   </div>
@@ -1552,14 +1620,44 @@
       }
     }
 
+    // ตัวแปรแบ่งหน้าของแดชบอร์ดแอดมิน
+    let adminLogsPagination = { page: 1, size: 10 };
+
+    function changeAdminPageSize(sizeVal) {
+      adminLogsPagination.size = sizeVal === 'all' ? 99999 : parseInt(sizeVal);
+      adminLogsPagination.page = 1;
+      renderAdminTable(currentAdminFilteredLogs);
+    }
+
+    function changeAdminPage(p) {
+      adminLogsPagination.page = p;
+      renderAdminTable(currentAdminFilteredLogs);
+    }
+
+    // ฟังก์ชันวาดตารางแอดมิน พร้อมระบบแบ่งหน้า
     function renderAdminTable(logs) {
       const tbody = document.getElementById('adminLogsTableBody');
-      if (logs.length === 0) {
+      const countText = document.getElementById('adminPageCountText');
+      const btnContainer = document.getElementById('adminPageButtons');
+
+      if (!logs || logs.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
+        countText.textContent = 'แสดง 0 รายการ';
+        btnContainer.innerHTML = '';
         return;
       }
 
-      tbody.innerHTML = logs.map(l => {
+      const totalItems = logs.length;
+      const pageSize = adminLogsPagination.size;
+      const totalPages = Math.ceil(totalItems / pageSize) || 1;
+      if (adminLogsPagination.page > totalPages) adminLogsPagination.page = totalPages;
+
+      const startIndex = (adminLogsPagination.page - 1) * pageSize;
+      const pagedLogs = logs.slice(startIndex, startIndex + pageSize);
+
+      countText.textContent = `แสดง ${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} จาก ${totalItems} รายการ (หน้า ${adminLogsPagination.page}/${totalPages})`;
+
+      tbody.innerHTML = pagedLogs.map(l => {
         const isNorm = l.overallStatus === 'NORMAL';
         const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
 
@@ -1612,7 +1710,82 @@
           </td>
         </tr>`;
       }).join('');
+
+      // วาดปุ่มเปลี่ยนหน้า
+      let btnsHtml = '';
+      if (totalPages > 1) {
+        btnsHtml += `
+          <button onclick="changeAdminPage(${adminLogsPagination.page - 1})" ${adminLogsPagination.page <= 1 ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-white border text-slate-600 font-bold">
+            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        for (let i = 1; i <= totalPages; i++) {
+          if (i === 1 || i === totalPages || (i >= adminLogsPagination.page - 1 && i <= adminLogsPagination.page + 1)) {
+            btnsHtml += `
+              <button onclick="changeAdminPage(${i})" class="px-2.5 py-1 rounded font-bold text-xs ${i === adminLogsPagination.page ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-200 border'}">${i}</button>
+            `;
+          } else if (i === adminLogsPagination.page - 2 || i === adminLogsPagination.page + 2) {
+            btnsHtml += `<span class="px-1 text-slate-400">...</span>`;
+          }
+        }
+        btnsHtml += `
+          <button onclick="changeAdminPage(${adminLogsPagination.page + 1})" ${adminLogsPagination.page >= totalPages ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-white border text-slate-600 font-bold">
+            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+      }
+      btnContainer.innerHTML = btnsHtml;
       lucide.createIcons();
+    }
+
+    // ========================================================
+    // ฟังก์ชันจัดการลบข้อมูลรายเดือน
+    // ========================================================
+    function openPurgeMonthModal() {
+      const mSel = document.getElementById('purgeSelectMonth');
+      const ySel = document.getElementById('purgeSelectYear');
+      const fSel = document.getElementById('purgeSelectForm');
+
+      const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+      mSel.innerHTML = thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
+      mSel.value = document.getElementById('adminFilterMonth').value || (new Date().getMonth() + 1);
+
+      const cy = new Date().getFullYear();
+      ySel.innerHTML = [cy - 2, cy - 1, cy, cy + 1].map(y => `<option value="${y}">${y + 543}</option>`).join('');
+      ySel.value = document.getElementById('adminFilterYear').value || cy;
+
+      fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + patrolData.forms.map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
+      fSel.value = document.getElementById('adminFilterForm').value || '';
+
+      openModal('modalPurgeMonth');
+    }
+
+    async function executePurgeMonthLogs() {
+      const month = document.getElementById('purgeSelectMonth').value;
+      const year = document.getElementById('purgeSelectYear').value;
+      const formId = document.getElementById('purgeSelectForm').value;
+
+      const mText = document.getElementById('purgeSelectMonth').selectedOptions[0]?.text;
+      const yText = parseInt(year) + 543;
+      const fText = document.getElementById('purgeSelectForm').selectedOptions[0]?.text;
+
+      const confirmMsg = `ยืนยันการลบข้อมูลทั้งหมดประจำเดือน ${mText} พ.ศ. ${yText} (${fText}) ใช่หรือไม่?\n\nรูปภาพใน Google Drive ทั้งหมดจะถูกลบทิ้งอย่างถาวร`;
+      if (!confirm(confirmMsg)) return;
+
+      closeModal('modalPurgeMonth');
+      showPatrolLoader(`กำลังลบข้อมูลและรูปภาพใน Google Drive ประจำเดือน ${mText}...`);
+
+      try {
+        const res = await patrolApi('purgePatrolLogsByMonthYear', { month, year, formId });
+        hidePatrolLoader();
+        showPatrolToast(`ลบข้อมูลสำเร็จ ${res.count} รายการ`, 'success');
+        
+        await loadPatrolSystemData();
+        refreshAdminDashboard();
+      } catch (e) {
+        hidePatrolLoader();
+        showPatrolToast('เกิดข้อผิดพลาดในการลบ: ' + e.message, 'error');
+      }
     }
 
     function openLogDetailModal(logId) {
@@ -2053,7 +2226,7 @@
     }
 
     // ========================================================
-    // 2. ฟังก์ชัน Export Excel (รูปเรียงสวยงามตามแบบ + ข้อมูลตรงกับ PDF + มีชีตอ้างอิง)
+    // ฟังก์ชัน Export Excel (แก้ไขระยะเยื้องรูป 0.19 ไม่ให้หลุดคอลัมน์ G 100%)
     // ========================================================
     async function exportPatrolExcelReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
@@ -2080,7 +2253,6 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
-        // ดึง Base64 รูปภาพ
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
@@ -2100,14 +2272,11 @@
         workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
         workbook.created = new Date();
 
-        // ==========================================
-        // SHEET 1: รายงานการลาดตระเวน
-        // ==========================================
+        // SHEET 1: รายงานการตรวจ
         const wsReport = workbook.addWorksheet('รายงานการตรวจ', {
           views: [{ showGridLines: true }]
         });
 
-        // ขยายคอลัมน์ G กว้าง 58 เพื่อให้เรียงภาพขนาด 50x50 ได้ถึง 5 รูปพอดีเป๊ะ
         wsReport.columns = [
           { key: 'no', width: 8 },          // A: ลำดับ
           { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
@@ -2115,12 +2284,11 @@
           { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
           { key: 'status', width: 14 },      // E: ผลตรวจ
           { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
-          { key: 'photos', width: 58 },      // G: รูปหลักฐาน (ช่องวางรูปแนวนอน)
+          { key: 'photos', width: 48 },      // G: รูปหลักฐาน (ความกว้าง 48 พอดีกับ 5 รูปเรียง)
           { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
           { key: 'org', width: 22 }          // I: สังกัด/หน่วยงาน
         ];
 
-        // 1. หัวเรื่องใหญ่ A1:I1
         wsReport.mergeCells('A1:I1');
         const titleCell = wsReport.getCell('A1');
         titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
@@ -2129,7 +2297,6 @@
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
         wsReport.getRow(1).height = 38;
 
-        // 2. หัวตาราง Row 2
         const headers = [
           'ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ',
           'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'
@@ -2153,14 +2320,12 @@
           cell.border = thinBorder;
         }
 
-        // 3. ข้อมูลแถว
         currentAdminFilteredLogs.forEach((l, idx) => {
           const rowIdx = idx + 3;
           const row = wsReport.getRow(rowIdx);
           const isNorm = l.overallStatus === 'NORMAL';
           const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
 
-          // จัดข้อความคอลัมน์พื้นที่ให้เหมือนกับรายงาน PDF เป๊ะๆ
           let cleanAreaText = l.inspectedAreas || '-';
           if (l.detailsJson) {
             try {
@@ -2213,8 +2378,7 @@
             } catch(e) {}
           }
 
-          // ปรับความสูงแถว 68pt เพื่อให้ภาพ 50x50 วางสวยงามตามรูปตัวอย่าง
-          row.height = urls.length > 0 ? 68 : 32;
+          row.height = urls.length > 0 ? 58 : 32;
           const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
 
           row.values = [
@@ -2224,7 +2388,7 @@
             cleanAreaText,
             isNorm ? 'ปกติ' : 'ไม่ปกติ',
             isNorm ? '-' : (l.abnormalDetails || '-'),
-            '', // เว้นว่างสำหรับวางรูปภาพ
+            '', 
             officerDesc,
             l.officerOrg || '-'
           ];
@@ -2254,9 +2418,9 @@
             }
           }
 
-          // **วางรูปภาพเรียงแนวนอนในคอลัมน์ G ทีละรูป มีช่องไฟสม่ำเสมอ ไม่ทับกัน (เหมือนรูปตัวอย่าง 100%)**
+          // **จัดวางรูปภาพให้อยู่ภายในคอลัมน์ G (Col Index 6) โดยใช้ระยะก้าว 0.19 ไม่ให้ล้นไปคอลัมน์ H**
           if (urls.length > 0) {
-            urls.forEach((u, imgIdx) => {
+            urls.slice(0, 5).forEach((u, imgIdx) => {
               const b64 = b64Map[u];
               if (b64 && b64.includes('base64,')) {
                 try {
@@ -2266,10 +2430,11 @@
                     extension: 'jpeg'
                   });
 
-                  // คอลัมน์ G คือ Index 6 (วางเยื้องห่างกันรูปละ 0.82 ของคอลัมน์)
+                  // คอลัมน์ G คือ Index 6 โดยรูปแรกอยู่ที่ 6.02 และรูปถัดไปขยับทีละ 0.19
+                  // รูปที่ 5 จะอยู่ที่ 6.02 + (4 * 0.19) = 6.78 ซึ่งอยู่ภายในคอลัมน์ 6 ไม่ข้ามไป 7.00 แน่นอน
                   wsReport.addImage(imageId, {
-                    tl: { col: 6.08 + (imgIdx * 0.82), row: rowIdx - 0.88 },
-                    ext: { width: 50, height: 50 },
+                    tl: { col: 6.02 + (imgIdx * 0.19), row: rowIdx - 0.88 },
+                    ext: { width: 44, height: 44 },
                     editAs: 'oneCell'
                   });
                 } catch (e) {
@@ -2280,22 +2445,19 @@
           }
         });
 
-        // ==========================================
         // SHEET 2: ตารางอ้างอิงจุดตรวจ (ภาคผนวก)
-        // ==========================================
         const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', {
           views: [{ showGridLines: true }]
         });
 
         wsRef.columns = [
-          { key: 'no', width: 8 },          // A: ลำดับ
-          { key: 'form', width: 32 },        // B: แบบฟอร์ม
-          { key: 'zone', width: 28 },        // C: โซน/พื้นที่หลัก
-          { key: 'checkpoint', width: 45 },  // D: ชื่อจุดตรวจ
-          { key: 'mandatory', width: 18 }    // E: กำหนดการตรวจ
+          { key: 'no', width: 8 },
+          { key: 'form', width: 32 },
+          { key: 'zone', width: 28 },
+          { key: 'checkpoint', width: 45 },
+          { key: 'mandatory', width: 18 }
         ];
 
-        // 1. หัวเรื่อง Sheet 2
         wsRef.mergeCells('A1:E1');
         const refTitle = wsRef.getCell('A1');
         refTitle.value = `ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)`;
@@ -2304,7 +2466,6 @@
         refTitle.alignment = { vertical: 'middle', horizontal: 'center' };
         wsRef.getRow(1).height = 36;
 
-        // 2. หัวตาราง Sheet 2
         const refHeaders = ['ลำดับ', 'แบบฟอร์ม', 'โซน/พื้นที่หลัก', 'รายการจุดตรวจ', 'การบังคับตรวจ'];
         const refHeaderRow = wsRef.getRow(2);
         refHeaderRow.values = refHeaders;
@@ -2318,7 +2479,6 @@
           cell.border = thinBorder;
         }
 
-        // 3. ข้อมูลตารางอ้างอิงจุดตรวจ
         let refRowIdx = 3;
         const formsToOutput = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
 
@@ -2356,7 +2516,6 @@
           });
         });
 
-        // 4. บันทึกและดาวน์โหลด Excel
         showPatrolLoader('กำลังบันทึกไฟล์ Excel...');
         const buffer = await workbook.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
