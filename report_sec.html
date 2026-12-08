@@ -1896,13 +1896,13 @@
             // ปรับ padding ด้านบน 4px ด้านล่าง 10px เพื่อดึงข้อความให้ลอยขึ้นตรงกลางบรรทัดพอดี
             rowsHtml += `
               <tr style="border-bottom: 1px solid #e2e8f0; height: 58px;">
-                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 4px 4px 10px 4px; line-height: 14px;">${l.timestamp}</td>
-                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 4px 4px 10px 4px; line-height: 15px; color: #1e293b;">${l.roundName}</td>
-                <td style="text-align: left; vertical-align: middle; padding: 4px 8px 10px 8px;">${renderCleanAreaSummary(l)}</td>
-                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 4px 2px 10px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">
+                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 2px 4px 10px 4px; line-height: 14px;">${l.timestamp}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 2px 4px 10px 4px; line-height: 15px; color: #1e293b;">${l.roundName}</td>
+                <td style="text-align: left; vertical-align: middle; padding: 2px 8px 10px 8px;">${renderCleanAreaSummary(l)}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 2px 2px 10px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">
                   ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
                 </td>
-                <td style="text-align: left; vertical-align: middle; font-size: 10px; padding: 4px 4px 10px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
+                <td style="text-align: left; vertical-align: middle; font-size: 10px; padding: 2px 4px 10px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
                   ${isNorm ? '-' : (l.abnormalDetails || '-')}
                 </td>
                 <td style="text-align: center; vertical-align: middle; padding: 4px 2px 8px 2px;">
@@ -1910,7 +1910,7 @@
                     ${imgTags || '-'}
                   </div>
                 </td>
-                <td style="text-align: left; vertical-align: middle; padding: 4px 4px 10px 4px; line-height: 15px;">
+                <td style="text-align: left; vertical-align: middle; padding: 2px 4px 10px 4px; line-height: 15px;">
                   <b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b>
                   <span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span>
                 </td>
@@ -1931,13 +1931,13 @@
               <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="0" cellspacing="0">
                 <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
                   <tr style="height: 38px;">
-                    <th style="width: 11%; padding: 4px 2px 8px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
-                    <th style="width: 15%; padding: 4px 2px 8px 2px; vertical-align: middle;">รอบการตรวจ</th>
-                    <th style="width: 32%; padding: 4px 6px 8px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                    <th style="width: 8%; padding: 4px 2px 8px 2px; vertical-align: middle;">ผลตรวจ</th>
-                    <th style="width: 13%; padding: 4px 4px 8px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
-                    <th style="width: 9%; padding: 4px 2px 8px 2px; vertical-align: middle;">รูปหลักฐาน</th>
-                    <th style="width: 12%; padding: 4px 4px 8px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
+                    <th style="width: 11%; padding: 2px 2px 8px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
+                    <th style="width: 15%; padding: 2px 2px 8px 2px; vertical-align: middle;">รอบการตรวจ</th>
+                    <th style="width: 32%; padding: 2px 6px 8px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                    <th style="width: 8%; padding: 2px 2px 8px 2px; vertical-align: middle;">ผลตรวจ</th>
+                    <th style="width: 13%; padding: 2px 4px 8px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
+                    <th style="width: 9%; padding: 2px 2px 8px 2px; vertical-align: middle;">รูปหลักฐาน</th>
+                    <th style="width: 12%; padding: 2px 4px 8px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
                   </tr>
                 </thead>
                 <tbody>
