@@ -628,61 +628,68 @@
     }
 
     // ข้อ 2 & 5: ระบบตรวจสอบสิทธิ์ทันทีตอนเปิดหน้าเว็บ และอัปเดต Header
-    function evaluateImmediateAuth() {
-      const splash = document.getElementById('viewAuthSplash');
-      
-      // 1. ตรวจสอบสิทธิ์ Admin จากระบบหลัก Index.html
-      let aacUser = null;
-      const aacUserStr = localStorage.getItem('aac_currentUser');
-      if (aacUserStr) {
-        try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
-      }
+    // ข้อ 1: ตรวจสอบสิทธิ์ Admin ดึงรหัสบัตรจริง รูปถ่ายจริง และจำสิทธิ์เข้าหน้าส่งตรวจได้ทันที
+function evaluateImmediateAuth() {
+  const splash = document.getElementById('viewAuthSplash');
+  let aacUser = null;
+  const aacUserStr = localStorage.getItem('aac_currentUser');
+  if (aacUserStr) {
+    try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
+  }
 
-      const isAdmin = (aacUser && aacUser.role === 'admin') || sessionStorage.getItem('bfv_admin_logged') === 'true';
+  const isAdmin = (aacUser && aacUser.role === 'admin') || sessionStorage.getItem('bfv_admin_logged') === 'true';
 
-      if (isAdmin) {
-        sessionStorage.setItem('bfv_admin_logged', 'true');
-        
-        // ผูกโปรไฟล์ให้ Admin สามารถกดเข้าตรวจได้ทันทีโดยไม่ต้องล็อกอินซ้ำ
-        currentPatrolStaff = {
-          cardId: aacUser ? (aacUser.cardId || aacUser.username || 'ADMIN') : 'ADMIN',
-          name: aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ',
-          position: aacUser ? (aacUser.position || 'ผู้ดูแลระบบ (Admin)') : 'ผู้ดูแลระบบ (Admin)',
-          organization: aacUser ? (aacUser.organization || 'ท่าอากาศยานบุรีรัมย์') : 'ท่าอากาศยานบุรีรัมย์',
-          imageUrl: aacUser ? (aacUser.imageUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png') : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
-          isAdminAccount: true
-        };
+  if (isAdmin) {
+    sessionStorage.setItem('bfv_admin_logged', 'true');
 
-        // จำเซสชัน 12 ชั่วโมง
-        localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
+    // ค้นหาบัตรพนักงานจริงใน allCards เพื่อดึง cardId (เช่น 009/2568) และรูปภาพจริง
+    let realCard = null;
+    if (aacUser && patrolData.cards) {
+      realCard = patrolData.cards.find(c => 
+        (c.firstName && aacUser.firstName && c.firstName.trim().toLowerCase() === aacUser.firstName.trim().toLowerCase() &&
+         c.lastName && aacUser.lastName && c.lastName.trim().toLowerCase() === aacUser.lastName.trim().toLowerCase()) ||
+        (c.cardId && (c.cardId === aacUser.username || c.cardId === aacUser.cardId))
+      );
+    }
 
-        updateHeaderProfileUI(currentPatrolStaff.name, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
+    currentPatrolStaff = {
+      cardId: realCard ? realCard.cardId : (aacUser.cardId || aacUser.username || 'ADMIN'),
+      name: realCard ? `${realCard.firstName} ${realCard.lastName}` : `${aacUser.firstName} ${aacUser.lastName}`,
+      position: realCard ? (realCard.position || 'ผู้ดูแลระบบ (Admin)') : 'ผู้ดูแลระบบ (Admin)',
+      organization: realCard ? (realCard.organization || aacUser.organization) : (aacUser.organization || 'ท่าอากาศยานบุรีรัมย์'),
+      imageUrl: realCard ? (realCard.imageUrl || '') : (aacUser.imageUrl || ''),
+      isAdminAccount: true
+    };
 
-        splash.classList.add('hidden');
-        showAdminDashboardDirectly();
+    // จำเซสชัน 12 ชั่วโมง
+    localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
+
+    updateHeaderProfileUI(currentPatrolStaff.name, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
+
+    if (splash) splash.classList.add('hidden');
+    showAdminDashboardDirectly();
+    return;
+  }
+
+  // เซสชันเจ้าหน้าที่ทั่วไป
+  const savedStr = localStorage.getItem('bfv_patrol_session');
+  if (savedStr) {
+    try {
+      const session = JSON.parse(savedStr);
+      if (Date.now() < session.expiresAt && session.staff) {
+        currentPatrolStaff = session.staff;
+        updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
+        if (splash) splash.classList.add('hidden');
+        showStaffDashboard();
         return;
       }
+    } catch(e) {}
+  }
+  localStorage.removeItem('bfv_patrol_session');
 
-      // 2. ตรวจสอบเซสชันเจ้าหน้าที่ลาดตระเวนเดิม
-      const savedStr = localStorage.getItem('bfv_patrol_session');
-      if (savedStr) {
-        try {
-          const session = JSON.parse(savedStr);
-          if (Date.now() < session.expiresAt && session.staff) {
-            currentPatrolStaff = session.staff;
-            updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
-            splash.classList.add('hidden');
-            showStaffDashboard();
-            return;
-          }
-        } catch(e) {}
-      }
-      localStorage.removeItem('bfv_patrol_session');
-
-      // 3. หากไม่มีทั้งคู่ แสดงหน้าต่างเข้างาน
-      splash.classList.add('hidden');
-      document.getElementById('viewLogin').classList.remove('hidden');
-    }
+  if (splash) splash.classList.add('hidden');
+  document.getElementById('viewLogin').classList.remove('hidden');
+}
 
     function updateHeaderProfileUI(name, roleOrPos, imgUrl) {
       const badge = document.getElementById('userHeaderBadge');
@@ -922,14 +929,15 @@
       lucide.createIcons();
     }
 
+    // จำว่าเปิดแก้ไขมาจากหน้าไหน ('admin' หรือ 'staff')
     function openFullEditForm(logId, origin = 'staff') {
-      const log = patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
-      if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
+  const log = patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
+  if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
 
-      editOrigin = origin; // จำว่ามาจากหน้าไหน ('admin' หรือ 'staff')
-      editingLogItem = log;
-      openPatrolForm(log.formId, log);
-    }
+  editOrigin = origin;
+  editingLogItem = log;
+  openPatrolForm(log.formId, log);
+}
 
     function openPatrolForm(formId, existingLog = null) {
       activeFormId = formId;
@@ -1086,17 +1094,17 @@
 
     // ข้อ 3: กดยกเลิกแล้วย้อนกลับไปยังหน้าเดิมที่กดมาเสมอ
     function backToPreviousOrigin() {
-      editingLogItem = null;
-      document.getElementById('viewFormFill').classList.add('hidden');
-      
-      if (editOrigin === 'admin') {
-        showAdminDashboardDirectly();
-      } else {
-        document.getElementById('viewStaffHome').classList.remove('hidden');
-        filterStaffLogs();
-      }
-      editOrigin = 'staff';
-    }
+  editingLogItem = null;
+  document.getElementById('viewFormFill').classList.add('hidden');
+  
+  if (editOrigin === 'admin') {
+    showAdminDashboardDirectly();
+  } else {
+    document.getElementById('viewStaffHome').classList.remove('hidden');
+    filterStaffLogs();
+  }
+  editOrigin = 'staff';
+}
 
     function updateOverallStatusUI() {
       const isNormal = document.querySelector('input[name="overallStatus"]:checked').value === 'NORMAL';
@@ -1420,304 +1428,323 @@
 
     // ข้อ 4: ใช้ไอคอนดินสอ pencil
     function renderAdminTable(logs) {
-      const tbody = document.getElementById('adminLogsTableBody');
-      if (logs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
-        return;
-      }
+  const tbody = document.getElementById('adminLogsTableBody');
+  if (logs.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
+    return;
+  }
 
-      tbody.innerHTML = logs.map(l => {
-        const isNorm = l.overallStatus === 'NORMAL';
-        const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+  tbody.innerHTML = logs.map(l => {
+    const isNorm = l.overallStatus === 'NORMAL';
+    const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
 
-        let thumbHtml = '';
-        if (imgUrls.length === 1) {
-          thumbHtml = `<img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">`;
-        } else if (imgUrls.length === 2) {
-          thumbHtml = `
-            <div class="flex items-center justify-center gap-1">
-              <img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
-              <img src="${imgUrls[1]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 1)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
-            </div>
-          `;
-        } else if (imgUrls.length > 2) {
-          thumbHtml = `
-            <div class="flex items-center justify-center gap-1">
-              <img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
-              <div onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 1)' class="relative w-8 h-8 rounded-lg overflow-hidden border border-slate-200 cursor-pointer shadow-sm group shrink-0">
-                <img src="${imgUrls[1]}" class="w-full h-full object-cover">
-                <div class="absolute inset-0 bg-slate-900/65 flex items-center justify-center text-white text-[10px] font-black group-hover:bg-slate-900/80 transition">
-                  +${imgUrls.length - 2}
-                </div>
-              </div>
-            </div>
-          `;
-        }
-
-        return `
-        <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-          <td class="p-3 font-mono text-[11px] text-slate-500 truncate">${l.timestamp}</td>
-          <td class="p-3 font-bold text-slate-800 truncate">${l.roundName}</td>
-          <td class="p-3 text-slate-700 truncate" title="${l.inspectedAreas || '-'}">${l.inspectedAreas || '-'}</td>
-          <td class="p-3 text-center">
-            <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-              ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
-            </span>
-          </td>
-          <td class="p-3 text-slate-700 truncate" title="${l.abnormalDetails || '-'}">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-          <td class="p-3 text-center">
-            <div class="flex items-center justify-center">${thumbHtml || '<span class="text-slate-300">-</span>'}</div>
-          </td>
-          <td class="p-3">
-            <p class="font-bold text-slate-800 truncate leading-tight">${l.officerName}</p>
-            <p class="text-[10px] text-slate-400 font-medium truncate">${l.officerPosition || '-'}</p>
-          </td>
-          <td class="p-3 text-center whitespace-nowrap">
-            <button onclick="openLogDetailModal(${l.id})" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-xs font-bold mr-1" title="ดูรายละเอียดฉบับเต็ม"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
-            <button onclick="openFullEditForm(${l.id}, 'admin')" class="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-lg text-xs font-bold mr-1" title="แก้ไขรายงาน"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-            <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-          </td>
-        </tr>`;
-      }).join('');
-      lucide.createIcons();
-    }
-
-    // ข้อ 1: Modal รายละเอียด ปรับแสดงผลตามโซน 1,2,3... ตัดก้อนยาพื้นที่ตรวจทิ้ง
-    function openLogDetailModal(logId) {
-      const log = currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId)) || patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
-      if (!log) return;
-
-      const isNorm = log.overallStatus === 'NORMAL';
-      const imgUrls = log.imageUrls ? log.imageUrls.split(',').filter(x => x) : [];
-      let detailsObj = {};
-      try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
-
-      const groupedDetails = {};
-      Object.keys(detailsObj).forEach(key => {
-        let parentZone = 'รายการจุดตรวจทั่วไป';
-        let checkpointName = key;
-        if (key.includes(' > ')) {
-          const parts = key.split(' > ');
-          parentZone = parts[0];
-          checkpointName = parts[1];
-        } else {
-          const areaObj = patrolData.areas.find(a => a.areaName === key);
-          if (areaObj && areaObj.parentAreaId) {
-            const parentObj = patrolData.areas.find(p => String(p.id) === String(areaObj.parentAreaId));
-            if (parentObj) parentZone = parentObj.areaName;
-          }
-        }
-        if (!groupedDetails[parentZone]) groupedDetails[parentZone] = [];
-        groupedDetails[parentZone].push({ name: checkpointName, status: detailsObj[key] });
-      });
-
-      let groupedCardsHtml = Object.keys(groupedDetails).map((zone, zIdx) => {
-        const items = groupedDetails[zone];
-        const colorClass = zIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
-        return `
-          <div class="${colorClass} border-2 rounded-2xl p-4 space-y-2.5">
-            <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
-              <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
-                <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${zone}
-              </span>
-              <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${items.length} จุดตรวจ</span>
-            </div>
-            <div class="space-y-2 pt-1">
-              ${items.map((it, idx) => `
-                <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                  <span class="font-bold text-xs text-slate-800">${idx + 1}. ${it.name}</span>
-                  <span class="font-bold text-xs px-2.5 py-0.5 rounded-md ${it.status==='ปกติ' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-red-100 text-red-800 border border-red-200'}">${it.status}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('logDetailContent').innerHTML = `
-        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
-          <div class="flex justify-between items-center">
-            <span class="font-black text-slate-800 text-sm">${log.roundName}</span>
-            <span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'เหตุการณ์ปกติ' : 'เหตุการณ์ไม่ปกติ'}</span>
-          </div>
-          <p class="text-slate-500 font-mono text-[11px]">เวลาที่ส่งรายงานจริง: ${log.timestamp}</p>
+    let thumbHtml = '';
+    if (imgUrls.length === 1) {
+      thumbHtml = `<img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">`;
+    } else if (imgUrls.length === 2) {
+      thumbHtml = `
+        <div class="flex items-center justify-center gap-1">
+          <img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+          <img src="${imgUrls[1]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 1)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
         </div>
-
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
-          <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">เจ้าหน้าที่ผู้ตรวจ</span>
-          <p class="font-black text-sm text-slate-800">${log.officerName} (${log.cardId})</p>
-          <p class="text-xs text-slate-500 font-medium">ตำแหน่ง: ${log.officerPosition || '-'} | สังกัด: ${log.officerOrg || '-'}</p>
-        </div>
-
-        ${!isNorm ? `
-        <div class="bg-amber-50 p-4 rounded-2xl border border-amber-300">
-          <span class="font-black text-amber-900 block mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</span>
-          <p class="text-amber-800 font-medium leading-relaxed">${log.abnormalDetails || '-'}</p>
-        </div>` : ''}
-
-        <div>
-          <span class="font-black text-slate-700 text-xs block mb-2">ผลการตรวจแยกตามพื้นที่และจุดตรวจ</span>
-          <div class="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">${groupedCardsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
-        </div>
-
-        <div>
-          <span class="font-black text-slate-700 text-xs block mb-2">รูปภาพหลักฐาน (${imgUrls.length} รูป)</span>
-          <div class="flex flex-wrap gap-2">
-            ${imgUrls.map((url, i) => `
-              <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "หลักฐาน", ${i})' class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
-            `).join('')}
+      `;
+    } else if (imgUrls.length > 2) {
+      thumbHtml = `
+        <div class="flex items-center justify-center gap-1">
+          <img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+          <div onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 1)' class="relative w-8 h-8 rounded-lg overflow-hidden border border-slate-200 cursor-pointer shadow-sm group shrink-0">
+            <img src="${imgUrls[1]}" class="w-full h-full object-cover">
+            <div class="absolute inset-0 bg-slate-900/65 flex items-center justify-center text-white text-[10px] font-black group-hover:bg-slate-900/80 transition">
+              +${imgUrls.length - 2}
+            </div>
           </div>
         </div>
       `;
-
-      openModal('modalLogDetail');
-      lucide.createIcons();
     }
+
+    return `
+    <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+      <td class="p-3 font-mono text-[11px] text-slate-500 truncate">${l.timestamp}</td>
+      <td class="p-3 font-bold text-slate-800 truncate">${l.roundName}</td>
+      <td class="p-3 text-slate-700 truncate" title="${l.inspectedAreas || '-'}">${l.inspectedAreas || '-'}</td>
+      <td class="p-3 text-center">
+        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+          ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
+        </span>
+      </td>
+      <td class="p-3 text-slate-700 truncate" title="${l.abnormalDetails || '-'}">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+      <td class="p-3 text-center">
+        <div class="flex items-center justify-center">${thumbHtml || '<span class="text-slate-300">-</span>'}</div>
+      </td>
+      <td class="p-3">
+        <p class="font-bold text-slate-800 truncate leading-tight">${l.officerName}</p>
+        <p class="text-[10px] text-slate-400 font-medium truncate">${l.officerPosition || '-'}</p>
+      </td>
+      <td class="p-3 text-center whitespace-nowrap">
+        <button onclick="openLogDetailModal(${l.id})" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-xs font-bold mr-1" title="ดูรายละเอียดฉบับเต็ม"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+        <button onclick="openFullEditForm(${l.id}, 'admin')" class="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-lg text-xs font-bold transition mr-1" title="แก้ไขรายงาน"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+        <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+      </td>
+    </tr>`;
+  }).join('');
+  lucide.createIcons();
+}
+
+    // ข้อ 1: Modal รายละเอียด ปรับแสดงผลตามโซน 1,2,3... ตัดก้อนยาพื้นที่ตรวจทิ้ง
+    // ตัดส่วนพื้นที่ตรวจที่เป็นก้อนยาออกทั้งหมด และจัดแสดงผลตรวจตามโซนแม่แบบหน้าฟอร์ม
+function openLogDetailModal(logId) {
+  const log = currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId)) || patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
+  if (!log) return;
+
+  const isNorm = log.overallStatus === 'NORMAL';
+  const imgUrls = log.imageUrls ? log.imageUrls.split(',').filter(x => x) : [];
+  let detailsObj = {};
+  try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
+
+  // จัดกลุ่มจุดตรวจตามโซนแม่
+  const groupedDetails = {};
+  Object.keys(detailsObj).forEach(key => {
+    let parentZone = 'รายการจุดตรวจทั่วไป';
+    let checkpointName = key;
+    if (key.includes(' > ')) {
+      const parts = key.split(' > ');
+      parentZone = parts[0].trim();
+      checkpointName = parts[1].trim();
+    } else {
+      const areaObj = patrolData.areas.find(a => a.areaName === key);
+      if (areaObj && areaObj.parentAreaId) {
+        const parentObj = patrolData.areas.find(p => String(p.id) === String(areaObj.parentAreaId));
+        if (parentObj) parentZone = parentObj.areaName;
+      }
+    }
+    if (!groupedDetails[parentZone]) groupedDetails[parentZone] = [];
+    groupedDetails[parentZone].push({ name: checkpointName, status: detailsObj[key] });
+  });
+
+  // สร้างการ์ดแสดงผลเหมือนหน้ากรอกข้อมูล
+  let groupedCardsHtml = Object.keys(groupedDetails).map((zone, zIdx) => {
+    const items = groupedDetails[zone];
+    const colorClass = zIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
+    return `
+      <div class="${colorClass} border-2 rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
+          <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${zone}
+          </span>
+          <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${items.length} จุดตรวจ</span>
+        </div>
+        <div class="space-y-2 pt-1">
+          ${items.map((it, idx) => `
+            <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+              <span class="font-bold text-xs text-slate-800">${idx + 1}. ${it.name}</span>
+              <span class="font-bold text-xs px-2.5 py-0.5 rounded-md ${it.status==='ปกติ' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-red-100 text-red-800 border border-red-200'}">${it.status}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('logDetailContent').innerHTML = `
+    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+      <div class="flex justify-between items-center">
+        <span class="font-black text-slate-800 text-sm">${log.roundName}</span>
+        <span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'เหตุการณ์ปกติ' : 'เหตุการณ์ไม่ปกติ'}</span>
+      </div>
+      <p class="text-slate-500 font-mono text-[11px]">เวลาที่ส่งรายงานจริง: ${log.timestamp}</p>
+    </div>
+
+    <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+      <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">เจ้าหน้าที่ผู้ตรวจ</span>
+      <p class="font-black text-sm text-slate-800">${log.officerName} (${log.cardId})</p>
+      <p class="text-xs text-slate-500 font-medium">ตำแหน่ง: ${log.officerPosition || '-'} | สังกัด: ${log.officerOrg || '-'}</p>
+    </div>
+
+    ${!isNorm ? `
+    <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-300">
+      <span class="font-black text-amber-900 block mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</span>
+      <p class="text-amber-800 font-medium leading-relaxed">${log.abnormalDetails || '-'}</p>
+    </div>` : ''}
+
+    <div>
+      <span class="font-black text-slate-700 text-xs block mb-2">ผลการตรวจแยกตามพื้นที่และจุดตรวจ</span>
+      <div class="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">${groupedCardsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
+    </div>
+
+    <div>
+      <span class="font-black text-slate-700 text-xs block mb-2">รูปภาพหลักฐาน (${imgUrls.length} รูป)</span>
+      <div class="flex flex-wrap gap-2">
+        ${imgUrls.map((url, i) => `
+          <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "หลักฐาน", ${i})' class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  openModal('modalLogDetail');
+  lucide.createIcons();
+}
 
     // ข้อ 2: PDF Export แก้ปัญหาสระเพี้ยน ป้องกันหน้าขาว และแสดงโครงสร้างพื้นที่แม่
     async function exportPatrolPdfReport() {
-      const month = document.getElementById('adminFilterMonth').value;
-      const year = document.getElementById('adminFilterYear').value;
-      const formId = document.getElementById('adminFilterForm').value;
+  const month = document.getElementById('adminFilterMonth').value;
+  const year = document.getElementById('adminFilterYear').value;
+  const formId = document.getElementById('adminFilterForm').value;
 
-      if (currentAdminFilteredLogs.length === 0) {
-        return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
+  if (currentAdminFilteredLogs.length === 0) {
+    return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
+  }
+
+  showPatrolLoader('กำลังแปลงภาพเป็น Base64 และสร้างเอกสาร PDF...');
+  try {
+    const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
+    const formSubTitle = formObj ? `(${formObj.formName})` : '(รวมทุกแบบฟอร์มการลาดตระเวน)';
+    const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
+    const yearThai = parseInt(year) + 543;
+
+    const allUrls = [];
+    currentAdminFilteredLogs.forEach(l => {
+      if (l.imageUrls) l.imageUrls.split(',').filter(x => x).forEach(u => allUrls.push(u));
+    });
+
+    // ดึง Base64 จาก Server ป้องกันปัญหา CORS Tainted Canvas
+    let b64Map = {};
+    try {
+      const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 35) });
+      if (Array.isArray(b64List)) {
+        b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
       }
-
-      showPatrolLoader('กำลังแปลงภาพเป็น Base64 และสร้างเอกสาร PDF...');
-      try {
-        const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
-        const formSubTitle = formObj ? `(${formObj.formName})` : '(รวมทุกแบบฟอร์มการลาดตระเวน)';
-        const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
-        const yearThai = parseInt(year) + 543;
-
-        const allUrls = [];
-        currentAdminFilteredLogs.forEach(l => {
-          if (l.imageUrls) l.imageUrls.split(',').filter(x => x).forEach(u => allUrls.push(u));
-        });
-
-        const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 35) });
-        const b64Map = {};
-        b64List.forEach(item => { b64Map[item.url] = item.base64; });
-
-        let html = `
-        <div style="font-family:'Prompt', 'Sarabun', Tahoma, sans-serif; padding: 15px; color:#0f172a; background: #ffffff;">
-          <div style="text-align:center; margin-bottom: 16px; border-bottom: 2px solid #0284c7; padding-bottom: 10px;">
-            <h2 style="margin:0; font-size: 15px; font-weight: 800; color:#0369a1;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
-            <p style="margin: 3px 0; font-size: 12px; font-weight: 700; color:#0f172a;">${formSubTitle}</p>
-            <p style="margin: 2px 0; font-size: 11px; font-weight: 600;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน</p>
-            <p style="margin: 2px 0; font-size: 10px; color:#64748b;">ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
-          </div>
-
-          <table style="width:100%; border-collapse: collapse; font-size: 8.5px; table-layout: fixed;" border="1" cellpadding="5">
-            <thead style="background:#f1f5f9; font-weight: bold; text-align: center;">
-              <tr style="border-bottom: 2px solid #64748b;">
-                <th style="width: 11%;">วัน-เวลาบันทึก</th>
-                <th style="width: 15%;">รอบการตรวจ</th>
-                <th style="width: 28%;">พื้นที่ลาดตระเวน</th>
-                <th style="width: 7%;">ผลตรวจ</th>
-                <th style="width: 15%;">รายละเอียดเหตุการณ์ไม่ปกติ</th>
-                <th style="width: 11%;">รูปหลักฐาน</th>
-                <th style="width: 13%;">ผู้รายงาน / ตำแหน่ง</th>
-              </tr>
-            </thead>
-            <tbody>`;
-
-        currentAdminFilteredLogs.forEach(l => {
-          const isNorm = l.overallStatus === 'NORMAL';
-          const urls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
-          const imgTags = urls.map(u => {
-            const src = b64Map[u] || u;
-            return `<img src="${src}" style="width:34px; height:34px; object-fit:cover; border-radius:3px; margin:1px; display:inline-block;">`;
-          }).join('');
-
-          let formattedAreasHtml = '';
-          if (l.detailsJson) {
-            try {
-              const dObj = JSON.parse(l.detailsJson);
-              const grouped = {};
-              Object.keys(dObj).forEach(k => {
-                let p = '';
-                let c = k;
-                if (k.includes(' > ')) {
-                  const pts = k.split(' > ');
-                  p = pts[0];
-                  c = pts[1];
-                } else {
-                  const aObj = patrolData.areas.find(a => a.areaName === k);
-                  if (aObj && aObj.parentAreaId) {
-                    const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
-                    if (parentObj) p = parentObj.areaName;
-                  }
-                }
-                const groupKey = p ? `พื้นที่ ${p}` : '';
-                if (!grouped[groupKey]) grouped[groupKey] = [];
-                grouped[groupKey].push(c);
-              });
-
-              formattedAreasHtml = Object.keys(grouped).map(zone => {
-                const titleBlock = zone ? `<div style="font-weight: bold; color: #0369a1; margin-bottom: 2px; font-size: 9px;">• ${zone}</div>` : '';
-                const itemsList = grouped[zone].map((item, idx) => `${idx + 1}. ${item}`).join(' &nbsp;|&nbsp; ');
-                return `
-                  <div style="margin-bottom: 5px;">
-                    ${titleBlock}
-                    <div style="font-size: 8px; color: #334155; line-height: 1.5; padding-left: ${zone ? '6px' : '0'};">${itemsList}</div>
-                  </div>
-                `;
-              }).join('');
-            } catch(e) {}
-          }
-          if (!formattedAreasHtml) {
-            formattedAreasHtml = `<div style="line-height: 1.5;">${l.inspectedAreas || '-'}</div>`;
-          }
-
-          html += `
-          <tr style="vertical-align: top; border-bottom: 1.5px solid #cbd5e1;">
-            <td style="text-align: center; font-family: monospace; padding: 6px 3px;">${l.timestamp}</td>
-            <td style="text-align: center; font-weight: bold; line-height: 1.5; padding: 6px 4px;">${l.roundName}</td>
-            <td style="padding: 6px 6px; word-break: normal; overflow-wrap: break-word;">${formattedAreasHtml}</td>
-            <td style="text-align: center; font-weight: bold; padding: 6px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="padding: 6px; line-height: 1.5; word-break: normal; overflow-wrap: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-            <td style="text-align: center; padding: 4px;">${imgTags || '-'}</td>
-            <td style="padding: 6px; line-height: 1.4;">
-              <span style="font-weight: bold;">${l.officerName}</span><br>
-              <span style="color:#64748b; font-size: 7.5px;">${l.officerPosition || '-'}</span>
-            </td>
-          </tr>`;
-        });
-
-        html += `
-            </tbody>
-          </table>
-        </div>`;
-
-        // วาง Container ในพิกัดปกติใต้ฉาก Loader (ไม่ใช้ left: -9999px เพื่อไม่ให้ PDF หน้าขาว)
-        const printContainer = document.createElement('div');
-        printContainer.id = 'tempPdfPrintContainer';
-        printContainer.style.cssText = 'position:fixed; left:0; top:0; width:1100px; z-index:100; background:#ffffff; font-family:"Prompt", sans-serif;';
-        printContainer.innerHTML = html;
-        document.body.appendChild(printContainer);
-
-        await document.fonts.ready;
-
-        const opt = {
-          margin: 6,
-          filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
-          image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-        };
-
-        await html2pdf().set(opt).from(printContainer).save();
-        printContainer.remove();
-
-        hidePatrolLoader();
-        showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
-      } catch (err) {
-        hidePatrolLoader();
-        showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
-      }
+    } catch(err) {
+      console.warn("Base64 Fetch Warning:", err);
     }
+
+    let html = `
+    <div style="font-family:'Prompt', 'Sarabun', Tahoma, sans-serif; padding: 15px; color:#0f172a; background: #ffffff;">
+      <div style="text-align:center; margin-bottom: 16px; border-bottom: 2px solid #0284c7; padding-bottom: 10px;">
+        <h2 style="margin:0; font-size: 15px; font-weight: 800; color:#0369a1;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
+        <p style="margin: 3px 0; font-size: 12px; font-weight: 700; color:#0f172a;">${formSubTitle}</p>
+        <p style="margin: 2px 0; font-size: 11px; font-weight: 600;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน</p>
+        <p style="margin: 2px 0; font-size: 10px; color:#64748b;">ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+      </div>
+
+      <table style="width:100%; border-collapse: collapse; font-size: 8.5px; table-layout: fixed;" border="1" cellpadding="5">
+        <thead style="background:#f1f5f9; font-weight: bold; text-align: center;">
+          <tr style="border-bottom: 2px solid #64748b;">
+            <th style="width: 11%;">วัน-เวลาบันทึก</th>
+            <th style="width: 15%;">รอบการตรวจ</th>
+            <th style="width: 28%;">พื้นที่ลาดตระเวน</th>
+            <th style="width: 7%;">ผลตรวจ</th>
+            <th style="width: 15%;">รายละเอียดเหตุการณ์ไม่ปกติ</th>
+            <th style="width: 11%;">รูปหลักฐาน</th>
+            <th style="width: 13%;">ผู้รายงาน / ตำแหน่ง</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+    currentAdminFilteredLogs.forEach(l => {
+      const isNorm = l.overallStatus === 'NORMAL';
+      const urls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+      
+      // ฝังเฉพาะรูป Base64 เท่านั้นเพื่อป้องกัน Canvas ค้างเป็นสีขาว
+      const imgTags = urls.map(u => {
+        const src = b64Map[u];
+        if (src && src.startsWith('data:image')) {
+          return `<img src="${src}" style="width:34px; height:34px; object-fit:cover; border-radius:3px; margin:1px; display:inline-block; border:1px solid #cbd5e1;">`;
+        } else {
+          return `<span style="width:34px; height:34px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:3px; display:inline-flex; align-items:center; justify-content:center; font-size:7.5px; color:#64748b; margin:1px;">รูปภาพ</span>`;
+        }
+      }).join('');
+
+      // จัดกลุ่มพื้นที่ลาดตระเวนแบบมีชื่อพื้นที่แม่ตัวหนาชัดเจน
+      let formattedAreasHtml = '';
+      if (l.detailsJson) {
+        try {
+          const dObj = JSON.parse(l.detailsJson);
+          const grouped = {};
+          Object.keys(dObj).forEach(k => {
+            let p = '';
+            let c = k;
+            if (k.includes(' > ')) {
+              const pts = k.split(' > ');
+              p = pts[0].trim();
+              c = pts[1].trim();
+            } else {
+              const aObj = patrolData.areas.find(a => a.areaName === k);
+              if (aObj && aObj.parentAreaId) {
+                const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
+                if (parentObj) p = parentObj.areaName.trim();
+              }
+            }
+            const groupKey = p ? `พื้นที่ ${p}` : '';
+            if (!grouped[groupKey]) grouped[groupKey] = [];
+            grouped[groupKey].push(c);
+          });
+
+          formattedAreasHtml = Object.keys(grouped).map(zone => {
+            const titleBlock = zone ? `<div style="font-weight: bold; color: #0369a1; margin-bottom: 2px; font-size: 9px;">• ${zone}</div>` : '';
+            const itemsList = grouped[zone].map((item, idx) => `${idx + 1}. ${item}`).join(' &nbsp;|&nbsp; ');
+            return `
+              <div style="margin-bottom: 5px;">
+                ${titleBlock}
+                <div style="font-size: 8px; color: #334155; line-height: 1.5; padding-left: ${zone ? '6px' : '0'};">${itemsList}</div>
+              </div>
+            `;
+          }).join('');
+        } catch(e) {}
+      }
+      if (!formattedAreasHtml) {
+        formattedAreasHtml = `<div style="line-height: 1.5; font-size: 8px;">${l.inspectedAreas || '-'}</div>`;
+      }
+
+      html += `
+      <tr style="vertical-align: top; border-bottom: 1.5px solid #cbd5e1;">
+        <td style="text-align: center; font-family: monospace; padding: 6px 3px;">${l.timestamp}</td>
+        <td style="text-align: center; font-weight: bold; line-height: 1.5; padding: 6px 4px;">${l.roundName}</td>
+        <td style="padding: 6px 6px; word-break: normal; overflow-wrap: break-word;">${formattedAreasHtml}</td>
+        <td style="text-align: center; font-weight: bold; padding: 6px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
+        <td style="padding: 6px; line-height: 1.5; word-break: normal; overflow-wrap: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+        <td style="text-align: center; padding: 4px;">${imgTags || '-'}</td>
+        <td style="padding: 6px; line-height: 1.4;">
+          <span style="font-weight: bold;">${l.officerName}</span><br>
+          <span style="color:#64748b; font-size: 7.5px;">${l.officerPosition || '-'}</span>
+        </td>
+      </tr>`;
+    });
+
+    html += `
+        </tbody>
+      </table>
+    </div>`;
+
+    // วางคอนเทนเนอร์ในระนาบพิกัดปกติใต้ฉาก Loader แก้ปัญหาหน้าจอขาว
+    const printContainer = document.createElement('div');
+    printContainer.id = 'tempPdfPrintContainer';
+    printContainer.style.cssText = 'position:fixed; left:0; top:0; width:1100px; z-index:100; background:#ffffff; font-family:"Prompt", "Sarabun", Tahoma, sans-serif;';
+    printContainer.innerHTML = html;
+    document.body.appendChild(printContainer);
+
+    // รอโหลดฟอนต์ทั้งหมดให้พร้อม
+    await document.fonts.ready;
+
+    const opt = {
+      margin: 6,
+      filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      // เอา letterRendering: true ออกเพื่อแก้ปัญหาสระลอย/ตัวอักษรซ้อน
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    };
+
+    await html2pdf().set(opt).from(printContainer).save();
+    printContainer.remove();
+
+    hidePatrolLoader();
+    showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
+  } catch (err) {
+    hidePatrolLoader();
+    showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
+  }
+}
 
     // จัดการแบบฟอร์ม & จุดตรวจ
     function renderBuilderForms() {
