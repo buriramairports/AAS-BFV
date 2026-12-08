@@ -121,6 +121,7 @@
           <h4 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
             <i data-lucide="history" class="w-4 h-4 text-blue-600"></i> ประวัติการส่งรายงานตรวจของคุณ
           </h4>
+        </div>
           <div class="flex flex-wrap items-center gap-2">
             <!-- เพิ่มตัวกรองแบบฟอร์ม -->
             <select id="staffFilterForm" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
@@ -135,7 +136,7 @@
               <option value="all">แสดงทั้งหมด</option>
             </select>
           </div>
-        </div>
+        
 
         <div id="staffRecentLogs" class="space-y-2.5"></div>
 
@@ -1709,8 +1710,8 @@
     // ========================================================
     // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบ + แนบตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
-    // ========================================================
-    // 1. ฟังก์ชัน Export PDF (ตัดปัญหากรอบทับตัวหนังสือออก 100% ตัวหนังสืออยู่กึ่งกลางสวยงาม)
+   // ========================================================
+    // 1. ฟังก์ชัน Export PDF (จัดข้อความขยับขึ้นกึ่งกลางบรรทัดพอดีเป๊ะ)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1775,10 +1776,10 @@
           console.warn("Base64 Warning:", err);
         }
 
-        // จัดรูปแบบพื้นที่ตรวจให้อยู่กึ่งกลาง ไม่ใช้กรอบสี่เหลี่ยมเพื่อป้องกันบั๊กกรอบทับข้อความ
+        // จัดรูปแบบข้อความพื้นที่ตรวจ
         const renderCleanAreaSummary = (l) => {
           if (!l.detailsJson) {
-            return `<div style="font-size: 10.5px; line-height: 16px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
+            return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
           }
 
           try {
@@ -1809,19 +1810,19 @@
 
             let statusHeader = '';
             if (isAllNormal) {
-              statusHeader = `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 16px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>`;
+              statusHeader = `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>`;
             } else {
-              statusHeader = `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 16px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
+              statusHeader = `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
             }
 
             const zoneKeys = Object.keys(grouped);
             let detailLines = '';
             if (zoneKeys.length === 1 && zoneKeys[0] === '') {
               if (isAllNormal) {
-                detailLines = `<div style="font-size: 10px; color: #475569; line-height: 15px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
+                detailLines = `<div style="font-size: 10px; color: #475569; line-height: 14px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
               } else {
                 const badNames = abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ');
-                detailLines = `<div style="font-size: 10px; line-height: 15px;">จุดที่พบปัญหา: ${badNames}</div>`;
+                detailLines = `<div style="font-size: 10px; line-height: 14px;">จุดที่พบปัญหา: ${badNames}</div>`;
               }
             } else {
               const zonesSummaryText = zoneKeys.map(z => {
@@ -1834,12 +1835,12 @@
                 }
               }).join(' | ');
 
-              detailLines = `<div style="font-size: 10px; color: #334155; line-height: 15px;">${zonesSummaryText}</div>`;
+              detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
             }
 
             return `<div>${statusHeader}${detailLines}</div>`;
           } catch (e) {
-            return `<div style="font-size: 10.5px; line-height: 16px;">${l.inspectedAreas || '-'}</div>`;
+            return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
           }
         };
 
@@ -1892,23 +1893,24 @@
               }
             }).join(' ');
 
+            // ปรับ padding ด้านบน 4px ด้านล่าง 10px เพื่อดึงข้อความให้ลอยขึ้นตรงกลางบรรทัดพอดี
             rowsHtml += `
-              <tr style="border-bottom: 1px solid #e2e8f0;">
-                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 8px 4px; line-height: 15px;">${l.timestamp}</td>
-                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 8px 4px; line-height: 16px; color: #1e293b;">${l.roundName}</td>
-                <td style="text-align: left; vertical-align: middle; padding: 8px 8px;">${renderCleanAreaSummary(l)}</td>
-                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 8px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">
+              <tr style="border-bottom: 1px solid #e2e8f0; height: 58px;">
+                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 4px 4px 10px 4px; line-height: 14px;">${l.timestamp}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 4px 4px 10px 4px; line-height: 15px; color: #1e293b;">${l.roundName}</td>
+                <td style="text-align: left; vertical-align: middle; padding: 4px 8px 10px 8px;">${renderCleanAreaSummary(l)}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 4px 2px 10px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">
                   ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
                 </td>
-                <td style="text-align: left; vertical-align: middle; font-size: 10px; padding: 8px 4px; line-height: 15px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
+                <td style="text-align: left; vertical-align: middle; font-size: 10px; padding: 4px 4px 10px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
                   ${isNorm ? '-' : (l.abnormalDetails || '-')}
                 </td>
-                <td style="text-align: center; vertical-align: middle; padding: 6px 2px;">
+                <td style="text-align: center; vertical-align: middle; padding: 4px 2px 8px 2px;">
                   <div style="display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap;">
                     ${imgTags || '-'}
                   </div>
                 </td>
-                <td style="text-align: left; vertical-align: middle; padding: 8px 4px; line-height: 15px;">
+                <td style="text-align: left; vertical-align: middle; padding: 4px 4px 10px 4px; line-height: 15px;">
                   <b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b>
                   <span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span>
                 </td>
@@ -1928,14 +1930,14 @@
               ${headerHtml}
               <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="0" cellspacing="0">
                 <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
-                  <tr style="height: 36px;">
-                    <th style="width: 11%; padding: 6px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
-                    <th style="width: 15%; padding: 6px 2px; vertical-align: middle;">รอบการตรวจ</th>
-                    <th style="width: 32%; padding: 6px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                    <th style="width: 8%; padding: 6px 2px; vertical-align: middle;">ผลตรวจ</th>
-                    <th style="width: 13%; padding: 6px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
-                    <th style="width: 9%; padding: 6px 2px; vertical-align: middle;">รูปหลักฐาน</th>
-                    <th style="width: 12%; padding: 6px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
+                  <tr style="height: 38px;">
+                    <th style="width: 11%; padding: 4px 2px 8px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
+                    <th style="width: 15%; padding: 4px 2px 8px 2px; vertical-align: middle;">รอบการตรวจ</th>
+                    <th style="width: 32%; padding: 4px 6px 8px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                    <th style="width: 8%; padding: 4px 2px 8px 2px; vertical-align: middle;">ผลตรวจ</th>
+                    <th style="width: 13%; padding: 4px 4px 8px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
+                    <th style="width: 9%; padding: 4px 2px 8px 2px; vertical-align: middle;">รูปหลักฐาน</th>
+                    <th style="width: 12%; padding: 4px 4px 8px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1960,8 +1962,6 @@
           const itemsListHtml = checkpoints.map((cp, idx) => {
             const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
             const zonePrefix = parentObj ? `<span style="color:#0369a1; font-weight:bold;">[${parentObj.areaName}]</span> ` : '';
-            
-            // แสดงสถานะบังคับด้วยข้อความสีแดงชัดเจน ไม่ใช้กรอบสี่เหลี่ยมป้องกันการทับ
             const mandBadge = cp.isMandatory ? `<span style="color: #b91c1c; font-size: 8.5px; font-weight: bold; margin-left: 4px;">(จุดบังคับ)</span>` : '';
 
             return `
@@ -2053,7 +2053,7 @@
     }
 
     // ========================================================
-    // 2. ฟังก์ชัน Export Excel (รูปภาพเรียงในคอลัมน์ G พอดี + เพิ่ม Sheet อ้างอิงจุดตรวจ)
+    // 2. ฟังก์ชัน Export Excel (รูปเรียงสวยงามตามแบบ + ข้อมูลตรงกับ PDF + มีชีตอ้างอิง)
     // ========================================================
     async function exportPatrolExcelReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
@@ -2080,7 +2080,7 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
-        // ดึงรูปภาพทั้งหมด
+        // ดึง Base64 รูปภาพ
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
@@ -2107,7 +2107,7 @@
           views: [{ showGridLines: true }]
         });
 
-        // คอลัมน์ G กว้าง 36 เพื่อให้รูปภาพวางเรียงเคียงกันในเซลล์ได้พอดี
+        // ขยายคอลัมน์ G กว้าง 58 เพื่อให้เรียงภาพขนาด 50x50 ได้ถึง 5 รูปพอดีเป๊ะ
         wsReport.columns = [
           { key: 'no', width: 8 },          // A: ลำดับ
           { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
@@ -2115,12 +2115,12 @@
           { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
           { key: 'status', width: 14 },      // E: ผลตรวจ
           { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
-          { key: 'photos', width: 36 },      // G: รูปหลักฐาน (ช่องวางรูป)
+          { key: 'photos', width: 58 },      // G: รูปหลักฐาน (ช่องวางรูปแนวนอน)
           { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
-          { key: 'org', width: 24 }          // I: สังกัด/หน่วยงาน
+          { key: 'org', width: 22 }          // I: สังกัด/หน่วยงาน
         ];
 
-        // 1. หัวเรื่องใหญ่ (A1:I1)
+        // 1. หัวเรื่องใหญ่ A1:I1
         wsReport.mergeCells('A1:I1');
         const titleCell = wsReport.getCell('A1');
         titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
@@ -2129,7 +2129,7 @@
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
         wsReport.getRow(1).height = 38;
 
-        // 2. หัวตาราง (Row 2)
+        // 2. หัวตาราง Row 2
         const headers = [
           'ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ',
           'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'
@@ -2160,21 +2160,61 @@
           const isNorm = l.overallStatus === 'NORMAL';
           const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
 
+          // จัดข้อความคอลัมน์พื้นที่ให้เหมือนกับรายงาน PDF เป๊ะๆ
           let cleanAreaText = l.inspectedAreas || '-';
           if (l.detailsJson) {
             try {
               const dObj = JSON.parse(l.detailsJson);
               const total = Object.keys(dObj).length;
               const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
-              if (abnormalKeys.length === 0) {
-                cleanAreaText = `[✓ ตรวจครบ ${total} จุดตรวจ - ปกติทุกจุด]\nพื้นที่: ${l.inspectedAreas || '-'}`;
+              const isAllNormal = abnormalKeys.length === 0;
+
+              const grouped = {};
+              Object.keys(dObj).forEach(k => {
+                let p = '';
+                let c = k;
+                if (k.includes(' > ')) {
+                  const pts = k.split(' > ');
+                  p = pts[0].trim();
+                  c = pts[1].trim();
+                } else {
+                  const aObj = patrolData.areas.find(a => a.areaName === k);
+                  if (aObj && aObj.parentAreaId) {
+                    const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
+                    if (parentObj) p = parentObj.areaName.trim();
+                  }
+                }
+                const zoneLabel = p ? `[${p}]` : '';
+                if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
+                grouped[zoneLabel].push({ name: c, status: dObj[k] });
+              });
+
+              let headerStatus = isAllNormal 
+                ? `✓ ตรวจครบตามกำหนด (${total} จุดตรวจ - ปกติทุกจุด)` 
+                : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
+
+              const zoneKeys = Object.keys(grouped);
+              let detailLines = '';
+              if (zoneKeys.length === 1 && zoneKeys[0] === '') {
+                detailLines = isAllNormal 
+                  ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' 
+                  : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
               } else {
-                cleanAreaText = `[⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จุด: ${abnormalKeys.join(', ')}]\nพื้นที่: ${l.inspectedAreas || '-'}`;
+                detailLines = zoneKeys.map(z => {
+                  const zPoints = grouped[z];
+                  const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
+                  return zAbnormal.length === 0 
+                    ? `${z} (${zPoints.length} จุด: ปกติ)` 
+                    : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
+                }).join(' | ');
               }
+
+              cleanAreaText = `${headerStatus}\n${detailLines}`;
             } catch(e) {}
           }
 
-          row.height = urls.length > 0 ? 55 : 30;
+          // ปรับความสูงแถว 68pt เพื่อให้ภาพ 50x50 วางสวยงามตามรูปตัวอย่าง
+          row.height = urls.length > 0 ? 68 : 32;
           const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
 
           row.values = [
@@ -2184,7 +2224,7 @@
             cleanAreaText,
             isNorm ? 'ปกติ' : 'ไม่ปกติ',
             isNorm ? '-' : (l.abnormalDetails || '-'),
-            '', // ช่องว่างสำหรับวางรูปภาพ
+            '', // เว้นว่างสำหรับวางรูปภาพ
             officerDesc,
             l.officerOrg || '-'
           ];
@@ -2214,7 +2254,7 @@
             }
           }
 
-          // **ฝังรูปภาพให้อยู่ในคอลัมน์ G เท่านั้น เรียงต่อกันไม่ล้นไปคอลัมน์อื่น**
+          // **วางรูปภาพเรียงแนวนอนในคอลัมน์ G ทีละรูป มีช่องไฟสม่ำเสมอ ไม่ทับกัน (เหมือนรูปตัวอย่าง 100%)**
           if (urls.length > 0) {
             urls.forEach((u, imgIdx) => {
               const b64 = b64Map[u];
@@ -2226,10 +2266,10 @@
                     extension: 'jpeg'
                   });
 
-                  // อยู่ภายในคอลัมน์ G (Col Index 6) โดยใช้ระยะเยื้องทีละ 0.18 ไม่ล้นไปคอลัมน์ H แน่นอน
+                  // คอลัมน์ G คือ Index 6 (วางเยื้องห่างกันรูปละ 0.82 ของคอลัมน์)
                   wsReport.addImage(imageId, {
-                    tl: { col: 6.05 + (imgIdx * 0.18), row: rowIdx - 0.90 },
-                    ext: { width: 45, height: 45 },
+                    tl: { col: 6.08 + (imgIdx * 0.82), row: rowIdx - 0.88 },
+                    ext: { width: 50, height: 50 },
                     editAs: 'oneCell'
                   });
                 } catch (e) {
@@ -2278,7 +2318,7 @@
           cell.border = thinBorder;
         }
 
-        // 3. ใส่รายการจุดตรวจทั้งหมด
+        // 3. ข้อมูลตารางอ้างอิงจุดตรวจ
         let refRowIdx = 3;
         const formsToOutput = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
 
@@ -2316,7 +2356,7 @@
           });
         });
 
-        // 4. ดาวน์โหลดไฟล์ Excel
+        // 4. บันทึกและดาวน์โหลด Excel
         showPatrolLoader('กำลังบันทึกไฟล์ Excel...');
         const buffer = await workbook.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
