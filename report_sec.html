@@ -1682,7 +1682,7 @@
     }
 
     // ========================================================
-    // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบซ้าย + มีตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
+    // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบ + แนบตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1700,7 +1700,7 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
         const yearThai = parseInt(year) + 543;
 
-        // เรียงวันเวลาจากน้อยไปมาก (เก่า -> ใหม่)
+        // เรียงวันเวลาจากน้อยไปมาก (เก่าสุด -> ใหม่สุด)
         currentAdminFilteredLogs.sort((a, b) => {
           const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
           const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
@@ -1723,7 +1723,7 @@
           console.warn("Base64 Fetch Warning:", err);
         }
 
-        // จัดรูปแบบคอลัมน์พื้นที่แบบกระชับ (อ่านง่าย ไม่ซ้อนทับ)
+        // จัดรูปแบบคอลัมน์พื้นที่ลาดตระเวนแบบกระชับ ไม่ซ้อนทับ
         const renderCleanAreaSummary = (l) => {
           if (!l.detailsJson) {
             return `<div style="font-size: 11px; line-height: 16px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
@@ -1800,25 +1800,22 @@
           }
         };
 
-        // จัดหน้า: หน้าละ 5 รายการ เพื่อไม่ให้ตารางล้น A4 แนวนอน
+        // จัดหน้า: หน้าละ 5 รายการ ไม่ล้น A4 แนวนอน
         const ROWS_PER_PAGE = 5;
         const pagesData = [];
         for (let i = 0; i < currentAdminFilteredLogs.length; i += ROWS_PER_PAGE) {
           pagesData.push(currentAdminFilteredLogs.slice(i, i + ROWS_PER_PAGE));
         }
 
-        // จำนวนหน้ารวม = หน้าข้อมูล + 1 หน้าตารางอ้างอิงจุดตรวจ
+        // หน้ารวม = หน้าข้อมูล + 1 หน้าตารางอ้างอิงจุดตรวจ
         const totalReportPages = pagesData.length + 1;
 
-        // สร้างคอนเทนเนอร์บน DOM ชั่วคราว (แก้ปัญหาภาพไม่ติด/ตกขอบซ้าย)
-        let printBox = document.getElementById('patrolPdfPrintArea');
-        if (!printBox) {
-          printBox = document.createElement('div');
-          printBox.id = 'patrolPdfPrintArea';
-          document.body.appendChild(printBox);
-        }
-        // กำหนดตำแหน่งด้านบนสุด โดยมี z-index อยู่ใต้ Loader (Loader อยู่ที่ 110)
-        printBox.style.cssText = 'position: absolute; top: 0; left: 0; width: 1060px; background: #ffffff; z-index: 50; padding: 0; margin: 0;';
+        // สร้าง Wrapper แบบเดียวกับ index.html ไม่พึ่ง z-index ลบ
+        const pdfWrapper = document.createElement('div');
+        pdfWrapper.style.width = '1040px';
+        pdfWrapper.style.background = '#ffffff';
+        pdfWrapper.style.color = '#0f172a';
+        pdfWrapper.style.fontFamily = "'Sarabun', 'Prompt', sans-serif";
 
         let fullHtml = '';
 
@@ -1848,12 +1845,13 @@
             const isNorm = l.overallStatus === 'NORMAL';
             const urls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
             
+            // เรียงภาพแนวนอน
             const imgTags = urls.map(u => {
               const src = b64Map[u];
               if (src && src.startsWith('data:image')) {
-                return `<img src="${src}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
+                return `<img src="${src}" style="width: 30px; height: 30px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
               } else {
-                return `<span style="width: 32px; height: 32px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #64748b;">รูปภาพ</span>`;
+                return `<span style="width: 30px; height: 30px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #64748b;">รูปภาพ</span>`;
               }
             }).join(' ');
 
@@ -1887,7 +1885,7 @@
             </div>`;
 
           fullHtml += `
-            <div class="pdf-page-sheet" style="box-sizing: border-box; width: 1060px; height: 720px; max-height: 720px; overflow: hidden; padding: 20px 24px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; font-family: 'Sarabun', 'Prompt', sans-serif;">
+            <div style="box-sizing: border-box; width: 1040px; min-height: 680px; padding: 15px 20px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always;">
               <div>
                 ${headerHtml}
                 <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="5">
@@ -1923,16 +1921,16 @@
             const zonePrefix = parentObj ? `<span style="color:#0369a1; font-weight:bold;">[${parentObj.areaName}]</span> ` : '';
             const mandBadge = cp.isMandatory ? `<span style="font-size:8px; color:#b91c1c; background:#fee2e2; border:1px solid #fecaca; padding:1px 3px; border-radius:3px; margin-left:4px;">บังคับ</span>` : '';
             return `
-              <div style="font-size: 10px; line-height: 17px; color: #334155; padding: 2px 0; border-bottom: 1px dashed #f1f5f9;">
+              <div style="font-size: 9.5px; line-height: 16px; color: #334155; padding: 2px 0; border-bottom: 1px dashed #f1f5f9;">
                 <b>${idx + 1}.</b> ${zonePrefix}${cp.areaName} ${mandBadge}
               </div>`;
           }).join('');
 
           return `
-            <div style="flex: 1; min-width: 290px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; box-sizing: border-box;">
-              <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 6px; margin-bottom: 8px;">
+            <div style="flex: 1; min-width: 280px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; box-sizing: border-box;">
+              <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 4px; margin-bottom: 6px;">
                 <h4 style="margin: 0; font-size: 12px; font-weight: 800; color: #0369a1;">${f.formName}</h4>
-                <span style="font-size: 9px; color: #64748b;">จำนวนทั้งหมด ${checkpoints.length} จุดตรวจ</span>
+                <span style="font-size: 9px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
               </div>
               <div style="max-height: 520px; overflow: hidden;">
                 ${itemsListHtml}
@@ -1941,9 +1939,9 @@
         }).join('');
 
         const appendixPageHtml = `
-          <div class="pdf-page-sheet" style="box-sizing: border-box; width: 1060px; height: 720px; max-height: 720px; overflow: hidden; padding: 20px 24px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: auto; font-family: 'Sarabun', 'Prompt', sans-serif;">
+          <div style="box-sizing: border-box; width: 1040px; min-height: 680px; padding: 15px 20px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: auto;">
             <div>
-              <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
+              <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
                 <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
                 <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #64748b; line-height: 16px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
               </div>
@@ -1960,10 +1958,10 @@
           </div>`;
 
         fullHtml += appendixPageHtml;
-        printBox.innerHTML = fullHtml;
+        pdfWrapper.innerHTML = fullHtml;
 
-        // รอโหลดรูปภาพและฟอนต์
-        const imgs = printBox.querySelectorAll('img');
+        // รอโหลดภาพและฟอนต์
+        const imgs = pdfWrapper.querySelectorAll('img');
         await Promise.all(Array.from(imgs).map(img => {
           if (img.complete) return Promise.resolve();
           return new Promise(res => { img.onload = res; img.onerror = res; });
@@ -1973,7 +1971,7 @@
         await document.fonts.load('bold 11px "Sarabun"');
         await document.fonts.ready;
 
-        // บันทึกเป็น PDF ด้วยขนาด A4 แนวนอนมาตรฐาน มีระยะขอบรอบด้าน 8 มม.
+        // บันทึก PDF ขนาด A4 แนวนอน มีขอบกระดาษ 8 มม. เท่ากันทุกด้าน (ไม่ตกขอบ ไม่เป็นหน้าขาว)
         const opt = {
           margin: [8, 8, 8, 8],
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
@@ -1987,9 +1985,8 @@
           pagebreak: { mode: ['css', 'legacy'] }
         };
 
-        await html2pdf().set(opt).from(printBox).save();
+        await html2pdf().set(opt).from(pdfWrapper).save();
 
-        printBox.innerHTML = ''; // ล้างหน่วยความจำเมื่อดาวน์โหลดเสร็จ
         hidePatrolLoader();
         showPatrolToast('ดาวน์โหลดรายงาน PDF พร้อมตารางอ้างอิงสำเร็จ', 'success');
       } catch (err) {
