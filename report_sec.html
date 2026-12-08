@@ -1720,8 +1720,8 @@
             <thead style="background:#f1f5f9; font-weight: bold; text-align: center;">
               <tr style="border-bottom: 2px solid #64748b;">
                 <th style="width: 11%; padding: 8px 4px;">วัน-เวลาบันทึก</th>
-                <th style="width: 13%; padding: 8px 4px;">รอบการตรวจ</th>
-                <th style="width: 31%; padding: 8px 6px;">พื้นที่ลาดตระเวน</th>
+                <th style="width: 16%; padding: 8px 4px;">รอบการตรวจ</th>
+                <th style="width: 28%; padding: 8px 6px;">พื้นที่ลาดตระเวน</th>
                 <th style="width: 8%; padding: 8px 2px;">ผลตรวจ</th>
                 <th style="width: 14%; padding: 8px 4px;">รายละเอียดเหตุการณ์ไม่ปกติ</th>
                 <th style="width: 10%; padding: 8px 2px;">รูปหลักฐาน</th>
@@ -1787,9 +1787,9 @@
           <tr style="vertical-align: top; border-bottom: 1.5px solid #cbd5e1; page-break-inside: avoid;">
             <td style="text-align: center; font-family: monospace; font-size: 10px; padding: 6px 3px;">${l.timestamp}</td>
             <td style="text-align: center; font-weight: bold; line-height: 1.5; padding: 6px 4px;">${l.roundName}</td>
-            <td style="padding: 6px 8px; word-break: normal; overflow-wrap: break-word;">${formattedAreasHtml}</td>
+            <td style="padding: 6px 8px; ">${formattedAreasHtml}</td>
             <td style="text-align: center; font-weight: bold; padding: 6px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="padding: 6px; line-height: 1.6; word-break: normal; overflow-wrap: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="text-align: center; line-height: 1.6; ">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
             <td style="text-align: center; padding: 4px;">${imgTags || '-'}</td>
             <td style="padding: 6px; line-height: 1.5;">
               <span style="font-weight: bold; font-size: 11px;">${l.officerName}</span><br>
