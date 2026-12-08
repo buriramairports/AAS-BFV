@@ -1685,7 +1685,7 @@
     // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบ + แนบตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
     // ========================================================
-    // ฟังก์ชัน Export PDF (แก้ปัญหาหน้าขาว 1/1 สมบูรณ์แบบ)
+    // ฟังก์ชัน Export PDF (แก้ไขพิกัดการแคปเจอร์ ไม่เป็นหน้าขาวแน่นอน)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1706,7 +1706,10 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
-        // เรียงวันเวลาจากเก่าไปใหม่ (เช้า -> เย็น)
+        // เลื่อน Scroll ไปบนสุดก่อนเรนเดอร์เพื่อป้องกันพิกัดภาพเลื่อน
+        window.scrollTo(0, 0);
+
+        // เรียงวันเวลาจากเช้าไปค่ำ
         currentAdminFilteredLogs.sort((a, b) => {
           const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
           const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
@@ -1814,17 +1817,18 @@
 
         const totalReportPages = pagesData.length + 1;
 
-        // สร้างคอนเทนเนอร์ให้อยู่ที่พิกัด 0,0 ใต้หน้ากากโหลด (z-index: 50) ไม่ใช้ left: -9999px อีกต่อไป
+        // **จุดสำคัญ 1**: ใช้ position: absolute ที่จุด 0,0 และใช้ overflow: visible
         pdfWrapper = document.createElement('div');
         pdfWrapper.id = 'printPdfWrapper';
-        pdfWrapper.style.position = 'fixed';
+        pdfWrapper.style.position = 'absolute';
         pdfWrapper.style.top = '0';
         pdfWrapper.style.left = '0';
         pdfWrapper.style.width = '1040px';
-        pdfWrapper.style.zIndex = '50';
+        pdfWrapper.style.zIndex = '40';
         pdfWrapper.style.backgroundColor = '#ffffff';
         pdfWrapper.style.color = '#0f172a';
         pdfWrapper.style.fontFamily = "'Sarabun', 'Prompt', sans-serif";
+        pdfWrapper.style.overflow = 'visible';
 
         let pagesHtmlList = [];
 
@@ -1915,7 +1919,7 @@
           `);
         });
 
-        // ภาคผนวกหน้าสุดท้าย
+        // ภาคผนวกตารางอ้างอิง
         const formsToDisplay = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
         let referenceCardsHtml = formsToDisplay.map(f => {
           const allFormAreas = patrolData.areas.filter(a => String(a.formId) === String(f.id));
@@ -1962,11 +1966,11 @@
 
         pagesHtmlList.push(appendixPageHtml);
 
-        // เชื่อมแต่ละหน้าด้วย html2pdf__page-break ตัวจริง
+        // เชื่อมแต่ละหน้าด้วยคลาส html2pdf__page-break
         pdfWrapper.innerHTML = pagesHtmlList.join('<div class="html2pdf__page-break"></div>');
         document.body.appendChild(pdfWrapper);
 
-        // รอโหลดรูปภาพ (มี Timeout ป้องกันค้าง)
+        // รอโหลดภาพทั้งหมด
         const imgs = pdfWrapper.querySelectorAll('img');
         const imgPromises = Array.from(imgs).map(img => {
           if (img.complete) return Promise.resolve();
@@ -1978,11 +1982,15 @@
         });
         await Promise.all(imgPromises);
 
-        // รอระบบ Font พร้อม
+        // รอฟอนต์พร้อม
         if (document.fonts && document.fonts.ready) {
           await document.fonts.ready;
         }
 
+        // รอเบราว์เซอร์ Render Layout อีก 300ms
+        await new Promise(r => setTimeout(r, 300));
+
+        // **จุดสำคัญ 2**: ตั้งค่า html2canvas ให้จับภาพพิกัด (0,0) แน่นอน
         const opt = {
           margin: [8, 8, 8, 8],
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
@@ -2001,19 +2009,25 @@
           pagebreak: { mode: 'css' }
         };
 
-        // สั่งสร้าง PDF
-        await html2pdf().set(opt).from(pdfWrapper).save();
+        // **จุดสำคัญ 3**: รอให้ pdf บันทึกจริงก่อนลบ Element
+        const worker = html2pdf().set(opt).from(pdfWrapper);
+        await worker.save();
+
+        // เมื่อดาวน์โหลดเสร็จแล้วค่อยลบ element
+        if (pdfWrapper && pdfWrapper.parentNode) {
+          pdfWrapper.parentNode.removeChild(pdfWrapper);
+          pdfWrapper = null;
+        }
 
         hidePatrolLoader();
         showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
       } catch (err) {
         console.error('PDF Export Error:', err);
-        hidePatrolLoader();
-        showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
-      } finally {
         if (pdfWrapper && pdfWrapper.parentNode) {
           pdfWrapper.parentNode.removeChild(pdfWrapper);
         }
+        hidePatrolLoader();
+        showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
       }
     }
 
