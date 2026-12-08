@@ -34,7 +34,6 @@
       </div>
     </div>
 
-    <!-- ส่วนโปรไฟล์และสลับโหมด -->
     <div class="flex items-center gap-2">
       <div id="officerBadge" class="hidden items-center gap-2 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl">
         <img id="headerOfficerImg" src="" class="w-6 h-6 rounded-full object-cover">
@@ -105,22 +104,35 @@
         <div id="formsContainer" class="grid grid-cols-1 gap-3"></div>
       </div>
 
-      <!-- ส่วนประวัติการรายงาน -->
+      <!-- ข้อ 1: ประวัติการส่งรายงาน พร้อมระบบแบ่งหน้า (Pagination) -->
       <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <h4 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
             <i data-lucide="history" class="w-4 h-4 text-blue-600"></i> ประวัติการส่งรายงานตรวจของคุณ
           </h4>
-          <div class="flex items-center gap-2">
-            <select id="staffFilterMonth" onchange="filterStaffLogs()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
-            <select id="staffFilterYear" onchange="filterStaffLogs()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="staffFilterMonth" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            <select id="staffFilterYear" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            <select id="staffPageSize" onchange="changeStaffPageSize(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-white">
+              <option value="5" selected>แสดง 5 รายการ</option>
+              <option value="10">แสดง 10 รายการ</option>
+              <option value="15">แสดง 15 รายการ</option>
+              <option value="all">แสดงทั้งหมด</option>
+            </select>
           </div>
         </div>
+
         <div id="staffRecentLogs" class="space-y-2.5"></div>
+
+        <!-- แถบแบ่งหน้าประวัติเจ้าหน้าที่ -->
+        <div id="staffPaginationControls" class="flex justify-between items-center pt-3 border-t border-slate-100 text-xs">
+          <span id="staffPageCountText" class="text-slate-500 font-medium">แสดง 0 รายการ</span>
+          <div id="staffPageButtons" class="flex items-center gap-1"></div>
+        </div>
       </div>
     </div>
 
-    <!-- 3. แบบฟอร์มกรอกรายงาน / แก้ไขรายงาน (Full Form View) -->
+    <!-- 3. แบบฟอร์มกรอกรายงาน / แก้ไขรายงาน -->
     <div id="viewFormFill" class="hidden p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5 animate-fadeIn pb-44">
       <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
         <button onclick="backToStaffHome()" class="p-2 bg-white rounded-xl border border-slate-200 hover:bg-slate-50 transition text-slate-600 shadow-sm">
@@ -149,7 +161,7 @@
         <div id="zonePillsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
       </div>
 
-      <!-- 2. จุดตรวจ Checklist แยกกลุ่มพื้นที่ (ข้อ 1) -->
+      <!-- 2. จุดตรวจ Checklist แยกกลุ่มพื้นที่ -->
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div class="flex justify-between items-center mb-3">
           <label class="block text-xs font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
@@ -213,7 +225,6 @@
         <span class="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">ยืนยันตัวตนแล้ว</span>
       </div>
 
-      <!-- Spacer เผื่อระยะล่างไม่ให้ปุ่มบังกล่องลงชื่อ (ข้อ 4) -->
       <div class="h-28 w-full"></div>
 
       <!-- แถบปุ่มบันทึกด้านล่างสุด -->
@@ -269,7 +280,7 @@
           </button>
         </div>
 
-        <!-- การ์ดสถิติ 3 การ์ด กดคลิกกรองข้อมูลได้ทันที (ข้อ 8) -->
+        <!-- การ์ดสถิติ 3 การ์ด กดคลิกกรองข้อมูลได้ทันที -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div onclick="filterByStatCard('')" class="bg-white hover:bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 shadow-sm cursor-pointer transition">
             <p class="text-[10px] font-black uppercase text-slate-400 mb-1">การตรวจทั้งหมด (คลิกเพื่อดูทั้งหมด)</p>
@@ -288,7 +299,7 @@
           </div>
         </div>
 
-        <!-- ตารางแดชบอร์ดปรับแต่งให้ไม่ล้นจอ + ปุ่มดูรายละเอียด (ข้อ 6 & 7) -->
+        <!-- ตารางแดชบอร์ด -->
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h4 id="adminTableHeading" class="font-black text-slate-800 text-sm flex items-center gap-2">
@@ -305,7 +316,7 @@
                   <th class="p-3 w-48">พื้นที่ลาดตระเวน</th>
                   <th class="p-3 w-24 text-center">ผลการตรวจ</th>
                   <th class="p-3 w-44">รายละเอียดไม่ปกติ</th>
-                  <th class="p-3 w-24 text-center">รูปหลักฐาน</th>
+                  <th class="p-3 w-28 text-center">รูปหลักฐาน</th>
                   <th class="p-3 w-40">ผู้รายงาน / ตำแหน่ง</th>
                   <th class="p-3 w-28 text-center">จัดการ</th>
                 </tr>
@@ -316,17 +327,21 @@
         </div>
       </div>
 
-      <!-- Tab 2: จัดการแบบฟอร์ม & จุดตรวจ (ข้อ 4) -->
+      <!-- Tab 2: จัดการแบบฟอร์ม & จุดตรวจ (ข้อ 5: ปรับพับซ่อน/คลี่ + เพิ่มปุ่มชัดเจน) -->
       <div id="adminTabContentBuilder" class="hidden space-y-6">
         <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
           <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-            <h4 class="font-black text-base text-slate-800 flex items-center gap-2">
-              <i data-lucide="settings-2" class="w-5 h-5 text-blue-600"></i> จัดการแบบฟอร์มและจุดตรวจ
-            </h4>
-            <button onclick="openFormBuilderModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
+            <div>
+              <h4 class="font-black text-base text-slate-800 flex items-center gap-2">
+                <i data-lucide="settings-2" class="w-5 h-5 text-blue-600"></i> จัดการแบบฟอร์มและจุดตรวจ
+              </h4>
+              <p class="text-xs text-slate-400 mt-0.5">กำหนดแบบฟอร์ม โซน และรายการจุดตรวจที่ต้องลาดตระเวน</p>
+            </div>
+            <button onclick="openFormModal()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition">
               <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มแบบฟอร์มใหม่
             </button>
           </div>
+          
           <div id="builderFormsList" class="space-y-4"></div>
         </div>
       </div>
@@ -365,7 +380,7 @@
     </div>
   </div>
 
-  <!-- Modal ตั้ง PIN ครั้งแรก (ตัวเลขล้วน 4-6 หลัก) -->
+  <!-- Modal ตั้ง PIN ครั้งแรก -->
   <div id="modalSetPin" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn text-center">
       <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
@@ -407,7 +422,7 @@
     </div>
   </div>
 
-  <!-- Modal ดูรายละเอียดฉบับสมบูรณ์ (ข้อ 7) -->
+  <!-- ข้อ 3: Modal ดูรายละเอียดฉบับสมบูรณ์ (จัดกลุ่มตามโซนชัดเจน) -->
   <div id="modalLogDetail" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-lg max-h-[90vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
       <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-blue-50">
@@ -417,6 +432,75 @@
         <button onclick="closeModal('modalLogDetail')" class="p-1 text-slate-400 hover:bg-white rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div id="logDetailContent" class="p-5 overflow-y-auto space-y-4 flex-1 custom-scrollbar text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ข้อ 5: Modal เพิ่ม/แก้ไขแบบฟอร์ม (Form Builder Modal) -->
+  <div id="modalFormBuilder" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl animate-fadeIn space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 id="modalFormTitle" class="font-black text-slate-800 text-base">เพิ่มแบบฟอร์มใหม่</h3>
+        <button onclick="closeModal('modalFormBuilder')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input type="hidden" id="editFormId">
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">ชื่อแบบฟอร์ม <span class="text-red-500">*</span></label>
+        <input type="text" id="inputFormName" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 focus:bg-white outline-none" placeholder="เช่น แบบฟอร์มลาดตระเวนพื้นที่เขตการบิน">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">รายละเอียด/คำอธิบาย</label>
+        <textarea id="inputFormDesc" rows="2" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white outline-none" placeholder="อธิบายพื้นที่หรือขอบเขตการตรวจ..."></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('modalFormBuilder')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-600">ยกเลิก</button>
+        <button onclick="submitSaveForm()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow">บันทึกแบบฟอร์ม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ข้อ 5: Modal เพิ่ม/แก้ไขจุดตรวจ (Area Builder Modal) -->
+  <div id="modalAreaBuilder" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl animate-fadeIn space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 id="modalAreaTitle" class="font-black text-slate-800 text-base">เพิ่มจุดตรวจใหม่</h3>
+        <button onclick="closeModal('modalAreaBuilder')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input type="hidden" id="editAreaId">
+      <input type="hidden" id="targetAreaFormId">
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">ชื่อจุดตรวจ / พื้นที่ <span class="text-red-500">*</span></label>
+        <input type="text" id="inputAreaName" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 focus:bg-white outline-none" placeholder="เช่น ลานจอดรถยนต์ หรือ ห้อง VIP">
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">สังกัดพื้นที่แม่/โซนหลัก (ถ้ามี)</label>
+        <select id="selectParentArea" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white outline-none">
+          <option value="">-- เป็นพื้นที่หลักเดี่ยวๆ (ไม่มีโซนแม่) --</option>
+        </select>
+        <p class="text-[10px] text-slate-400 mt-1">* หากต้องการสร้างโซนแม่ใหม่ (เช่น อาคาร 2 ชั้น 3) ให้เพิ่มเป็นพื้นที่หลักก่อน</p>
+      </div>
+      <div class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+        <input type="checkbox" id="inputAreaMandatory" class="w-4 h-4 text-red-600 rounded">
+        <label for="inputAreaMandatory" class="text-xs font-bold text-slate-700 cursor-pointer">กำหนดให้เป็น "จุดบังคับตรวจ" (Mandatory)</label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('modalAreaBuilder')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-600">ยกเลิก</button>
+        <button onclick="submitSaveArea()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow">บันทึกจุดตรวจ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ข้อ 5: Custom Confirmation Modal (แทนที่ confirm()) -->
+  <div id="modalCustomConfirm" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn text-center space-y-3">
+      <div class="w-14 h-14 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-2">
+        <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+      </div>
+      <h3 id="customConfirmTitle" class="text-base font-black text-slate-800">ยืนยันการทำรายการ</h3>
+      <p id="customConfirmMessage" class="text-xs text-slate-500 leading-relaxed">-</p>
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="resolveCustomConfirm(false)" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs">ยกเลิก</button>
+        <button onclick="resolveCustomConfirm(true)" class="py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-black text-xs shadow">ยืนยันลบ</button>
+      </div>
     </div>
   </div>
 
@@ -445,29 +529,15 @@
     <div class="p-4 text-center text-slate-400 text-xs shrink-0" id="lightboxCaption">-</div>
   </div>
 
-  <!-- Modal Audit Trail Timeline -->
-  <div id="modalAuditLogs" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-    <div class="bg-white w-full max-w-lg max-h-[85vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
-      <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-amber-50">
-        <h3 class="font-black text-amber-900 text-sm flex items-center gap-1.5">
-          <i data-lucide="history" class="w-4 h-4 text-amber-600"></i> ประวัติการแก้ไขข้อมูล (Audit Trail)
-        </h3>
-        <button onclick="closeModal('modalAuditLogs')" class="p-1 text-slate-400 hover:bg-white rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
-      </div>
-      <div id="auditTimelineBody" class="p-4 overflow-y-auto space-y-3 flex-1 custom-scrollbar"></div>
-    </div>
-  </div>
-
   <!-- Global Loader -->
   <div id="patrolLoader" class="fixed inset-0 z-[110] hidden flex-col items-center justify-center bg-slate-900/80 backdrop-blur-sm text-white">
     <div class="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-3"></div>
     <p id="patrolLoaderText" class="text-sm font-bold">กำลังประมวลผล...</p>
   </div>
 
-  <!-- Toast แจ้งเตือน -->
   <div id="patrolToastBox" class="fixed bottom-4 right-4 z-[120] space-y-2 pointer-events-none flex flex-col items-end"></div>
 
-  <!-- Background Task Notification Widget (ข้อ 10) -->
+  <!-- Background Task Notification Widget -->
   <div id="bgQueueWidget" class="fixed bottom-4 left-4 z-[120] hidden bg-slate-800 text-white border border-slate-700 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-fadeIn">
     <div class="w-3.5 h-3.5 border-2 border-blue-400/30 border-t-blue-400 rounded-full animate-spin shrink-0"></div>
     <p id="bgQueueText" class="text-xs font-bold">กำลังบันทึกข้อมูลในพื้นหลัง...</p>
@@ -482,7 +552,7 @@
     let currentPatrolStaff = null;
     let patrolData = { forms: [], areas: [], rounds: [], recentLogs: [] };
     let activeFormId = null;
-    let editingLogItem = null; // เก็บไอเท็มที่กำลังแก้ไข (ถ้ามี)
+    let editingLogItem = null;
     let selectedFormPhotos = [];
     let selectedZones = [];
     let currentLightboxImages = [];
@@ -491,6 +561,12 @@
     let currentAdminFilteredLogs = [];
     let backgroundUploadQueue = [];
     let isProcessingQueue = false;
+    let customConfirmResolver = null;
+
+    // สถานะการแบ่งหน้าประวัติเจ้าหน้าที่ (ข้อ 1)
+    let staffHistoryPagination = { page: 1, size: 5 };
+    // สถานะการพับซ่อนจุดตรวจในการ์ดฟอร์ม (ข้อ 5: ค่าเริ่มต้นพับซ่อนทั้งหมด)
+    let formCollapseState = {};
 
     window.onload = async () => {
       lucide.createIcons();
@@ -498,7 +574,7 @@
       setupAdminFilters();
       await loadPatrolSystemData();
       checkSavedStaffSession();
-      checkAdminCrossDomainAuth(); // ตรวจสอบสิทธิ์ Admin จากระบบหลัก
+      checkAdminCrossDomainAuth();
     };
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
@@ -542,7 +618,6 @@
       }
     }
 
-    // ข้อ 3: ตรวจสอบสิทธิ์ Admin อัตโนมัติจากระบบหลัก Index.html
     function checkAdminCrossDomainAuth() {
       const aacUserStr = localStorage.getItem('aac_currentUser');
       if (aacUserStr) {
@@ -555,7 +630,6 @@
       }
     }
 
-    // Session จดจำเจ้าหน้าที่ 12 ชั่วโมง
     function checkSavedStaffSession() {
       const savedStr = localStorage.getItem('bfv_patrol_session');
       if (savedStr) {
@@ -571,7 +645,6 @@
       localStorage.removeItem('bfv_patrol_session');
     }
 
-    // ตรวจสอบรหัสบัตร
     async function verifyPatrolStaff() {
       const cardId = document.getElementById('loginCardId').value.trim().toUpperCase();
       if (!cardId) return showPatrolToast('กรุณากรอกรหัสบัตรพนักงาน', 'error');
@@ -670,6 +743,7 @@
       lucide.createIcons();
     }
 
+    // ข้อ 1: ตัวกรองและระบบแบ่งหน้าประวัติเจ้าหน้าที่
     function setupStaffFilters() {
       const mSel = document.getElementById('staffFilterMonth');
       const ySel = document.getElementById('staffFilterYear');
@@ -680,6 +754,12 @@
       const cy = new Date().getFullYear();
       ySel.innerHTML = [cy - 1, cy].map(y => `<option value="${y}">${y + 543}</option>`).join('');
       ySel.value = cy;
+    }
+
+    function changeStaffPageSize(sizeVal) {
+      staffHistoryPagination.size = sizeVal === 'all' ? 99999 : parseInt(sizeVal);
+      staffHistoryPagination.page = 1;
+      filterStaffLogs();
     }
 
     function filterStaffLogs() {
@@ -703,16 +783,31 @@
 
     function renderStaffRecentLogsList(logs) {
       const container = document.getElementById('staffRecentLogs');
+      const countText = document.getElementById('staffPageCountText');
+      const btnContainer = document.getElementById('staffPageButtons');
+
       if (logs.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">ไม่พบประวัติการตรวจตามเงื่อนไขที่เลือก</p>';
+        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center font-medium">ไม่พบประวัติการส่งรายงานตรวจตามช่วงเวลาที่เลือก</p>';
+        countText.textContent = 'แสดง 0 รายการ';
+        btnContainer.innerHTML = '';
         return;
       }
 
-      container.innerHTML = logs.map(l => {
+      const totalItems = logs.length;
+      const pageSize = staffHistoryPagination.size;
+      const totalPages = Math.ceil(totalItems / pageSize) || 1;
+      if (staffHistoryPagination.page > totalPages) staffHistoryPagination.page = totalPages;
+
+      const startIndex = (staffHistoryPagination.page - 1) * pageSize;
+      const pagedLogs = logs.slice(startIndex, startIndex + pageSize);
+
+      countText.textContent = `แสดง ${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} จาก ${totalItems} รายการ (หน้า ${staffHistoryPagination.page}/${totalPages})`;
+
+      container.innerHTML = pagedLogs.map(l => {
         const isNorm = l.overallStatus === 'NORMAL';
         const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
         return `
-        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-3 shadow-sm hover:border-slate-300 transition">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 mb-1">
               <span class="w-2.5 h-2.5 rounded-full ${isNorm ? 'bg-emerald-500' : 'bg-amber-500'} shrink-0"></span>
@@ -725,12 +820,42 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}")' class="p-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length}</button>` : ''}
-            <button onclick="openFullEditForm(${l.id})" class="p-2 bg-slate-200 hover:bg-blue-600 hover:text-white rounded-xl text-slate-700 transition" title="แก้ไขรายงาน (ฉบับเต็ม)">แก้ไข</button>
+            <button onclick="openFullEditForm(${l.id})" class="p-2 bg-slate-200 hover:bg-blue-600 hover:text-white rounded-xl text-slate-700 transition" title="แก้ไขรายงาน">แก้ไขรายงาน</button>
             <button onclick="deletePatrolLogItem(${l.id})" class="p-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
         </div>`;
       }).join('');
+
+      // ปุ่มควบคุมหน้า
+      let btnsHtml = '';
+      if (totalPages > 1) {
+        btnsHtml += `
+          <button onclick="changeStaffPage(${staffHistoryPagination.page - 1})" ${staffHistoryPagination.page <= 1 ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-slate-100 border text-slate-600 font-bold">
+            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        for (let i = 1; i <= totalPages; i++) {
+          if (i === 1 || i === totalPages || (i >= staffHistoryPagination.page - 1 && i <= staffHistoryPagination.page + 1)) {
+            btnsHtml += `
+              <button onclick="changeStaffPage(${i})" class="px-2.5 py-1 rounded font-bold text-xs ${i === staffHistoryPagination.page ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${i}</button>
+            `;
+          } else if (i === staffHistoryPagination.page - 2 || i === staffHistoryPagination.page + 2) {
+            btnsHtml += `<span class="px-1 text-slate-400">...</span>`;
+          }
+        }
+        btnsHtml += `
+          <button onclick="changeStaffPage(${staffHistoryPagination.page + 1})" ${staffHistoryPagination.page >= totalPages ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-slate-100 border text-slate-600 font-bold">
+            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+      }
+      btnContainer.innerHTML = btnsHtml;
       lucide.createIcons();
+    }
+
+    function changeStaffPage(p) {
+      staffHistoryPagination.page = p;
+      filterStaffLogs();
     }
 
     function renderFormSelectors() {
@@ -752,7 +877,6 @@
       lucide.createIcons();
     }
 
-    // ข้อ 2: เปิดฟอร์มใหญ่สำหรับ "แก้ไขรายงาน" พร้อมข้อมูลเดิมครบถ้วน
     function openFullEditForm(logId) {
       const log = patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
       if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
@@ -761,7 +885,6 @@
       openPatrolForm(log.formId, log);
     }
 
-    // เปิดฟอร์มบันทึก / แก้ไข (ข้อ 1 & 2)
     function openPatrolForm(formId, existingLog = null) {
       activeFormId = formId;
       selectedFormPhotos = [];
@@ -802,7 +925,6 @@
         zoneBox.classList.remove('hidden');
 
         if (existingLog && existingLog.inspectedAreas) {
-          // ถ้าเป็นโหมดแก้ไข ให้เลือกโซนตามที่เคยบันทึกไว้
           selectedZones = parentZones.filter(pz => existingLog.inspectedAreas.includes(pz.areaName)).map(pz => String(pz.id));
           if (selectedZones.length === 0) selectedZones = [String(parentZones[0].id)];
         } else {
@@ -820,19 +942,15 @@
         selectedZones = [];
       }
 
-      // สถานะเหตุการณ์
       if (existingLog) {
-        const isNorm = existingLog.overallStatus === 'NORMAL';
         document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
         document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
+        if (existingLog.imageUrls) {
+          selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
+        }
       } else {
         document.querySelector('input[name="overallStatus"][value="NORMAL"]').checked = true;
         document.getElementById('txtAbnormalDetails').value = '';
-      }
-
-      // รูปถ่าย
-      if (existingLog && existingLog.imageUrls) {
-        selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
       }
 
       renderCheckpointsUI(existingLog);
@@ -851,7 +969,6 @@
       renderCheckpointsUI();
     }
 
-    // ข้อ 1: เรนเดอร์ Checklist แยกกรอบตามโซนพื้นที่ชัดเจน
     function renderCheckpointsUI(existingLog = null) {
       const container = document.getElementById('checkpointsList');
       const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(activeFormId));
@@ -900,7 +1017,6 @@
           </div>`;
         }).join('');
       } else {
-        // ฟอร์มแบบจุดตรวจเรียบ (Form 1, Form 2)
         container.innerHTML = areas.map((area, idx) => {
           const isChecked = savedDetails[area.areaName] ? (savedDetails[area.areaName] === 'ปกติ') : true;
           return `
@@ -995,7 +1111,6 @@
       renderPhotoThumbnails();
     }
 
-    // ข้อ 10: ส่งรายงานแบบ Non-blocking Background Queue (สลับหน้าทันที 0 วินาที ไม่ค้าง)
     async function submitPatrolReport() {
       const roundName = document.getElementById('selectPatrolRound').value;
       const overallStatus = document.querySelector('input[name="overallStatus"]:checked').value;
@@ -1009,7 +1124,6 @@
         return showPatrolToast('กรุณาระบุรายละเอียดเหตุการณ์ที่ไม่ปกติ', 'error');
       }
 
-      // สรุปพื้นที่และผลตรวจ
       const inspectedNames = [];
       const details = {};
       document.querySelectorAll('.checkpoint-cb').forEach(cb => {
@@ -1039,7 +1153,6 @@
         editedBy: currentPatrolStaff.name
       };
 
-      // 1. Optimistic UI: อัปเดตข้อมูลบนหน้าจอทันที
       const tempTimestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
       if (isEdit) {
         const idx = patrolData.recentLogs.findIndex(l => l.id === editingLogItem.id);
@@ -1051,11 +1164,9 @@
         patrolData.recentLogs.unshift({ ...payload, id: tempId, timestamp: tempTimestamp, editCount: 0 });
       }
 
-      // 2. เคลียร์ฟอร์มและกลับหน้าหลักทันที (0 วินาที!)
       showPatrolToast(isEdit ? 'แก้ไขสำเร็จ กำลังซิงค์พื้นหลัง...' : 'ส่งรายงานแล้ว กำลังซิงค์พื้นหลัง...', 'success');
       backToStaffHome();
 
-      // 3. ส่งเข้าคิวเบื้องหลัง
       backgroundUploadQueue.push({ action: isEdit ? 'updatePatrolReport' : 'savePatrolReport', payload });
       processBackgroundQueue();
     }
@@ -1075,7 +1186,6 @@
         try {
           await patrolApi(task.action, task.payload);
           backgroundUploadQueue.shift();
-          // โหลดข้อมูลล่าสุดมาแทนที่ข้อมูลชั่วคราว
           patrolData = await patrolApi('getPatrolInitialData');
           filterStaffLogs();
         } catch (e) {
@@ -1091,7 +1201,8 @@
     }
 
     async function deletePatrolLogItem(id) {
-      if (!confirm('ยืนยันการลบรายงานตรวจความปลอดภัยนี้?\n(ภาพหลักฐานใน Google Drive จะถูกลบทิ้งอย่างถาวร)')) return;
+      const ok = await showCustomConfirm('ยืนยันลบรายงาน?', 'ภาพหลักฐานใน Google Drive และประวัติทั้งหมดจะถูกลบทิ้งอย่างถาวร');
+      if (!ok) return;
 
       showPatrolLoader('กำลังลบข้อมูล...');
       try {
@@ -1111,7 +1222,7 @@
     }
 
     // ---------------------------------------------------------
-    // แดชบอร์ดผู้ดูแล & ตัวกรอง
+    // แดชบอร์ดผู้ดูแล
     // ---------------------------------------------------------
     function handleAdminDashboardAccess() {
       const isAdminView = !document.getElementById('viewAdminDashboard').classList.contains('hidden');
@@ -1121,7 +1232,6 @@
         else document.getElementById('viewLogin').classList.remove('hidden');
         document.getElementById('lblSwitchView').textContent = 'แดชบอร์ดผู้ดูแล';
       } else {
-        // ข้อ 3: ถ้าตรวจพบว่าเคยยืนยัน Admin แล้ว หรือมาจาก Index.html ให้เข้าได้ทันที
         if (sessionStorage.getItem('bfv_admin_logged') === 'true') {
           showAdminDashboardDirectly();
         } else {
@@ -1180,14 +1290,13 @@
 
       const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
       mSel.innerHTML = '<option value="">ทุกเดือน</option>' + thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
-      mSel.value = new Date().getMonth() + 1; // เริ่มต้นที่เดือนปัจจุบัน
+      mSel.value = new Date().getMonth() + 1;
 
       const cy = new Date().getFullYear();
       ySel.innerHTML = [cy - 1, cy].map(y => `<option value="${y}">${y + 543}</option>`).join('');
       ySel.value = cy;
     }
 
-    // ข้อ 8: ฟังก์ชันคลิกการ์ดเพื่อกรองข้อมูลทันที
     function filterByStatCard(status) {
       document.getElementById('adminFilterStatus').value = status;
       refreshAdminDashboard();
@@ -1204,7 +1313,6 @@
         let logs = await patrolApi('getPatrolFilteredLogs', { month, year, formId });
         hidePatrolLoader();
 
-        // คำนวณยอดรวมก่อนกรองสถานะ
         const total = logs.length;
         const normal = logs.filter(l => l.overallStatus === 'NORMAL').length;
         const abnormal = logs.filter(l => l.overallStatus === 'ABNORMAL').length;
@@ -1213,13 +1321,11 @@
         document.getElementById('statNormalChecks').textContent = normal;
         document.getElementById('statAbnormalChecks').textContent = abnormal;
 
-        // กรองสถานะตามตัวเลือก
         if (statusFilter) {
           logs = logs.filter(l => l.overallStatus === statusFilter);
         }
         currentAdminFilteredLogs = logs;
 
-        // ข้อ 6: ปรับหัวข้อตารางแบบไดนามิก
         const selectedFormObj = patrolData.forms.find(f => String(f.id) === String(formId));
         const formTitleText = selectedFormObj ? selectedFormObj.formName : 'ทุกแบบฟอร์ม';
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
@@ -1234,7 +1340,7 @@
       }
     }
 
-    // ข้อ 7: ตารางแดชบอร์ดไม่ล้นจอ รวมชื่อ-ตำแหน่ง และเพิ่มปุ่มดูรายละเอียด
+    // ข้อ 2: เรนเดอร์ตารางแอดมิน แสดงรูปภาพ 2 รูป + ป้าย +N
     function renderAdminTable(logs) {
       const tbody = document.getElementById('adminLogsTableBody');
       if (logs.length === 0) {
@@ -1246,9 +1352,30 @@
         const isNorm = l.overallStatus === 'NORMAL';
         const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
 
-        const thumbHtml = imgUrls.slice(0, 2).map((url, i) => `
-          <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName} - ${l.officerName}", ${i})' class="w-7 h-7 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
-        `).join('');
+        // แสดงรูป 1-2 รูป หากเกินให้มีป้าย +N
+        let thumbHtml = '';
+        if (imgUrls.length === 1) {
+          thumbHtml = `<img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">`;
+        } else if (imgUrls.length === 2) {
+          thumbHtml = `
+            <div class="flex items-center justify-center gap-1">
+              <img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+              <img src="${imgUrls[1]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 1)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+            </div>
+          `;
+        } else if (imgUrls.length > 2) {
+          thumbHtml = `
+            <div class="flex items-center justify-center gap-1">
+              <img src="${imgUrls[0]}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+              <div onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 1)' class="relative w-8 h-8 rounded-lg overflow-hidden border border-slate-200 cursor-pointer shadow-sm group shrink-0">
+                <img src="${imgUrls[1]}" class="w-full h-full object-cover">
+                <div class="absolute inset-0 bg-slate-900/65 flex items-center justify-center text-white text-[10px] font-black group-hover:bg-slate-900/80 transition">
+                  +${imgUrls.length - 2}
+                </div>
+              </div>
+            </div>
+          `;
+        }
 
         return `
         <tr class="hover:bg-slate-50 transition border-b border-slate-100">
@@ -1262,7 +1389,7 @@
           </td>
           <td class="p-3 text-slate-700 truncate" title="${l.abnormalDetails || '-'}">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
           <td class="p-3 text-center">
-            <div class="flex items-center justify-center gap-1">${thumbHtml || '<span class="text-slate-300">-</span>'}</div>
+            <div class="flex items-center justify-center">${thumbHtml || '<span class="text-slate-300">-</span>'}</div>
           </td>
           <td class="p-3">
             <p class="font-bold text-slate-800 truncate leading-tight">${l.officerName}</p>
@@ -1270,7 +1397,7 @@
           </td>
           <td class="p-3 text-center whitespace-nowrap">
             <button onclick="openLogDetailModal(${l.id})" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-xs font-bold mr-1" title="ดูรายละเอียดฉบับเต็ม"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
-            <button onclick="openFullEditForm(${l.id})" class="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs mr-1" title="แก้ไขรายงาน">แก้ไข</button>
+            <button onclick="openFullEditForm(${l.id})" class="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs mr-1" title="แก้ไขรายงาน">แก้ไขรายงาน</button>
             <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </td>
         </tr>`;
@@ -1278,7 +1405,7 @@
       lucide.createIcons();
     }
 
-    // Modal แสดงรายละเอียดฉบับเต็ม
+    // ข้อ 3: Modal รายละเอียด จัดกลุ่มแยกตามโซน/อาคารเป็นระเบียบ
     function openLogDetailModal(logId) {
       const log = currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId)) || patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
       if (!log) return;
@@ -1288,12 +1415,45 @@
       let detailsObj = {};
       try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
 
-      let detailsHtml = Object.keys(detailsObj).map(k => `
-        <div class="flex justify-between items-center py-1 border-b border-slate-100">
-          <span class="text-slate-700 font-medium">${k}</span>
-          <span class="font-bold ${detailsObj[k]==='ปกติ'?'text-emerald-700':'text-amber-700'}">${detailsObj[k]}</span>
-        </div>
-      `).join('');
+      // แยกพื้นที่ตรวจเป็นกลุ่มการ์ด
+      const groupedDetails = {};
+      Object.keys(detailsObj).forEach(key => {
+        let parentZone = 'รายการจุดตรวจทั่วไป';
+        let checkpointName = key;
+        if (key.includes(' > ')) {
+          const parts = key.split(' > ');
+          parentZone = parts[0];
+          checkpointName = parts[1];
+        }
+        if (!groupedDetails[parentZone]) groupedDetails[parentZone] = [];
+        groupedDetails[parentZone].push({ name: checkpointName, status: detailsObj[key] });
+      });
+
+      let groupedCardsHtml = Object.keys(groupedDetails).map(zone => {
+        const items = groupedDetails[zone];
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-200/70 pb-1.5">
+              <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-blue-600"></i> ${zone}
+              </span>
+              <span class="text-[10px] font-bold text-slate-500">${items.length} จุด</span>
+            </div>
+            <div class="space-y-1.5 pt-1">
+              ${items.map(it => `
+                <div class="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-100">
+                  <span class="text-slate-700 font-medium">${it.name}</span>
+                  <span class="font-bold text-[10px] px-2 py-0.5 rounded ${it.status==='ปกติ' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${it.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // ป้ายพื้นที่ตรวจสรุป
+      const areaTags = (log.inspectedAreas || '').split(',').map(s => s.trim()).filter(x => x);
+      const areaTagsHtml = areaTags.map(a => `<span class="bg-blue-50 text-blue-700 font-bold px-2 py-1 rounded-lg border border-blue-200">${a}</span>`).join(' ');
 
       document.getElementById('logDetailContent').innerHTML = `
         <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">
@@ -1301,7 +1461,7 @@
             <span class="font-black text-slate-800 text-sm">${log.roundName}</span>
             <span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'เหตุการณ์ปกติ' : 'เหตุการณ์ไม่ปกติ'}</span>
           </div>
-          <p class="text-slate-500 font-mono text-[11px]">เวลาที่บันทึกจริง: ${log.timestamp}</p>
+          <p class="text-slate-500 font-mono text-[11px]">เวลาที่ส่งรายงานจริง: ${log.timestamp}</p>
         </div>
 
         <div>
@@ -1311,19 +1471,19 @@
         </div>
 
         <div>
-          <span class="font-black text-slate-500 uppercase tracking-wider block mb-1">พื้นที่ที่ตรวจ</span>
-          <p class="font-medium text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200">${log.inspectedAreas || '-'}</p>
+          <span class="font-black text-slate-500 uppercase tracking-wider block mb-1.5">พื้นที่ลาดตระเวน</span>
+          <div class="flex flex-wrap gap-1.5">${areaTagsHtml || '-'}</div>
         </div>
 
         ${!isNorm ? `
-        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
+        <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-300">
           <span class="font-black text-amber-900 block mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</span>
-          <p class="text-amber-800 font-medium">${log.abnormalDetails || '-'}</p>
+          <p class="text-amber-800 font-medium leading-relaxed">${log.abnormalDetails || '-'}</p>
         </div>` : ''}
 
         <div>
-          <span class="font-black text-slate-500 uppercase tracking-wider block mb-2">ผลตรวจแต่ละจุด (${Object.keys(detailsObj).length} จุด)</span>
-          <div class="max-h-48 overflow-y-auto bg-slate-50 p-2.5 rounded-xl border border-slate-200">${detailsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
+          <span class="font-black text-slate-500 uppercase tracking-wider block mb-2">ผลการตรวจแยกตามโซน</span>
+          <div class="space-y-2.5 max-h-60 overflow-y-auto pr-1 custom-scrollbar">${groupedCardsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
         </div>
 
         <div>
@@ -1340,7 +1500,7 @@
       lucide.createIcons();
     }
 
-    // ข้อ 9: รายงาน PDF สวยงาม ไม่ซ้อนทับ ตัดลายมือชื่อออก
+    // ข้อ 4: PDF Export ป้องกันข้อความซ้อนทับ เพิ่มเส้นแบ่งแนวนอน และจัดกลุ่มพื้นที่เป็นระเบียบ
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
@@ -1367,7 +1527,7 @@
         b64List.forEach(item => { b64Map[item.url] = item.base64; });
 
         let html = `
-        <div style="font-family:'Prompt', sans-serif; padding: 12px; color:#1e293b; background: white;">
+        <div style="font-family:'Prompt', sans-serif; padding: 12px; color:#0f172a; background: white;">
           <div style="text-align:center; margin-bottom: 16px; border-bottom: 2px solid #0284c7; padding-bottom: 10px;">
             <h2 style="margin:0; font-size: 15px; font-weight: 800; color:#0369a1;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
             <p style="margin: 3px 0; font-size: 12px; font-weight: 700; color:#0f172a;">${formSubTitle}</p>
@@ -1375,15 +1535,15 @@
             <p style="margin: 2px 0; font-size: 10px; color:#64748b;">ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
           </div>
 
-          <table style="width:100%; border-collapse: collapse; font-size: 8.5px; table-layout: fixed;" border="1" cellpadding="4">
+          <table style="width:100%; border-collapse: collapse; font-size: 9px; table-layout: fixed;" border="1" cellpadding="5">
             <thead style="background:#f1f5f9; font-weight: bold; text-align: center;">
-              <tr>
+              <tr style="border-bottom: 2px solid #64748b;">
                 <th style="width: 12%;">วัน-เวลาบันทึก</th>
-                <th style="width: 11%;">รอบการตรวจ</th>
-                <th style="width: 26%;">พื้นที่ลาดตระเวน</th>
-                <th style="width: 8%;">ผลตรวจ</th>
-                <th style="width: 18%;">รายละเอียดเหตุการณ์ไม่ปกติ</th>
-                <th style="width: 12%;">รูปหลักฐาน</th>
+                <th style="width: 16%;">รอบการตรวจ</th>
+                <th style="width: 27%;">พื้นที่ลาดตระเวน</th>
+                <th style="width: 7%;">ผลตรวจ</th>
+                <th style="width: 14%;">รายละเอียดเหตุการณ์ไม่ปกติ</th>
+                <th style="width: 11%;">รูปหลักฐาน</th>
                 <th style="width: 13%;">ผู้รายงาน / ตำแหน่ง</th>
               </tr>
             </thead>
@@ -1397,15 +1557,48 @@
             return `<img src="${src}" style="width:34px; height:34px; object-fit:cover; border-radius:3px; margin:1px; display:inline-block;">`;
           }).join('');
 
+          // จัดโครงสร้างพื้นที่ลาดตระเวนให้อ่านง่าย ไม่ซ้อนทับกัน
+          let formattedAreasHtml = '';
+          if (l.detailsJson) {
+            try {
+              const dObj = JSON.parse(l.detailsJson);
+              const grouped = {};
+              Object.keys(dObj).forEach(k => {
+                let p = 'พื้นที่:';
+                let c = k;
+                if (k.includes(' > ')) {
+                  const pts = k.split(' > ');
+                  p = pts[0];
+                  c = pts[1];
+                }
+                if (!grouped[p]) grouped[p] = [];
+                grouped[p].push(c);
+              });
+
+              formattedAreasHtml = Object.keys(grouped).map(zone => `
+                <div style="margin-bottom: 4px;">
+                  <span style="font-weight: bold; color: #0369a1;">• ${zone}</span>
+                  <div style="font-size: 8px; color: #475569; padding-left: 6px; line-height: 1.4;">${grouped[zone].join(', ')}</div>
+                </div>
+              `).join('');
+            } catch(e) {}
+          }
+          if (!formattedAreasHtml) {
+            formattedAreasHtml = `<div style="line-height: 1.5;">${l.inspectedAreas || '-'}</div>`;
+          }
+
           html += `
-          <tr style="vertical-align: top;">
-            <td style="text-align: center; font-family: monospace;">${l.timestamp}</td>
-            <td style="text-align: center; font-weight: bold;">${l.roundName}</td>
-            <td style="word-break: break-word; line-height: 1.4;">${l.inspectedAreas || '-'}</td>
-            <td style="text-align: center; font-weight: bold; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="word-break: break-word; line-height: 1.4;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-            <td style="text-align: center;">${imgTags || '-'}</td>
-            <td><b>${l.officerName}</b><br><span style="color:#64748b; font-size: 7.5px;">${l.officerPosition || '-'}</span></td>
+          <tr style="vertical-align: top; border-bottom: 1.5px solid #cbd5e1;">
+            <td style="text-align: center; font-family: monospace; padding: 6px 3px;">${l.timestamp}</td>
+            <td style="text-align: center; font-weight: bold; line-height: 1.4; padding: 6px 4px;">${l.roundName}</td>
+            <td style="padding: 6px 6px; word-break: normal; overflow-wrap: break-word;">${formattedAreasHtml}</td>
+            <td style="text-align: center; font-weight: bold; padding: 6px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
+            <td style="padding: 6px; line-height: 1.4; word-break: normal; overflow-wrap: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="text-align: center; padding: 4px;">${imgTags || '-'}</td>
+            <td style="padding: 6px; line-height: 1.3;">
+              <span style="font-weight: bold;">${l.officerName}</span><br>
+              <span style="color:#64748b; font-size: 7.5px;">${l.officerPosition || '-'}</span>
+            </td>
           </tr>`;
         });
 
@@ -1433,76 +1626,227 @@
       }
     }
 
-    // ข้อ 4: หน้าจัดการแบบฟอร์ม & จุดตรวจ (CRUD UI)
+    // ข้อ 5: จัดการแบบฟอร์มและจุดตรวจ (Form Builder & Modal เต็มรูปแบบ)
     function renderBuilderForms() {
       const container = document.getElementById('builderFormsList');
+      if (patrolData.forms.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
+        return;
+      }
+
       container.innerHTML = patrolData.forms.map(f => {
         const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
+        const isCollapsed = formCollapseState[f.id] !== false; // ค่าเริ่มต้นพับซ่อน (true)
+
         return `
-        <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
+        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 transition">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
             <div>
-              <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
-              <p class="text-xs text-slate-500">${f.description || '-'}</p>
+              <div class="flex items-center gap-2">
+                <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
+                <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ</button>
-              <button onclick="editFormName(${f.id})" class="p-1.5 bg-slate-200 text-slate-700 rounded-xl hover:bg-slate-300">แก้ไข</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleFormCollapse(${f.id})" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1">
+                <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5"></i>
+                <span>${isCollapsed ? 'ดูจุดตรวจ' : 'ซ่อนจุดตรวจ'}</span>
+              </button>
+              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ
+              </button>
+              <button onclick="openFormModal(${f.id})" class="p-1.5 bg-slate-200 hover:bg-slate-300 rounded-xl text-slate-700" title="แก้ไขฟอร์ม">แก้ไขฟอร์ม</button>
+              <button onclick="confirmDeleteForm(${f.id})" class="p-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-red-600" title="ลบฟอร์ม"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
             </div>
           </div>
 
-          <div class="space-y-1.5">
-            ${areas.map(a => `
-              <div class="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200 text-xs">
-                <span class="font-bold text-slate-700">${a.areaName} ${a.isMandatory ? '<b class="text-red-500">* (บังคับ)</b>' : ''}</span>
-                <button onclick="deleteAreaItem(${a.id})" class="text-red-500 hover:bg-red-50 p-1 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-              </div>
-            `).join('')}
+          <!-- จุดตรวจที่พับซ่อน/คลี่ได้ -->
+          <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
+            ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
+            ${areas.map(a => {
+              const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
+              const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
+              return `
+              <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
+                <div class="flex items-center gap-1 min-w-0 flex-1 pr-2">
+                  ${parentTag}
+                  <span class="font-bold text-slate-800 truncate">${a.areaName}</span>
+                  ${a.isMandatory ? '<span class="text-[9px] font-black text-red-600 bg-red-50 px-1.5 py-0.2 rounded border border-red-100 ml-1">บังคับ</span>' : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openEditAreaModal(${a.id})" class="p-1 text-slate-400 hover:text-blue-600">แก้ไข</button>
+                  <button onclick="confirmDeleteArea(${a.id})" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`;
+            }).join('')}
           </div>
         </div>`;
       }).join('');
       lucide.createIcons();
     }
 
-    async function editFormName(formId) {
-      const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
-      const newName = prompt('แก้ไขชื่อแบบฟอร์ม:', form.formName);
-      if (newName && newName.trim() !== '') {
-        showPatrolLoader();
-        await patrolApi('managePatrolForms', { action: 'update', form: { id: formId, formName: newName.trim() } });
-        hidePatrolLoader();
-        await loadPatrolSystemData();
-        renderBuilderForms();
-        showPatrolToast('แก้ไขชื่อแบบฟอร์มสำเร็จ', 'success');
-      }
-    }
-
-    async function openAddAreaModal(formId) {
-      const areaName = prompt('กรอกชื่อจุดตรวจใหม่:');
-      if (areaName && areaName.trim() !== '') {
-        const isMan = confirm('ต้องการให้จุดนี้เป็น "จุดบังคับตรวจ" หรือไม่?');
-        showPatrolLoader('กำลังเพิ่มจุดตรวจ...');
-        await patrolApi('managePatrolAreas', { action: 'add', area: { formId, areaName: areaName.trim(), isMandatory: isMan, status: 'active', orderIndex: 99 } });
-        hidePatrolLoader();
-        await loadPatrolSystemData();
-        renderBuilderForms();
-        showPatrolToast('เพิ่มจุดตรวจสำเร็จ', 'success');
-      }
-    }
-
-    async function deleteAreaItem(areaId) {
-      if (!confirm('ยืนยันลบจุดตรวจนี้?')) return;
-      showPatrolLoader();
-      await patrolApi('managePatrolAreas', { action: 'delete', area: { id: areaId } });
-      hidePatrolLoader();
-      await loadPatrolSystemData();
+    function toggleFormCollapse(formId) {
+      formCollapseState[formId] = !formCollapseState[formId];
       renderBuilderForms();
-      showPatrolToast('ลบจุดตรวจสำเร็จ', 'success');
     }
 
-    // ---------------------------------------------------------
-    // Lightbox & Helper
-    // ---------------------------------------------------------
+    // Modal แบบฟอร์ม
+    function openFormModal(formId = null) {
+      document.getElementById('editFormId').value = formId || '';
+      if (formId) {
+        const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+        document.getElementById('modalFormTitle').textContent = 'แก้ไขแบบฟอร์ม';
+        document.getElementById('inputFormName').value = form.formName;
+        document.getElementById('inputFormDesc').value = form.description || '';
+      } else {
+        document.getElementById('modalFormTitle').textContent = 'เพิ่มแบบฟอร์มใหม่';
+        document.getElementById('inputFormName').value = '';
+        document.getElementById('inputFormDesc').value = '';
+      }
+      openModal('modalFormBuilder');
+    }
+
+    async function submitSaveForm() {
+      const id = document.getElementById('editFormId').value;
+      const name = document.getElementById('inputFormName').value.trim();
+      const desc = document.getElementById('inputFormDesc').value.trim();
+
+      if (!name) return showPatrolToast('กรุณากรอกชื่อแบบฟอร์ม', 'error');
+
+      showPatrolLoader('กำลังบันทึกแบบฟอร์ม...');
+      try {
+        await patrolApi('managePatrolForms', {
+          action: id ? 'update' : 'add',
+          form: { id: id ? parseInt(id) : undefined, formName: name, description: desc, status: 'active', orderIndex: 99 }
+        });
+        hidePatrolLoader();
+        closeModal('modalFormBuilder');
+        showPatrolToast('บันทึกแบบฟอร์มสำเร็จ', 'success');
+        await loadPatrolSystemData();
+        renderBuilderForms();
+      } catch (e) {
+        hidePatrolLoader();
+        showPatrolToast(e.message, 'error');
+      }
+    }
+
+    async function confirmDeleteForm(formId) {
+      const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+      const ok = await showCustomConfirm('ยืนยันลบแบบฟอร์ม?', `ต้องการลบ "${form.formName}" หรือไม่? จุดตรวจทั้งหมดในฟอร์มนี้จะถูกลบไปด้วย`);
+      if (!ok) return;
+
+      showPatrolLoader('กำลังลบแบบฟอร์ม...');
+      try {
+        await patrolApi('managePatrolForms', { action: 'delete', form: { id: formId } });
+        hidePatrolLoader();
+        showPatrolToast('ลบแบบฟอร์มเรียบร้อยแล้ว', 'success');
+        await loadPatrolSystemData();
+        renderBuilderForms();
+      } catch (e) {
+        hidePatrolLoader();
+        showPatrolToast(e.message, 'error');
+      }
+    }
+
+    // Modal จุดตรวจ
+    function openAddAreaModal(formId) {
+      document.getElementById('editAreaId').value = '';
+      document.getElementById('targetAreaFormId').value = formId;
+      document.getElementById('modalAreaTitle').textContent = 'เพิ่มจุดตรวจใหม่';
+      document.getElementById('inputAreaName').value = '';
+      document.getElementById('inputAreaMandatory').checked = true;
+
+      // โหลดโซนแม่ที่เป็นไปได้ของฟอร์มนี้
+      const pSel = document.getElementById('selectParentArea');
+      const areasInForm = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId) && !a.parentAreaId);
+      pSel.innerHTML = '<option value="">-- เป็นพื้นที่หลักเดี่ยวๆ (ไม่มีโซนแม่) --</option>' + areasInForm.map(a => `<option value="${a.id}">${a.areaName}</option>`).join('');
+
+      openModal('modalAreaBuilder');
+    }
+
+    function openEditAreaModal(areaId) {
+      const area = patrolData.areas.find(a => parseInt(a.id) === parseInt(areaId));
+      if (!area) return;
+
+      document.getElementById('editAreaId').value = area.id;
+      document.getElementById('targetAreaFormId').value = area.formId;
+      document.getElementById('modalAreaTitle').textContent = 'แก้ไขจุดตรวจ';
+      document.getElementById('inputAreaName').value = area.areaName;
+      document.getElementById('inputAreaMandatory').checked = isTrue(area.isMandatory);
+
+      const pSel = document.getElementById('selectParentArea');
+      const areasInForm = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(area.formId) && !a.parentAreaId && a.id !== area.id);
+      pSel.innerHTML = '<option value="">-- เป็นพื้นที่หลักเดี่ยวๆ (ไม่มีโซนแม่) --</option>' + areasInForm.map(a => `<option value="${a.id}" ${String(a.id)===String(area.parentAreaId)?'selected':''}>${a.areaName}</option>`).join('');
+
+      openModal('modalAreaBuilder');
+    }
+
+    async function submitSaveArea() {
+      const id = document.getElementById('editAreaId').value;
+      const formId = document.getElementById('targetAreaFormId').value;
+      const name = document.getElementById('inputAreaName').value.trim();
+      const parentId = document.getElementById('selectParentArea').value;
+      const isMandatory = document.getElementById('inputAreaMandatory').checked;
+
+      if (!name) return showPatrolToast('กรุณากรอกชื่อจุดตรวจ', 'error');
+
+      showPatrolLoader('กำลังบันทึกจุดตรวจ...');
+      try {
+        await patrolApi('managePatrolAreas', {
+          action: id ? 'update' : 'add',
+          area: { id: id ? parseInt(id) : undefined, formId: parseInt(formId), areaName: name, parentAreaId: parentId || '', isMandatory: isMandatory, status: 'active', orderIndex: 99 }
+        });
+        hidePatrolLoader();
+        closeModal('modalAreaBuilder');
+        showPatrolToast('บันทึกจุดตรวจสำเร็จ', 'success');
+        await loadPatrolSystemData();
+        renderBuilderForms();
+      } catch (e) {
+        hidePatrolLoader();
+        showPatrolToast(e.message, 'error');
+      }
+    }
+
+    async function confirmDeleteArea(areaId) {
+      const area = patrolData.areas.find(a => parseInt(a.id) === parseInt(areaId));
+      const ok = await showCustomConfirm('ยืนยันลบจุดตรวจ?', `ต้องการลบจุดตรวจ "${area.areaName}" ใช่หรือไม่?`);
+      if (!ok) return;
+
+      showPatrolLoader('กำลังลบจุดตรวจ...');
+      try {
+        await patrolApi('managePatrolAreas', { action: 'delete', area: { id: areaId } });
+        hidePatrolLoader();
+        showPatrolToast('ลบจุดตรวจสำเร็จ', 'success');
+        await loadPatrolSystemData();
+        renderBuilderForms();
+      } catch (e) {
+        hidePatrolLoader();
+        showPatrolToast(e.message, 'error');
+      }
+    }
+
+    // Custom Confirmation Dialog
+    function showCustomConfirm(title, message) {
+      return new Promise(resolve => {
+        customConfirmResolver = resolve;
+        document.getElementById('customConfirmTitle').textContent = title;
+        document.getElementById('customConfirmMessage').textContent = message;
+        openModal('modalCustomConfirm');
+        lucide.createIcons();
+      });
+    }
+
+    function resolveCustomConfirm(result) {
+      closeModal('modalCustomConfirm');
+      if (customConfirmResolver) {
+        const res = customConfirmResolver;
+        customConfirmResolver = null;
+        res(result);
+      }
+    }
+
+    // Lightbox & กล้อง
     function openLightboxForUrls(urls, caption = '', startIndex = 0) {
       currentLightboxImages = urls;
       currentLightboxIdx = startIndex;
@@ -1540,6 +1884,10 @@
     function closePatrolCamera() {
       if (codeReader) { codeReader.reset(); codeReader = null; }
       closeModal('modalCameraScan');
+    }
+
+    function isTrue(val) {
+      return val === true || val === 'TRUE' || val === 'true' || val === 1;
     }
 
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
