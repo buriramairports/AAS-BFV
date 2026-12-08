@@ -1684,6 +1684,9 @@
     // ========================================================
     // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบ + แนบตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
+    // ========================================================
+    // ฟังก์ชัน Export PDF (แก้ไขปัญหาหน้าขาว 100%)
+    // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
@@ -1694,13 +1697,17 @@
       }
 
       showPatrolLoader('กำลังสร้างเอกสาร PDF และตารางอ้างอิงจุดตรวจ...');
+      
+      // ตัวแปรสำหรับ wrapper element
+      let pdfWrapper = null;
+
       try {
         const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
         const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
-        const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
+        const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
-        // เรียงวันเวลาจากน้อยไปมาก (เก่าสุด -> ใหม่สุด)
+        // เรียงวันเวลาจากน้อยไปมาก
         currentAdminFilteredLogs.sort((a, b) => {
           const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
           const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
@@ -1710,7 +1717,7 @@
         // ดึงภาพ Base64
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
-          if (l.imageUrls) l.imageUrls.split(',').filter(x => x).forEach(u => allUrls.push(u));
+          if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
         });
 
         let b64Map = {};
@@ -1723,7 +1730,7 @@
           console.warn("Base64 Fetch Warning:", err);
         }
 
-        // จัดรูปแบบคอลัมน์พื้นที่ลาดตระเวนแบบกระชับ ไม่ซ้อนทับ
+        // ฟังก์ชันช่วยจัดรูปแบบพื้นที่ลาดตระเวน
         const renderCleanAreaSummary = (l) => {
           if (!l.detailsJson) {
             return `<div style="font-size: 11px; line-height: 16px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
@@ -1800,18 +1807,20 @@
           }
         };
 
-        // จัดหน้า: หน้าละ 5 รายการ ไม่ล้น A4 แนวนอน
         const ROWS_PER_PAGE = 5;
         const pagesData = [];
         for (let i = 0; i < currentAdminFilteredLogs.length; i += ROWS_PER_PAGE) {
           pagesData.push(currentAdminFilteredLogs.slice(i, i + ROWS_PER_PAGE));
         }
 
-        // หน้ารวม = หน้าข้อมูล + 1 หน้าตารางอ้างอิงจุดตรวจ
         const totalReportPages = pagesData.length + 1;
 
-        // สร้าง Wrapper แบบเดียวกับ index.html ไม่พึ่ง z-index ลบ
-        const pdfWrapper = document.createElement('div');
+        // **จุดสำคัญที่ 1**: สร้าง Wrapper และกำหนดสไตล์พร้อมแปะเข้า DOM ชั่วคราว
+        pdfWrapper = document.createElement('div');
+        pdfWrapper.id = 'temporaryPdfContainer';
+        pdfWrapper.style.position = 'fixed';
+        pdfWrapper.style.left = '-9999px';
+        pdfWrapper.style.top = '0';
         pdfWrapper.style.width = '1040px';
         pdfWrapper.style.background = '#ffffff';
         pdfWrapper.style.color = '#0f172a';
@@ -1819,7 +1828,6 @@
 
         let fullHtml = '';
 
-        // 4.1 วาดหน้าตารางบันทึกผลการลาดตระเวน
         pagesData.forEach((pageRows, pageIdx) => {
           const pageNum = pageIdx + 1;
           const isP1 = pageNum === 1;
@@ -1843,9 +1851,8 @@
           let rowsHtml = '';
           pageRows.forEach(l => {
             const isNorm = l.overallStatus === 'NORMAL';
-            const urls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+            const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
             
-            // เรียงภาพแนวนอน
             const imgTags = urls.map(u => {
               const src = b64Map[u];
               if (src && src.startsWith('data:image')) {
@@ -1885,7 +1892,7 @@
             </div>`;
 
           fullHtml += `
-            <div style="box-sizing: border-box; width: 1040px; min-height: 680px; padding: 15px 20px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always;">
+            <div class="pdf-page" style="box-sizing: border-box; width: 1040px; min-height: 680px; padding: 15px 20px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always;">
               <div>
                 ${headerHtml}
                 <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="5">
@@ -1909,9 +1916,8 @@
             </div>`;
         });
 
-        // 4.2 สร้างหน้าสุดท้าย: ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์ม (Appendix Reference Table)
+        // สร้างหน้าภาคผนวก
         const formsToDisplay = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
-        
         let referenceCardsHtml = formsToDisplay.map(f => {
           const allFormAreas = patrolData.areas.filter(a => String(a.formId) === String(f.id));
           const checkpoints = allFormAreas.filter(a => a.parentAreaId || !allFormAreas.some(child => String(child.parentAreaId) === String(a.id)));
@@ -1939,18 +1945,16 @@
         }).join('');
 
         const appendixPageHtml = `
-          <div style="box-sizing: border-box; width: 1040px; min-height: 680px; padding: 15px 20px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: auto;">
+          <div class="pdf-page" style="box-sizing: border-box; width: 1040px; min-height: 680px; padding: 15px 20px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: auto;">
             <div>
               <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
                 <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
                 <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #64748b; line-height: 16px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
               </div>
-
               <div style="display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;">
                 ${referenceCardsHtml}
               </div>
             </div>
-
             <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto;">
               <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
               <span style="font-weight: bold; color: #0f172a;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
@@ -1960,26 +1964,30 @@
         fullHtml += appendixPageHtml;
         pdfWrapper.innerHTML = fullHtml;
 
-        // รอโหลดภาพและฟอนต์
+        // **จุดสำคัญที่ 2**: Append เข้า body เพื่อให้ html2canvas หาขนาดเจอ
+        document.body.appendChild(pdfWrapper);
+
+        // รอโหลดภาพทั้งหมด
         const imgs = pdfWrapper.querySelectorAll('img');
         await Promise.all(Array.from(imgs).map(img => {
           if (img.complete) return Promise.resolve();
           return new Promise(res => { img.onload = res; img.onerror = res; });
         }));
 
-        await document.fonts.load('11px "Sarabun"');
-        await document.fonts.load('bold 11px "Sarabun"');
-        await document.fonts.ready;
+        // รอ Fonts พร้อม
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
 
-        // บันทึก PDF ขนาด A4 แนวนอน มีขอบกระดาษ 8 มม. เท่ากันทุกด้าน (ไม่ตกขอบ ไม่เป็นหน้าขาว)
         const opt = {
-          margin: [8, 8, 8, 8],
+          margin: [6, 6, 6, 6],
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: {
             scale: 2,
             useCORS: true,
-            logging: false
+            logging: false,
+            scrollY: 0
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
           pagebreak: { mode: ['css', 'legacy'] }
@@ -1990,8 +1998,14 @@
         hidePatrolLoader();
         showPatrolToast('ดาวน์โหลดรายงาน PDF พร้อมตารางอ้างอิงสำเร็จ', 'success');
       } catch (err) {
+        console.error('PDF Error:', err);
         hidePatrolLoader();
         showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
+      } finally {
+        // **จุดสำคัญที่ 3**: ลบ wrapper ออกจาก body เสมอหลังเสร็จงาน
+        if (pdfWrapper && pdfWrapper.parentNode) {
+          pdfWrapper.parentNode.removeChild(pdfWrapper);
+        }
       }
     }
 
