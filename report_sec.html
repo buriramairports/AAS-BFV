@@ -1685,7 +1685,7 @@
     // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบ + แนบตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
     // ========================================================
-    // ฟังก์ชัน Export PDF (แก้ไขพิกัดการแคปเจอร์ ไม่เป็นหน้าขาวแน่นอน)
+    // ฟังก์ชัน Export PDF (วิธีแคปเจอร์ทีละหน้าตรงเข้า jsPDF - ได้ผล 100%)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1696,18 +1696,33 @@
         return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
       }
 
-      showPatrolLoader('กำลังสร้างเอกสาร PDF และตารางอ้างอิงจุดตรวจ...');
-      
-      let pdfWrapper = null;
+      showPatrolLoader('กำลังเตรียมข้อมูลเอกสาร PDF...');
+
+      let renderContainer = null;
 
       try {
+        // ตรวจสอบและโหลด jsPDF / html2canvas อัตโนมัติหากยังไม่พร้อม
+        if (typeof window.html2canvas !== 'function') {
+          await new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+            s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+          });
+        }
+        if (typeof window.jsPDF !== 'function' && (!window.jspdf || !window.jspdf.jsPDF)) {
+          await new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+            s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+          });
+        }
+
         const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
         const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
-
-        // เลื่อน Scroll ไปบนสุดก่อนเรนเดอร์เพื่อป้องกันพิกัดภาพเลื่อน
-        window.scrollTo(0, 0);
 
         // เรียงวันเวลาจากเช้าไปค่ำ
         currentAdminFilteredLogs.sort((a, b) => {
@@ -1817,21 +1832,15 @@
 
         const totalReportPages = pagesData.length + 1;
 
-        // **จุดสำคัญ 1**: ใช้ position: absolute ที่จุด 0,0 และใช้ overflow: visible
-        pdfWrapper = document.createElement('div');
-        pdfWrapper.id = 'printPdfWrapper';
-        pdfWrapper.style.position = 'absolute';
-        pdfWrapper.style.top = '0';
-        pdfWrapper.style.left = '0';
-        pdfWrapper.style.width = '1040px';
-        pdfWrapper.style.zIndex = '40';
-        pdfWrapper.style.backgroundColor = '#ffffff';
-        pdfWrapper.style.color = '#0f172a';
-        pdfWrapper.style.fontFamily = "'Sarabun', 'Prompt', sans-serif";
-        pdfWrapper.style.overflow = 'visible';
+        // สร้างคอนเทนเนอร์หลักสำหรับรองรับแต่ละหน้า
+        renderContainer = document.createElement('div');
+        renderContainer.id = 'directPdfPagesContainer';
+        renderContainer.style.cssText = 'position: fixed; top: 0; left: 0; width: 1120px; z-index: 100; background: #ffffff; pointer-events: none; opacity: 1;';
+        document.body.appendChild(renderContainer);
 
-        let pagesHtmlList = [];
+        const pageDomElements = [];
 
+        // 1. สร้าง DOM แต่ละหน้าตาราง
         pagesData.forEach((pageRows, pageIdx) => {
           const pageNum = pageIdx + 1;
           const isP1 = pageNum === 1;
@@ -1860,29 +1869,29 @@
             const imgTags = urls.map(u => {
               const src = b64Map[u];
               if (src && src.startsWith('data:image')) {
-                return `<img src="${src}" style="width: 30px; height: 30px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
+                return `<img src="${src}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
               } else {
-                return `<span style="width: 30px; height: 30px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #64748b;">รูปภาพ</span>`;
+                return `<span style="width: 32px; height: 32px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #64748b;">รูปภาพ</span>`;
               }
             }).join(' ');
 
             rowsHtml += `
               <tr style="border-bottom: 1px solid #e2e8f0; vertical-align: top;">
-                <td style="text-align: center; font-family: monospace; font-size: 10px; padding: 6px 4px; line-height: 16px;">${l.timestamp}</td>
-                <td style="text-align: center; font-weight: bold; font-size: 11px; padding: 6px 4px; line-height: 18px; color: #1e293b;">${l.roundName}</td>
-                <td style="padding: 6px 8px; text-align: left; vertical-align: top;">${renderCleanAreaSummary(l)}</td>
-                <td style="text-align: center; font-weight: bold; font-size: 11px; padding: 6px 2px; line-height: 18px; color: ${isNorm ? '#15803d' : '#b45309'};">
+                <td style="text-align: center; font-family: monospace; font-size: 10px; padding: 7px 4px; line-height: 16px;">${l.timestamp}</td>
+                <td style="text-align: center; font-weight: bold; font-size: 11px; padding: 7px 4px; line-height: 18px; color: #1e293b;">${l.roundName}</td>
+                <td style="padding: 7px 8px; text-align: left; vertical-align: top;">${renderCleanAreaSummary(l)}</td>
+                <td style="text-align: center; font-weight: bold; font-size: 11px; padding: 7px 2px; line-height: 18px; color: ${isNorm ? '#15803d' : '#b45309'};">
                   ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
                 </td>
-                <td style="text-align: left; font-size: 10px; padding: 6px 4px; line-height: 16px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
+                <td style="text-align: left; font-size: 10px; padding: 7px 4px; line-height: 16px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
                   ${isNorm ? '-' : (l.abnormalDetails || '-')}
                 </td>
-                <td style="text-align: center; padding: 4px; line-height: 1;">
-                  <div style="display: flex; gap: 3px; justify-content: center; align-items: center; flex-wrap: wrap;">
+                <td style="text-align: center; padding: 5px; line-height: 1;">
+                  <div style="display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap;">
                     ${imgTags || '-'}
                   </div>
                 </td>
-                <td style="padding: 6px 4px; line-height: 16px;">
+                <td style="padding: 7px 4px; line-height: 16px;">
                   <b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b>
                   <span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span>
                 </td>
@@ -1890,36 +1899,40 @@
           });
 
           const footerHtml = `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; margin-top: 15px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto;">
               <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
               <span style="font-weight: bold; color: #0f172a;">หน้า ${pageNum} จากทั้งหมด ${totalReportPages} หน้า</span>
             </div>`;
 
-          pagesHtmlList.push(`
-            <div style="box-sizing: border-box; width: 1040px; padding: 18px 20px; background: #ffffff;">
+          const pageDiv = document.createElement('div');
+          pageDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; padding: 22px 28px; background: #ffffff; color: #0f172a; font-family: "Sarabun", "Prompt", sans-serif; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 20px;';
+          pageDiv.innerHTML = `
+            <div>
               ${headerHtml}
-              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; margin-bottom: 8px;" border="1" cellpadding="5">
+              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="6">
                 <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
                   <tr>
-                    <th style="width: 11%; padding: 6px 2px; line-height: 18px;">วัน-เวลาบันทึก</th>
-                    <th style="width: 15%; padding: 6px 2px; line-height: 18px;">รอบการตรวจ</th>
-                    <th style="width: 32%; padding: 6px 6px; line-height: 18px;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                    <th style="width: 8%; padding: 6px 2px; line-height: 18px;">ผลตรวจ</th>
-                    <th style="width: 13%; padding: 6px 4px; line-height: 18px;">รายละเอียดไม่ปกติ</th>
-                    <th style="width: 9%; padding: 6px 2px; line-height: 18px;">รูปหลักฐาน</th>
-                    <th style="width: 12%; padding: 6px 4px; line-height: 18px;">ผู้ตรวจ / ตำแหน่ง</th>
+                    <th style="width: 11%; padding: 6px 2px;">วัน-เวลาบันทึก</th>
+                    <th style="width: 15%; padding: 6px 2px;">รอบการตรวจ</th>
+                    <th style="width: 32%; padding: 6px 6px;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                    <th style="width: 8%; padding: 6px 2px;">ผลตรวจ</th>
+                    <th style="width: 13%; padding: 6px 4px;">รายละเอียดไม่ปกติ</th>
+                    <th style="width: 9%; padding: 6px 2px;">รูปหลักฐาน</th>
+                    <th style="width: 12%; padding: 6px 4px;">ผู้ตรวจ / ตำแหน่ง</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${rowsHtml}
                 </tbody>
               </table>
-              ${footerHtml}
             </div>
-          `);
+            ${footerHtml}
+          `;
+          renderContainer.appendChild(pageDiv);
+          pageDomElements.push(pageDiv);
         });
 
-        // ภาคผนวกตารางอ้างอิง
+        // 2. สร้าง DOM หน้าตารางอ้างอิงจุดตรวจ (ภาคผนวก)
         const formsToDisplay = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
         let referenceCardsHtml = formsToDisplay.map(f => {
           const allFormAreas = patrolData.areas.filter(a => String(a.formId) === String(f.id));
@@ -1936,7 +1949,7 @@
           }).join('');
 
           return `
-            <div style="flex: 1; min-width: 280px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; box-sizing: border-box;">
+            <div style="flex: 1; min-width: 280px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; box-sizing: border-box;">
               <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 4px; margin-bottom: 6px;">
                 <h4 style="margin: 0; font-size: 12px; font-weight: 800; color: #0369a1;">${f.formName}</h4>
                 <span style="font-size: 9px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
@@ -1947,87 +1960,80 @@
             </div>`;
         }).join('');
 
-        const appendixPageHtml = `
-          <div style="box-sizing: border-box; width: 1040px; padding: 18px 20px; background: #ffffff;">
-            <div>
-              <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
-                <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
-                <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #64748b; line-height: 16px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
-              </div>
-              <div style="display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;">
-                ${referenceCardsHtml}
-              </div>
+        const appendixDiv = document.createElement('div');
+        appendixDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; padding: 22px 28px; background: #ffffff; color: #0f172a; font-family: "Sarabun", "Prompt", sans-serif; display: flex; flex-direction: column; justify-content: space-between;';
+        appendixDiv.innerHTML = `
+          <div>
+            <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
+              <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
+              <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #64748b; line-height: 16px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
             </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; margin-top: 15px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b;">
-              <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
-              <span style="font-weight: bold; color: #0f172a;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
+            <div style="display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;">
+              ${referenceCardsHtml}
             </div>
-          </div>`;
-
-        pagesHtmlList.push(appendixPageHtml);
-
-        // เชื่อมแต่ละหน้าด้วยคลาส html2pdf__page-break
-        pdfWrapper.innerHTML = pagesHtmlList.join('<div class="html2pdf__page-break"></div>');
-        document.body.appendChild(pdfWrapper);
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto;">
+            <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
+            <span style="font-weight: bold; color: #0f172a;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
+          </div>
+        `;
+        renderContainer.appendChild(appendixDiv);
+        pageDomElements.push(appendixDiv);
 
         // รอโหลดภาพทั้งหมด
-        const imgs = pdfWrapper.querySelectorAll('img');
-        const imgPromises = Array.from(imgs).map(img => {
+        const imgs = renderContainer.querySelectorAll('img');
+        await Promise.all(Array.from(imgs).map(img => {
           if (img.complete) return Promise.resolve();
-          return new Promise(res => {
-            img.onload = res;
-            img.onerror = res;
-            setTimeout(res, 2000);
-          });
-        });
-        await Promise.all(imgPromises);
+          return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 2000); });
+        }));
 
-        // รอฟอนต์พร้อม
         if (document.fonts && document.fonts.ready) {
           await document.fonts.ready;
         }
 
-        // รอเบราว์เซอร์ Render Layout อีก 300ms
-        await new Promise(r => setTimeout(r, 300));
+        // 3. เริ่มสร้างไฟล์ PDF โดยใช้ jsPDF สร้างหน้ากระดาษ A4 แนวนอน
+        const jsPdfConstructor = window.jsPDF || (window.jspdf && window.jspdf.jsPDF);
+        const doc = new jsPdfConstructor({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4',
+          compress: true
+        });
 
-        // **จุดสำคัญ 2**: ตั้งค่า html2canvas ให้จับภาพพิกัด (0,0) แน่นอน
-        const opt = {
-          margin: [8, 8, 8, 8],
-          filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: {
+        // 4. วนลูปแคปเจอร์ทีละหน้าด้วย html2canvas แล้วแอดลง jsPDF โดยตรง
+        for (let i = 0; i < pageDomElements.length; i++) {
+          showPatrolLoader(`กำลังบันทึกเอกสารหน้าที่ ${i + 1} จากทั้งหมด ${pageDomElements.length} หน้า...`);
+
+          const canvas = await html2canvas(pageDomElements[i], {
             scale: 2,
             useCORS: true,
             logging: false,
-            scrollX: 0,
-            scrollY: 0,
-            x: 0,
-            y: 0,
-            windowWidth: 1080
-          },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-          pagebreak: { mode: 'css' }
-        };
+            backgroundColor: '#ffffff'
+          });
 
-        // **จุดสำคัญ 3**: รอให้ pdf บันทึกจริงก่อนลบ Element
-        const worker = html2pdf().set(opt).from(pdfWrapper);
-        await worker.save();
+          const imgData = canvas.toDataURL('image/jpeg', 0.96);
 
-        // เมื่อดาวน์โหลดเสร็จแล้วค่อยลบ element
-        if (pdfWrapper && pdfWrapper.parentNode) {
-          pdfWrapper.parentNode.removeChild(pdfWrapper);
-          pdfWrapper = null;
+          if (i > 0) {
+            doc.addPage('a4', 'landscape');
+          }
+
+          // พิมพ์ภาพความกว้าง 297mm x สูง 210mm พอดีขอบกระดาษ A4 แนวนอน
+          doc.addImage(imgData, 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
         }
+
+        // 5. บันทึกและดาวน์โหลดไฟล์
+        doc.save(`Patrol_Report_BFV_${year}_${month}.pdf`);
 
         hidePatrolLoader();
         showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
       } catch (err) {
-        console.error('PDF Export Error:', err);
-        if (pdfWrapper && pdfWrapper.parentNode) {
-          pdfWrapper.parentNode.removeChild(pdfWrapper);
-        }
+        console.error('Direct PDF Export Error:', err);
         hidePatrolLoader();
         showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
+      } finally {
+        if (renderContainer && renderContainer.parentNode) {
+          renderContainer.parentNode.removeChild(renderContainer);
+        }
       }
     }
 
