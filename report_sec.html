@@ -1710,7 +1710,7 @@
     // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบ + แนบตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
     // ========================================================
-    // 1. ฟังก์ชัน Export PDF (แก้ไขข้อความชิดขอบล่าง + ซ่อนหน้าจอขณะโหลด 100%)
+    // 1. ฟังก์ชัน Export PDF (แก้ปัญหาสระไทยจม ข้อความอยู่กึ่งกลางบรรทัด 100%)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1721,11 +1721,10 @@
         return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
       }
 
-      // ปรับหน้ากาก Loader ให้ทึบแสง 100% (บังหน้าเอกสารมิดชิด)
       const loader = document.getElementById('patrolLoader');
       const origBg = loader.style.backgroundColor;
       const origZ = loader.style.zIndex;
-      loader.style.backgroundColor = '#0f172a'; // สีทึบสนิท ไม่โปร่งใส
+      loader.style.backgroundColor = '#0f172a';
       loader.style.zIndex = '99999';
 
       showPatrolLoader('กำลังเตรียมข้อมูลเอกสาร PDF...');
@@ -1768,7 +1767,7 @@
 
         let b64Map = {};
         try {
-          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 50) });
+          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 60) });
           if (Array.isArray(b64List)) {
             b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
           }
@@ -1776,10 +1775,10 @@
           console.warn("Base64 Warning:", err);
         }
 
-        // จัดกึ่งกลางแนวตั้งของข้อความสรุปพื้นที่ ให้ตัวหนังสืออยู่กลางกรอบพอดี
+        // จัดกึ่งกลางแนวตั้งแบบสมบูรณ์ด้วย inline-table
         const renderCleanAreaSummary = (l) => {
           if (!l.detailsJson) {
-            return `<div style="font-size: 11px; line-height: 16px; color: #334155; font-family: 'Sarabun';">${l.inspectedAreas || '-'}</div>`;
+            return `<div style="font-size: 11px; line-height: 16px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
           }
 
           try {
@@ -1809,29 +1808,34 @@
             });
 
             let out = '';
+            // ใช้ Table เพื่อให้ Browser และ Canvas บังคับให้อยู่กึ่งกลางแนวตั้งเป๊ะๆ
             if (isAllNormal) {
               out += `
-                <div style="margin-bottom: 4px;">
-                  <span style="font-family: 'Sarabun'; font-size: 10px; font-weight: bold; color: #15803d; background: #dcfce7; padding: 1px 8px 5px 8px; border-radius: 4px; border: 1px solid #86efac; display: inline-block; line-height: 14px; vertical-align: middle;">
-                    ✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)
-                  </span>
-                </div>`;
+                <table style="display: inline-table; border-collapse: collapse; margin-bottom: 4px; background: #dcfce7; border: 1px solid #86efac; border-radius: 4px;">
+                  <tr>
+                    <td style="padding: 2px 8px; font-size: 10px; font-weight: bold; color: #15803d; line-height: normal; vertical-align: middle;">
+                      ✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)
+                    </td>
+                  </tr>
+                </table>`;
             } else {
               out += `
-                <div style="margin-bottom: 4px;">
-                  <span style="font-family: 'Sarabun'; font-size: 10px; font-weight: bold; color: #b91c1c; background: #fee2e2; padding: 1px 8px 5px 8px; border-radius: 4px; border: 1px solid #fca5a5; display: inline-block; line-height: 14px; vertical-align: middle;">
-                    ⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด
-                  </span>
-                </div>`;
+                <table style="display: inline-table; border-collapse: collapse; margin-bottom: 4px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 4px;">
+                  <tr>
+                    <td style="padding: 2px 8px; font-size: 10px; font-weight: bold; color: #b91c1c; line-height: normal; vertical-align: middle;">
+                      ⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด
+                    </td>
+                  </tr>
+                </table>`;
             }
 
             const zoneKeys = Object.keys(grouped);
             if (zoneKeys.length === 1 && zoneKeys[0] === '') {
               if (isAllNormal) {
-                out += `<div style="font-family: 'Sarabun'; font-size: 10px; color: #475569; font-weight: 600; line-height: 16px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
+                out += `<div style="font-size: 10px; color: #475569; font-weight: bold; line-height: 16px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
               } else {
                 const badNames = abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ');
-                out += `<div style="font-family: 'Sarabun'; font-size: 10px; line-height: 16px;">จุดที่พบปัญหา: ${badNames}</div>`;
+                out += `<div style="font-size: 10px; line-height: 16px;">จุดที่พบปัญหา: ${badNames}</div>`;
               }
             } else {
               const zonesSummaryText = zoneKeys.map(z => {
@@ -1844,12 +1848,12 @@
                 }
               }).join(' | ');
 
-              out += `<div style="font-family: 'Sarabun'; font-size: 10px; color: #334155; line-height: 16px;">${zonesSummaryText}</div>`;
+              out += `<div style="font-size: 10px; color: #334155; line-height: 16px;">${zonesSummaryText}</div>`;
             }
 
             return out;
           } catch (e) {
-            return `<div style="font-family: 'Sarabun'; font-size: 11px; line-height: 16px;">${l.inspectedAreas || '-'}</div>`;
+            return `<div style="font-size: 11px; line-height: 16px;">${l.inspectedAreas || '-'}</div>`;
           }
         };
 
@@ -1863,7 +1867,8 @@
 
         renderContainer = document.createElement('div');
         renderContainer.id = 'directPdfPagesContainer';
-        renderContainer.style.cssText = 'position: fixed; top: 0; left: 0; width: 1120px; z-index: 100; background: #ffffff; pointer-events: none; opacity: 1;';
+        // ใช้ฟอนต์มาตรฐาน Tahoma / Arial ที่ทุกเครื่องเรนเดอร์กึ่งกลางแม่นยำที่สุด
+        renderContainer.style.cssText = 'position: fixed; top: 0; left: 0; width: 1120px; z-index: 100; background: #ffffff; pointer-events: none; opacity: 1; font-family: "Tahoma", "Sarabun", sans-serif;';
         document.body.appendChild(renderContainer);
 
         const pageDomElements = [];
@@ -1876,14 +1881,14 @@
           if (isP1) {
             headerHtml = `
               <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
-                <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #0369a1; line-height: 24px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
-                <p style="margin: 2px 0; font-size: 13px; font-weight: 700; color: #0f172a; line-height: 20px;">(${formTitleText})</p>
-                <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #475569; line-height: 18px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+                <h2 style="margin: 0; font-size: 18px; font-weight: bold; color: #0369a1; line-height: 24px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
+                <p style="margin: 3px 0; font-size: 13px; font-weight: bold; color: #0f172a; line-height: 20px;">(${formTitleText})</p>
+                <p style="margin: 2px 0; font-size: 11px; font-weight: bold; color: #475569; line-height: 18px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
               </div>`;
           } else {
             headerHtml = `
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #0284c7; padding-bottom: 6px;">
-                <span style="font-size: 12px; font-weight: 800; color: #0369a1; line-height: 18px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai}</span>
+                <span style="font-size: 12px; font-weight: bold; color: #0369a1; line-height: 18px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai}</span>
                 <span style="font-size: 11px; font-weight: bold; color: #64748b; line-height: 18px;">(ต่อจากหน้า ${pageNum - 1})</span>
               </div>`;
           }
@@ -1903,22 +1908,22 @@
             }).join(' ');
 
             rowsHtml += `
-              <tr style="border-bottom: 1px solid #e2e8f0; vertical-align: middle;">
-                <td style="text-align: center; font-family: monospace; font-size: 10px; padding: 7px 4px; line-height: 16px;">${l.timestamp}</td>
-                <td style="text-align: center; font-weight: bold; font-size: 11px; padding: 7px 4px; line-height: 18px; color: #1e293b;">${l.roundName}</td>
-                <td style="padding: 7px 8px; text-align: left; vertical-align: middle;">${renderCleanAreaSummary(l)}</td>
-                <td style="text-align: center; font-weight: bold; font-size: 11px; padding: 7px 2px; line-height: 18px; color: ${isNorm ? '#15803d' : '#b45309'};">
+              <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 6px 4px; line-height: 14px;">${l.timestamp}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 6px 4px; line-height: 16px; color: #1e293b;">${l.roundName}</td>
+                <td style="text-align: left; vertical-align: middle; padding: 6px 8px;">${renderCleanAreaSummary(l)}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 6px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">
                   ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
                 </td>
-                <td style="text-align: left; font-size: 10px; padding: 7px 4px; line-height: 16px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
+                <td style="text-align: left; vertical-align: middle; font-size: 10px; padding: 6px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">
                   ${isNorm ? '-' : (l.abnormalDetails || '-')}
                 </td>
-                <td style="text-align: center; padding: 5px;">
+                <td style="text-align: center; vertical-align: middle; padding: 4px;">
                   <div style="display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap;">
                     ${imgTags || '-'}
                   </div>
                 </td>
-                <td style="padding: 7px 4px; line-height: 16px;">
+                <td style="text-align: left; vertical-align: middle; padding: 6px 4px; line-height: 15px;">
                   <b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b>
                   <span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span>
                 </td>
@@ -1932,20 +1937,20 @@
             </div>`;
 
           const pageDiv = document.createElement('div');
-          pageDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; padding: 22px 28px; background: #ffffff; color: #0f172a; font-family: "Sarabun", "Prompt", sans-serif; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 20px;';
+          pageDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; padding: 22px 28px; background: #ffffff; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 20px;';
           pageDiv.innerHTML = `
             <div>
               ${headerHtml}
-              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="6">
+              <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="0" cellspacing="0">
                 <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
-                  <tr>
-                    <th style="width: 11%; padding: 6px 2px;">วัน-เวลาบันทึก</th>
-                    <th style="width: 15%; padding: 6px 2px;">รอบการตรวจ</th>
-                    <th style="width: 32%; padding: 6px 6px;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                    <th style="width: 8%; padding: 6px 2px;">ผลตรวจ</th>
-                    <th style="width: 13%; padding: 6px 4px;">รายละเอียดไม่ปกติ</th>
-                    <th style="width: 9%; padding: 6px 2px;">รูปหลักฐาน</th>
-                    <th style="width: 12%; padding: 6px 4px;">ผู้ตรวจ / ตำแหน่ง</th>
+                  <tr style="height: 34px;">
+                    <th style="width: 11%; padding: 4px 2px; vertical-align: middle; line-height: normal;">วัน-เวลาบันทึก</th>
+                    <th style="width: 15%; padding: 4px 2px; vertical-align: middle; line-height: normal;">รอบการตรวจ</th>
+                    <th style="width: 32%; padding: 4px 6px; vertical-align: middle; line-height: normal;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                    <th style="width: 8%; padding: 4px 2px; vertical-align: middle; line-height: normal;">ผลตรวจ</th>
+                    <th style="width: 13%; padding: 4px 4px; vertical-align: middle; line-height: normal;">รายละเอียดไม่ปกติ</th>
+                    <th style="width: 9%; padding: 4px 2px; vertical-align: middle; line-height: normal;">รูปหลักฐาน</th>
+                    <th style="width: 12%; padding: 4px 4px; vertical-align: middle; line-height: normal;">ผู้ตรวจ / ตำแหน่ง</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1959,7 +1964,7 @@
           pageDomElements.push(pageDiv);
         });
 
-        // ภาคผนวกตารางอ้างอิงจุดตรวจ - ปรับช่องไฟ "บังคับ" ให้อยู่กึ่งกลาง ไม่ตกขอบ
+        // ภาคผนวกตารางอ้างอิงจุดตรวจ
         const formsToDisplay = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
         const columnCount = Math.min(formsToDisplay.length, 4) || 1;
 
@@ -1970,9 +1975,17 @@
           const itemsListHtml = checkpoints.map((cp, idx) => {
             const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
             const zonePrefix = parentObj ? `<span style="color:#0369a1; font-weight:bold;">[${parentObj.areaName}]</span> ` : '';
-            const mandBadge = cp.isMandatory ? `<span style="font-family:'Sarabun'; font-size:8.5px; font-weight:bold; color:#b91c1c; background:#fee2e2; border:1px solid #fca5a5; padding:0px 4px 4px 4px; border-radius:3px; margin-left:4px; line-height:12px; display:inline-block; vertical-align:middle; white-space:nowrap;">บังคับ</span>` : '';
+            
+            // ป้ายคำว่า "บังคับ" ใช้ table เล็ก ล็อกให้อยู่กึ่งกลางเสมอ
+            const mandBadge = cp.isMandatory ? `
+              <table style="display: inline-table; vertical-align: middle; border-collapse: collapse; margin-left: 4px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 3px;">
+                <tr>
+                  <td style="padding: 1px 4px; font-size: 8px; font-weight: bold; color: #b91c1c; line-height: normal; vertical-align: middle; white-space: nowrap;">บังคับ</td>
+                </tr>
+              </table>` : '';
+
             return `
-              <div style="font-size: 9px; line-height: 16px; color: #334155; padding: 3px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-word;">
+              <div style="font-size: 9px; line-height: 17px; color: #334155; padding: 2px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-word;">
                 <b>${idx + 1}.</b> ${zonePrefix}${cp.areaName} ${mandBadge}
               </div>`;
           }).join('');
@@ -1980,7 +1993,7 @@
           return `
             <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; box-sizing: border-box; width: 100%;">
               <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 4px; margin-bottom: 6px;">
-                <h4 style="margin: 0; font-size: 11.5px; font-weight: 800; color: #0369a1; line-height: 16px;">${f.formName}</h4>
+                <h4 style="margin: 0; font-size: 11.5px; font-weight: bold; color: #0369a1; line-height: 16px;">${f.formName}</h4>
                 <span style="font-size: 9px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
               </div>
               <div style="max-height: 530px; overflow: hidden;">
@@ -1990,12 +2003,12 @@
         }).join('');
 
         const appendixDiv = document.createElement('div');
-        appendixDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; padding: 22px 28px; background: #ffffff; color: #0f172a; font-family: "Sarabun", "Prompt", sans-serif; display: flex; flex-direction: column; justify-content: space-between;';
+        appendixDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; padding: 22px 28px; background: #ffffff; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between;';
         appendixDiv.innerHTML = `
           <div>
             <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
-              <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
-              <p style="margin: 2px 0; font-size: 11px; font-weight: 600; color: #64748b; line-height: 16px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+              <h3 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
+              <p style="margin: 2px 0; font-size: 11px; font-weight: bold; color: #64748b; line-height: 16px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
             </div>
             <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 10px; width: 100%; box-sizing: border-box; align-items: start;">
               ${referenceCardsHtml}
@@ -2014,10 +2027,6 @@
           if (img.complete) return Promise.resolve();
           return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 2000); });
         }));
-
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
-        }
 
         const jsPdfConstructor = window.jsPDF || (window.jspdf && window.jspdf.jsPDF);
         const doc = new jsPdfConstructor({
@@ -2055,7 +2064,6 @@
         hidePatrolLoader();
         showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
       } finally {
-        // คืนค่าพื้นหลังเดิมของ Loader
         loader.style.backgroundColor = origBg;
         loader.style.zIndex = origZ;
         if (renderContainer && renderContainer.parentNode) {
@@ -2065,17 +2073,16 @@
     }
 
     // ========================================================
-    // 2. ฟังก์ชัน Export Excel (จัดรูปแบบสีเขียวสวยงาม + ฝังรูปภาพจริง)
+    // 2. ฟังก์ชัน Export Excel (ข้อมูลตรงกับ PDF + รูปภาพครบทุกรูปเรียงสวยงาม ไม่ทับกัน)
     // ========================================================
     async function exportPatrolExcelReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
         return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
       }
 
-      showPatrolLoader('กำลังเตรียมข้อมูลและดาวน์โหลดรูปภาพสำหรับ Excel...');
+      showPatrolLoader('กำลังดึงรูปภาพและสร้างไฟล์ Excel...');
 
       try {
-        // โหลดไลบรารี ExcelJS อัตโนมัติ
         if (typeof window.ExcelJS === 'undefined') {
           await new Promise((res, rej) => {
             const s = document.createElement('script');
@@ -2093,7 +2100,7 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
-        // ดึงรูปภาพ Base64 เพื่อนำมาฝังลงไฟล์ Excel
+        // ดึง Base64 ของรูปภาพทั้งหมด
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
@@ -2101,7 +2108,7 @@
 
         let b64Map = {};
         try {
-          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 50) });
+          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 100) });
           if (Array.isArray(b64List)) {
             b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
           }
@@ -2113,40 +2120,36 @@
         workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
         workbook.created = new Date();
 
-        const worksheet = workbook.addWorksheet('รายงานผลการตรวจ', {
+        const worksheet = workbook.addWorksheet('รายงานการลาดตระเวน', {
           views: [{ showGridLines: true }]
         });
 
-        // 1. ตั้งค่าความกว้างคอลัมน์
+        // 1. กำหนดคอลัมน์เหมือนรายงาน PDF (คอลัมน์รูปกว้าง 42 เพื่อให้วางภาพเรียงกันได้พอดี)
         worksheet.columns = [
           { key: 'no', width: 8 },          // A: ลำดับ
-          { key: 'datetime', width: 22 },    // B: วัน-เวลา
-          { key: 'status', width: 14 },      // C: ผลตรวจ
-          { key: 'round', width: 24 },       // D: รอบการตรวจ
-          { key: 'form', width: 30 },        // E: แบบฟอร์ม
-          { key: 'areas', width: 36 },       // F: พื้นที่ลาดตระเวน
-          { key: 'abnormal', width: 30 },    // G: รายละเอียดไม่ปกติ
-          { key: 'checkpoints', width: 45 }, // H: รายละเอียดจุดตรวจ
-          { key: 'photos', width: 28 },      // I: รูปภาพหลักฐาน (ช่องฝังรูป)
-          { key: 'officer', width: 24 },     // J: ผู้รายงาน
-          { key: 'position', width: 24 },    // K: ตำแหน่ง
-          { key: 'org', width: 24 }          // L: หน่วยงาน/สังกัด
+          { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
+          { key: 'round', width: 25 },       // C: รอบการตรวจ
+          { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
+          { key: 'status', width: 14 },      // E: ผลตรวจ
+          { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
+          { key: 'photos', width: 42 },      // G: รูปหลักฐาน (ช่องวางรูป)
+          { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
+          { key: 'org', width: 24 }          // I: สังกัด/หน่วยงาน
         ];
 
-        // 2. แถวที่ 1: แบนเนอร์หัวเรื่องใหญ่สีเขียวเข้ม (Merge A1:L1)
-        worksheet.mergeCells('A1:L1');
+        // 2. แบนเนอร์หัวตารางสีเขียวมรกต (A1:I1)
+        worksheet.mergeCells('A1:I1');
         const titleCell = worksheet.getCell('A1');
         titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
         titleCell.font = { name: 'Sarabun', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } }; // สีเขียวทางการ
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
         worksheet.getRow(1).height = 38;
 
-        // 3. แถวที่ 2: หัวตารางสีเขียวสด
+        // 3. หัวคอลัมน์สีเขียวสด (Row 2)
         const headers = [
-          'ลำดับ', 'วัน-เวลา', 'ผลตรวจ', 'รอบการตรวจ', 'แบบฟอร์ม',
-          'พื้นที่ลาดตระเวน', 'รายละเอียดไม่ปกติ', 'ผลตรวจรายจุด',
-          'รูปภาพหลักฐาน', 'ชื่อ-นามสกุล ผู้ตรวจ', 'ตำแหน่ง', 'หน่วยงาน/สังกัด'
+          'ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ',
+          'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'
         ];
         const headerRow = worksheet.getRow(2);
         headerRow.values = headers;
@@ -2159,7 +2162,7 @@
           right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
         };
 
-        for (let col = 1; col <= 12; col++) {
+        for (let col = 1; col <= 9; col++) {
           const cell = headerRow.getCell(col);
           cell.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15803D' } };
@@ -2167,58 +2170,59 @@
           cell.border = thinBorder;
         }
 
-        // 4. แถวข้อมูล และฝังรูปภาพ
+        // 4. แถวข้อมูล
         currentAdminFilteredLogs.forEach((l, idx) => {
           const rowIdx = idx + 3;
           const row = worksheet.getRow(rowIdx);
           const isNorm = l.overallStatus === 'NORMAL';
-          const fObj = (patrolData.forms || []).find(f => String(f.id) === String(l.formId));
-          const fName = fObj ? fObj.formName : '-';
-
-          let detailsText = '';
-          if (l.detailsJson) {
-            try {
-              const d = JSON.parse(l.detailsJson);
-              detailsText = Object.keys(d).map(k => `[${k}: ${d[k]}]`).join(', ');
-            } catch (e) {
-              detailsText = l.detailsJson;
-            }
-          }
-
           const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
 
-          // กำหนดความสูงแถว ถ้ามีรูปให้แถวสูง 55pt เพื่อให้รูปภาพแสดงชัดเจน
-          row.height = urls.length > 0 ? 55 : 28;
+          // จัดข้อความสรุปพื้นที่ ให้รูปแบบตรงกับใน PDF
+          let cleanAreaText = l.inspectedAreas || '-';
+          if (l.detailsJson) {
+            try {
+              const dObj = JSON.parse(l.detailsJson);
+              const total = Object.keys(dObj).length;
+              const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
+              if (abnormalKeys.length === 0) {
+                cleanAreaText = `[✓ ตรวจครบ ${total} จุดตรวจ - ปกติทุกจุด]\nพื้นที่: ${l.inspectedAreas || '-'}`;
+              } else {
+                cleanAreaText = `[⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จุด: ${abnormalKeys.join(', ')}]\nพื้นที่: ${l.inspectedAreas || '-'}`;
+              }
+            } catch(e) {}
+          }
+
+          // ปรับความสูงแถว: ถ้ามีรูปภาพ ให้ความสูง 60pt เพื่อรองรับการแสดงรูปเต็มใบ
+          row.height = urls.length > 0 ? 60 : 30;
+
+          const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
 
           row.values = [
             idx + 1,
             l.timestamp || '-',
-            isNorm ? 'ปกติ' : 'ไม่ปกติ',
             l.roundName || '-',
-            fName,
-            l.inspectedAreas || '-',
+            cleanAreaText,
+            isNorm ? 'ปกติ' : 'ไม่ปกติ',
             isNorm ? '-' : (l.abnormalDetails || '-'),
-            detailsText || '-',
-            '', // เว้นว่างไว้สำหรับวางรูปภาพ
-            l.officerName || '-',
-            l.officerPosition || '-',
+            '', // เว้นว่างไว้สำหรับฝังรูปภาพ
+            officerDesc,
             l.officerOrg || '-'
           ];
 
-          // แต่งสีและเส้นขอบทุกช่อง
-          for (let col = 1; col <= 12; col++) {
+          // แต่งเส้นขอบและการจัดวางข้อความ
+          for (let col = 1; col <= 9; col++) {
             const cell = row.getCell(col);
             cell.font = { name: 'Sarabun', size: 10 };
             cell.border = thinBorder;
             cell.alignment = { vertical: 'middle', wrapText: true };
 
-            // จัดกึ่งกลางคอลัมน์ ลำดับ, วันเวลา, ผลตรวจ, รอบตรวจ
-            if ([1, 2, 3, 4].includes(col)) {
-              cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            // จัดกึ่งกลางสำหรับ ลำดับ, วันเวลา, รอบตรวจ, ผลตรวจ
+            if ([1, 2, 3, 5].includes(col)) {
+              cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
             }
 
-            // สีตัวอักษรของผลตรวจ (ปกติ = เขียว, ไม่ปกติ = แดง)
-            if (col === 3) {
+            // สีของผลตรวจ
+            if (col === 5) {
               cell.font = {
                 name: 'Sarabun',
                 size: 11,
@@ -2233,9 +2237,9 @@
             }
           }
 
-          // ฝังรูปภาพจริงลงในเซลล์คอลัมน์ที่ 9 (I)
+          // **ฝังรูปภาพจริงเรียงต่อกันเป็นช่องไฟชัดเจน ไม่ทับซ้อนกัน**
           if (urls.length > 0) {
-            urls.slice(0, 3).forEach((u, imgIdx) => {
+            urls.forEach((u, imgIdx) => {
               const b64 = b64Map[u];
               if (b64 && b64.includes('base64,')) {
                 try {
@@ -2245,10 +2249,10 @@
                     extension: 'jpeg'
                   });
 
-                  // วางรูปขนาด 44x44px เรียงกันในช่องคอลัมน์ I
+                  // คำนวณระยะเยื้องคอลัมน์อย่างแม่นยำ รูปกว้าง 50x50px และเว้นระยะห่างรูปละ 0.9 คอลัมน์ ไม่ทับกันแน่นอน
                   worksheet.addImage(imageId, {
-                    tl: { col: 8.08 + (imgIdx * 0.38), row: rowIdx - 0.88 },
-                    ext: { width: 44, height: 44 },
+                    tl: { col: 6.08 + (imgIdx * 0.95), row: rowIdx - 0.92 },
+                    ext: { width: 50, height: 50 },
                     editAs: 'oneCell'
                   });
                 } catch (e) {
@@ -2259,7 +2263,7 @@
           }
         });
 
-        // 5. บันทึกไฟล์ Excel
+        // 5. ดาวน์โหลดไฟล์ Excel
         showPatrolLoader('กำลังสร้างไฟล์ Excel...');
         const buffer = await workbook.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -2273,7 +2277,7 @@
         URL.revokeObjectURL(downloadUrl);
 
         hidePatrolLoader();
-        showPatrolToast('ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว', 'success');
+        showPatrolToast('ดาวน์โหลดรายงาน Excel สำเร็จ', 'success');
       } catch (err) {
         console.error('Excel Export Error:', err);
         hidePatrolLoader();
