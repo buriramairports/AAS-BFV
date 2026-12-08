@@ -22,9 +22,7 @@
 </head>
 <body class="h-full bg-slate-900 text-slate-800 antialiased flex flex-col">
 
-  <!-- ======================================================= -->
   <!-- Header บาร์ด้านบน -->
-  <!-- ======================================================= -->
   <header class="bg-slate-900 text-white border-b border-slate-800 px-4 py-3 shrink-0 flex items-center justify-between z-30 shadow-md">
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg ring-2 ring-white/10">
@@ -52,14 +50,10 @@
     </div>
   </header>
 
-  <!-- ======================================================= -->
   <!-- Container กลาง -->
-  <!-- ======================================================= -->
   <main class="flex-1 overflow-y-auto bg-slate-100 flex flex-col relative custom-scrollbar">
 
-    <!-- --------------------------------------------------- -->
-    <!-- หน้าที่ 1: เข้าสู่ระบบเจ้าหน้าที่ (Login / Scan Card) -->
-    <!-- --------------------------------------------------- -->
+    <!-- 1. เข้าสู่ระบบเจ้าหน้าที่ (Login / Scan Card) -->
     <div id="viewLogin" class="flex-1 flex items-center justify-center p-4 bg-slate-900">
       <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 sm:p-8 shadow-2xl border border-slate-100 animate-fadeIn text-center">
         <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 ring-8 ring-blue-50/50">
@@ -85,11 +79,8 @@
       </div>
     </div>
 
-    <!-- --------------------------------------------------- -->
-    <!-- หน้าที่ 2: เมนูหลักเจ้าหน้าที่ (Form Selector & History) -->
-    <!-- --------------------------------------------------- -->
+    <!-- 2. เมนูหลักเจ้าหน้าที่ (Form Selector & History) -->
     <div id="viewStaffHome" class="hidden p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5 animate-fadeIn">
-      
       <!-- การ์ดเวรปัจจุบัน -->
       <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-5 rounded-3xl shadow-xl flex items-center justify-between">
         <div class="flex items-center gap-3.5">
@@ -114,7 +105,7 @@
         <div id="formsContainer" class="grid grid-cols-1 gap-3"></div>
       </div>
 
-      <!-- ส่วนประวัติการรายงาน (มีตัวกรองเดือน/ปี และปุ่มแก้ไข) -->
+      <!-- ส่วนประวัติการรายงาน -->
       <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <h4 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
@@ -125,24 +116,19 @@
             <select id="staffFilterYear" onchange="filterStaffLogs()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
           </div>
         </div>
-
         <div id="staffRecentLogs" class="space-y-2.5"></div>
       </div>
     </div>
 
-    <!-- --------------------------------------------------- -->
-    <!-- หน้าที่ 3: แบบฟอร์มกรอกรายงาน (Inspection Form) -->
-    <!-- --------------------------------------------------- -->
+    <!-- 3. แบบฟอร์มกรอกรายงาน / แก้ไขรายงาน (Full Form View) -->
     <div id="viewFormFill" class="hidden p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-5 animate-fadeIn pb-44">
-      
-      <!-- หัวฟอร์ม + ปุ่มย้อนกลับ -->
       <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
         <button onclick="backToStaffHome()" class="p-2 bg-white rounded-xl border border-slate-200 hover:bg-slate-50 transition text-slate-600 shadow-sm">
           <i data-lucide="arrow-left" class="w-5 h-5"></i>
         </button>
         <div>
           <h3 id="fillFormTitle" class="font-black text-slate-800 text-lg leading-tight">-</h3>
-          <p class="text-xs text-slate-500">กรุณาตรวจสอบและบันทึกผลการลาดตระเวนให้ครบถ้วน</p>
+          <p id="fillFormSubTitle" class="text-xs text-slate-500">กรุณาตรวจสอบและบันทึกผลการลาดตระเวนให้ครบถ้วน</p>
         </div>
       </div>
 
@@ -155,7 +141,7 @@
         <p class="text-[10px] text-slate-400 mt-1.5">* ระบบจะปั๊มเวลาปัจจุบันที่ส่งรายงานจริงควบคู่กับรอบเวลาที่เลือก</p>
       </div>
 
-      <!-- 1.5 ตัวเลือกโซนที่ได้รับมอบหมาย (สำหรับฟอร์มที่มีหลายอาคาร/ชั้น) -->
+      <!-- 1.5 ตัวเลือกโซนที่ได้รับมอบหมาย -->
       <div id="zoneSelectionBox" class="hidden bg-blue-50/60 p-4 rounded-2xl border border-blue-200 shadow-sm">
         <label class="block text-xs font-black text-blue-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
           <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i> เลือกพื้นที่ที่ได้รับมอบหมายให้ตรวจในรอบนี้ (เลือกได้มากกว่า 1)
@@ -163,7 +149,7 @@
         <div id="zonePillsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
       </div>
 
-      <!-- 2. จุดตรวจ Checklist -->
+      <!-- 2. จุดตรวจ Checklist แยกกลุ่มพื้นที่ (ข้อ 1) -->
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div class="flex justify-between items-center mb-3">
           <label class="block text-xs font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
@@ -171,7 +157,7 @@
           </label>
           <span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">ค่าตั้งต้น: ปกติทุกจุด</span>
         </div>
-        <div id="checkpointsList" class="space-y-3"></div>
+        <div id="checkpointsList" class="space-y-4"></div>
       </div>
 
       <!-- 3. ผลการลาดตระเวนภาพรวม -->
@@ -198,7 +184,7 @@
         </div>
       </div>
 
-      <!-- 4. อัปโหลดรูปภาพ 1-5 ภาพ (บังคับอย่างน้อย 1 ภาพ) -->
+      <!-- 4. อัปโหลดรูปภาพ 1-5 ภาพ -->
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <div class="flex justify-between items-center mb-2">
           <label class="block text-xs font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
@@ -227,7 +213,7 @@
         <span class="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">ยืนยันตัวตนแล้ว</span>
       </div>
 
-      <!-- Spacer เผื่อระยะล่างไม่ให้ปุ่มบังกล่องลงชื่อ -->
+      <!-- Spacer เผื่อระยะล่างไม่ให้ปุ่มบังกล่องลงชื่อ (ข้อ 4) -->
       <div class="h-28 w-full"></div>
 
       <!-- แถบปุ่มบันทึกด้านล่างสุด -->
@@ -237,24 +223,22 @@
             ยกเลิก
           </button>
           <button id="btnSubmitPatrol" onclick="submitPatrolReport()" class="flex-[2] py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl shadow-xl transition flex items-center justify-center gap-2 text-sm">
-            <i data-lucide="send" class="w-4 h-4"></i> <span>ส่งรายงานตรวจความปลอดภัย</span>
+            <i data-lucide="send" class="w-4 h-4"></i> <span id="lblSubmitBtn">ส่งรายงานตรวจความปลอดภัย</span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- --------------------------------------------------- -->
-    <!-- หน้าที่ 4: แดชบอร์ดผู้ดูแล & รายงาน (Admin Dashboard) -->
-    <!-- --------------------------------------------------- -->
+    <!-- 4. แดชบอร์ดผู้ดูแล & จัดการข้อมูล (Admin Dashboard) -->
     <div id="viewAdminDashboard" class="hidden p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-6 animate-fadeIn pb-24">
       
-      <!-- เมนูสลับหน้าย่อยของ Admin -->
+      <!-- เมนูย่อยของ Admin -->
       <div class="flex gap-2 border-b border-slate-200 pb-2">
         <button onclick="switchAdminTab('dashboard')" id="tabBtnDash" class="px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow">แดชบอร์ด & ประวัติ</button>
         <button onclick="switchAdminTab('builder')" id="tabBtnBuilder" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการแบบฟอร์ม & จุดตรวจ</button>
       </div>
 
-      <!-- ส่วนที่ 1: แดชบอร์ด & ตารางข้อมูล -->
+      <!-- Tab 1: แดชบอร์ด & ตารางข้อมูล -->
       <div id="adminTabContentDashboard" class="space-y-5">
         <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-end">
           <div>
@@ -269,6 +253,14 @@
             <label class="block text-xs font-bold text-slate-500 mb-1">แบบฟอร์ม</label>
             <select id="adminFilterForm" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
           </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">สถานะ</label>
+            <select id="adminFilterStatus" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50">
+              <option value="">ทุกสถานะ</option>
+              <option value="NORMAL">เหตุการณ์ปกติ</option>
+              <option value="ABNORMAL">เหตุการณ์ไม่ปกติ</option>
+            </select>
+          </div>
           <button onclick="refreshAdminDashboard()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
             <i data-lucide="search" class="w-4 h-4"></i> ค้นหา
           </button>
@@ -277,50 +269,45 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-            <p class="text-[10px] font-black uppercase text-slate-400 mb-1">การตรวจทั้งหมด</p>
+        <!-- การ์ดสถิติ 3 การ์ด กดคลิกกรองข้อมูลได้ทันที (ข้อ 8) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div onclick="filterByStatCard('')" class="bg-white hover:bg-slate-50 p-4 rounded-2xl border-2 border-slate-200 shadow-sm cursor-pointer transition">
+            <p class="text-[10px] font-black uppercase text-slate-400 mb-1">การตรวจทั้งหมด (คลิกเพื่อดูทั้งหมด)</p>
             <p id="statTotalChecks" class="text-3xl font-black text-slate-800">0</p>
             <p class="text-[10px] text-slate-500 mt-1">รอบการลาดตระเวน</p>
           </div>
-          <div class="bg-emerald-50 p-4 rounded-2xl border border-emerald-200 shadow-sm">
-            <p class="text-[10px] font-black uppercase text-emerald-700 mb-1">เหตุการณ์ปกติ</p>
+          <div onclick="filterByStatCard('NORMAL')" class="bg-emerald-50 hover:bg-emerald-100/70 p-4 rounded-2xl border-2 border-emerald-200 shadow-sm cursor-pointer transition">
+            <p class="text-[10px] font-black uppercase text-emerald-700 mb-1">เหตุการณ์ปกติ (คลิกกรอง)</p>
             <p id="statNormalChecks" class="text-3xl font-black text-emerald-700">0</p>
             <p class="text-[10px] text-emerald-600 mt-1">100% ปลอดภัย</p>
           </div>
-          <div class="bg-amber-50 p-4 rounded-2xl border border-amber-200 shadow-sm">
-            <p class="text-[10px] font-black uppercase text-amber-700 mb-1">เหตุการณ์ไม่ปกติ</p>
+          <div onclick="filterByStatCard('ABNORMAL')" class="bg-amber-50 hover:bg-amber-100/70 p-4 rounded-2xl border-2 border-amber-300 shadow-sm cursor-pointer transition">
+            <p class="text-[10px] font-black uppercase text-amber-700 mb-1">เหตุการณ์ไม่ปกติ (คลิกเพื่อดูปัญหา)</p>
             <p id="statAbnormalChecks" class="text-3xl font-black text-amber-700">0</p>
-            <p class="text-[10px] text-amber-600 mt-1">พบสิ่งบกพร่อง/ผิดปกติ</p>
-          </div>
-          <div class="bg-blue-50 p-4 rounded-2xl border border-blue-200 shadow-sm">
-            <p class="text-[10px] font-black uppercase text-blue-700 mb-1">ความครอบคลุม (Compliance)</p>
-            <p id="statComplianceRate" class="text-3xl font-black text-blue-700">0%</p>
-            <p class="text-[10px] text-blue-600 mt-1">เทียบเป้าหมายรอบตรวจ</p>
+            <p class="text-[10px] text-amber-600 mt-1">พบสิ่งบกพร่อง / ผิดปกติ</p>
           </div>
         </div>
 
-        <!-- ตารางแดชบอร์ด 8 คอลัมน์ตามที่ต้องการ -->
+        <!-- ตารางแดชบอร์ดปรับแต่งให้ไม่ล้นจอ + ปุ่มดูรายละเอียด (ข้อ 6 & 7) -->
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-            <h4 class="font-black text-slate-800 text-sm flex items-center gap-2">
+          <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h4 id="adminTableHeading" class="font-black text-slate-800 text-sm flex items-center gap-2">
               <i data-lucide="list" class="w-4 h-4 text-blue-600"></i> รายการบันทึกผลการลาดตระเวน
             </h4>
             <span id="adminTableCount" class="text-xs font-bold text-slate-500">พบ 0 รายการ</span>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 whitespace-nowrap">
+            <table class="w-full text-left text-xs table-fixed">
+              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                 <tr>
-                  <th class="p-3">วัน-เวลาบันทึก</th>
-                  <th class="p-3">รอบการตรวจ</th>
-                  <th class="p-3">พื้นที่ลาดตระเวน</th>
-                  <th class="p-3 text-center">ผลการลาดตระเวน</th>
-                  <th class="p-3 min-w-[180px]">รายละเอียดเหตุการณ์ไม่ปกติ</th>
-                  <th class="p-3 text-center">รูปหลักฐาน</th>
-                  <th class="p-3">ชื่อ-นามสกุล ผู้รายงาน</th>
-                  <th class="p-3">ตำแหน่ง ผู้รายงาน</th>
-                  <th class="p-3 text-center">จัดการ</th>
+                  <th class="p-3 w-32">วัน-เวลาบันทึก</th>
+                  <th class="p-3 w-28">รอบการตรวจ</th>
+                  <th class="p-3 w-48">พื้นที่ลาดตระเวน</th>
+                  <th class="p-3 w-24 text-center">ผลการตรวจ</th>
+                  <th class="p-3 w-44">รายละเอียดไม่ปกติ</th>
+                  <th class="p-3 w-24 text-center">รูปหลักฐาน</th>
+                  <th class="p-3 w-40">ผู้รายงาน / ตำแหน่ง</th>
+                  <th class="p-3 w-28 text-center">จัดการ</th>
                 </tr>
               </thead>
               <tbody id="adminLogsTableBody" class="divide-y divide-slate-100 font-medium"></tbody>
@@ -329,13 +316,18 @@
         </div>
       </div>
 
-      <!-- ส่วนที่ 2: จัดการแบบฟอร์มและจุดตรวจ (Form Builder) -->
-      <div id="adminTabContentBuilder" class="hidden space-y-4">
-        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
-          <h4 class="font-black text-base text-slate-800 mb-3 flex items-center gap-2">
-            <i data-lucide="settings-2" class="w-5 h-5 text-blue-600"></i> รายการแบบฟอร์มทั้งหมด
-          </h4>
-          <div id="builderFormsList" class="space-y-3"></div>
+      <!-- Tab 2: จัดการแบบฟอร์ม & จุดตรวจ (ข้อ 4) -->
+      <div id="adminTabContentBuilder" class="hidden space-y-6">
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <h4 class="font-black text-base text-slate-800 flex items-center gap-2">
+              <i data-lucide="settings-2" class="w-5 h-5 text-blue-600"></i> จัดการแบบฟอร์มและจุดตรวจ
+            </h4>
+            <button onclick="openFormBuilderModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มแบบฟอร์มใหม่
+            </button>
+          </div>
+          <div id="builderFormsList" class="space-y-4"></div>
         </div>
       </div>
 
@@ -343,7 +335,7 @@
   </main>
 
   <!-- ======================================================= -->
-  <!-- MODALS ทั้งหมด -->
+  <!-- MODALS -->
   <!-- ======================================================= -->
 
   <!-- Modal Admin Login -->
@@ -415,52 +407,16 @@
     </div>
   </div>
 
-  <!-- Modal แก้ไขรายงาน (Edit Report Modal) -->
-  <div id="modalEditReport" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+  <!-- Modal ดูรายละเอียดฉบับสมบูรณ์ (ข้อ 7) -->
+  <div id="modalLogDetail" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-lg max-h-[90vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
       <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-blue-50">
         <h3 class="font-black text-blue-900 text-sm flex items-center gap-1.5">
-          <i data-lucide="edit-3" class="w-4 h-4 text-blue-600"></i> แก้ไขรายงานการตรวจ
+          <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i> รายละเอียดบันทึกการลาดตระเวน
         </h3>
-        <button onclick="closeModal('modalEditReport')" class="p-1 text-slate-400 hover:bg-white rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button onclick="closeModal('modalLogDetail')" class="p-1 text-slate-400 hover:bg-white rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-
-      <div class="p-5 overflow-y-auto space-y-4 flex-1 custom-scrollbar">
-        <input type="hidden" id="editReportId">
-        
-        <div>
-          <label class="block text-xs font-bold text-slate-500 mb-1">รอบเวลาการตรวจ</label>
-          <select id="editSelectRound" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold"></select>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-500 mb-1">สถานะเหตุการณ์</label>
-          <select id="editSelectStatus" onchange="toggleEditAbnormalField()" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold">
-            <option value="NORMAL">เหตุการณ์ปกติ</option>
-            <option value="ABNORMAL">เหตุการณ์ไม่ปกติ</option>
-          </select>
-        </div>
-
-        <div id="editAbnormalBox" class="hidden">
-          <label class="block text-xs font-bold text-amber-800 mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</label>
-          <textarea id="editAbnormalDetails" rows="3" class="w-full p-2.5 rounded-xl border border-amber-300 text-xs"></textarea>
-        </div>
-
-        <!-- รูปถ่ายเดิม & เพิ่มรูปใหม่ -->
-        <div>
-          <label class="block text-xs font-bold text-slate-500 mb-2">รูปถ่ายหลักฐาน</label>
-          <div id="editExistingPhotos" class="flex flex-wrap gap-2 mb-2"></div>
-          <button onclick="document.getElementById('editNewPhotoInput').click()" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-xl text-xs font-bold flex items-center gap-1">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i> แนบรูปเพิ่มเติม
-          </button>
-          <input type="file" id="editNewPhotoInput" accept="image/*" class="hidden" onchange="handleEditPhotoAdded(event)">
-        </div>
-      </div>
-
-      <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
-        <button onclick="closeModal('modalEditReport')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-bold">ยกเลิก</button>
-        <button onclick="saveEditedReport()" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow">บันทึกการแก้ไข</button>
-      </div>
+      <div id="logDetailContent" class="p-5 overflow-y-auto space-y-4 flex-1 custom-scrollbar text-xs"></div>
     </div>
   </div>
 
@@ -475,7 +431,7 @@
     <button onclick="closePatrolCamera()" class="px-6 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold border border-slate-700">ปิดกล้อง</button>
   </div>
 
-  <!-- Modal Lightbox แสดงรูปภาพใหญ่ -->
+  <!-- Modal Lightbox รูปภาพ -->
   <div id="modalLightbox" class="fixed inset-0 z-[100] hidden flex flex-col bg-black/95 backdrop-blur-md">
     <div class="p-4 flex justify-between items-center text-white shrink-0">
       <span id="lightboxIndex" class="text-xs font-black bg-white/20 px-3 py-1 rounded-full">1 / 1</span>
@@ -508,7 +464,14 @@
     <p id="patrolLoaderText" class="text-sm font-bold">กำลังประมวลผล...</p>
   </div>
 
+  <!-- Toast แจ้งเตือน -->
   <div id="patrolToastBox" class="fixed bottom-4 right-4 z-[120] space-y-2 pointer-events-none flex flex-col items-end"></div>
+
+  <!-- Background Task Notification Widget (ข้อ 10) -->
+  <div id="bgQueueWidget" class="fixed bottom-4 left-4 z-[120] hidden bg-slate-800 text-white border border-slate-700 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-fadeIn">
+    <div class="w-3.5 h-3.5 border-2 border-blue-400/30 border-t-blue-400 rounded-full animate-spin shrink-0"></div>
+    <p id="bgQueueText" class="text-xs font-bold">กำลังบันทึกข้อมูลในพื้นหลัง...</p>
+  </div>
 
   <!-- ======================================================= -->
   <!-- JavaScript Client Logic -->
@@ -519,14 +482,15 @@
     let currentPatrolStaff = null;
     let patrolData = { forms: [], areas: [], rounds: [], recentLogs: [] };
     let activeFormId = null;
+    let editingLogItem = null; // เก็บไอเท็มที่กำลังแก้ไข (ถ้ามี)
     let selectedFormPhotos = [];
-    let selectedZones = []; // โซนที่เลือกตรวจ
+    let selectedZones = [];
     let currentLightboxImages = [];
     let currentLightboxIdx = 0;
     let codeReader = null;
-    let editPendingDeletedUrls = [];
-    let editPendingNewImages = [];
     let currentAdminFilteredLogs = [];
+    let backgroundUploadQueue = [];
+    let isProcessingQueue = false;
 
     window.onload = async () => {
       lucide.createIcons();
@@ -534,6 +498,7 @@
       setupAdminFilters();
       await loadPatrolSystemData();
       checkSavedStaffSession();
+      checkAdminCrossDomainAuth(); // ตรวจสอบสิทธิ์ Admin จากระบบหลัก
     };
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
@@ -571,12 +536,26 @@
       try {
         patrolData = await patrolApi('getPatrolInitialData');
         renderFormSelectors();
+        populateAdminFormSelect();
       } catch (e) {
         showPatrolToast('ไม่สามารถดึงข้อมูลระบบได้: ' + e.message, 'error');
       }
     }
 
-    // ระบบ Session จดจำเจ้าหน้าที่ 12 ชั่วโมง (รีเฟรชหน้าจอไม่ต้องกรอก PIN ซ้ำ)
+    // ข้อ 3: ตรวจสอบสิทธิ์ Admin อัตโนมัติจากระบบหลัก Index.html
+    function checkAdminCrossDomainAuth() {
+      const aacUserStr = localStorage.getItem('aac_currentUser');
+      if (aacUserStr) {
+        try {
+          const aacUser = JSON.parse(aacUserStr);
+          if (aacUser && aacUser.role === 'admin') {
+            sessionStorage.setItem('bfv_admin_logged', 'true');
+          }
+        } catch(e) {}
+      }
+    }
+
+    // Session จดจำเจ้าหน้าที่ 12 ชั่วโมง
     function checkSavedStaffSession() {
       const savedStr = localStorage.getItem('bfv_patrol_session');
       if (savedStr) {
@@ -656,7 +635,6 @@
     }
 
     function loginSuccess() {
-      // จดจำ Session 12 ชั่วโมง
       const sessionObj = { staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) };
       localStorage.setItem('bfv_patrol_session', JSON.stringify(sessionObj));
       showStaffDashboard();
@@ -692,7 +670,6 @@
       lucide.createIcons();
     }
 
-    // ตัวกรองประวัติสำหรับเจ้าหน้าที่
     function setupStaffFilters() {
       const mSel = document.getElementById('staffFilterMonth');
       const ySel = document.getElementById('staffFilterYear');
@@ -748,7 +725,7 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}")' class="p-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length}</button>` : ''}
-            <button onclick="openEditReportModal(${l.id})" class="p-2 bg-slate-200 hover:bg-blue-600 hover:text-white rounded-xl text-slate-700 transition" title="แก้ไขรายงาน"><i data-lucide="edit-2" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openFullEditForm(${l.id})" class="p-2 bg-slate-200 hover:bg-blue-600 hover:text-white rounded-xl text-slate-700 transition" title="แก้ไขรายงาน (ฉบับเต็ม)">แก้ไข</button>
             <button onclick="deletePatrolLogItem(${l.id})" class="p-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
         </div>`;
@@ -756,7 +733,6 @@
       lucide.createIcons();
     }
 
-    // แสดงรายการฟอร์ม
     function renderFormSelectors() {
       const container = document.getElementById('formsContainer');
       container.innerHTML = patrolData.forms.map(f => `
@@ -776,23 +752,46 @@
       lucide.createIcons();
     }
 
-    // เปิดแบบฟอร์มตรวจความปลอดภัย (จัดการข้อ 11 เรื่องเลือกโซนย่อย)
-    function openPatrolForm(formId) {
+    // ข้อ 2: เปิดฟอร์มใหญ่สำหรับ "แก้ไขรายงาน" พร้อมข้อมูลเดิมครบถ้วน
+    function openFullEditForm(logId) {
+      const log = patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
+      if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
+
+      editingLogItem = log;
+      openPatrolForm(log.formId, log);
+    }
+
+    // เปิดฟอร์มบันทึก / แก้ไข (ข้อ 1 & 2)
+    function openPatrolForm(formId, existingLog = null) {
       activeFormId = formId;
       selectedFormPhotos = [];
       selectedZones = [];
       const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
 
       document.getElementById('viewStaffHome').classList.add('hidden');
+      document.getElementById('viewAdminDashboard').classList.add('hidden');
       document.getElementById('viewFormFill').classList.remove('hidden');
-      document.getElementById('fillFormTitle').textContent = form.formName;
+
+      if (existingLog) {
+        document.getElementById('fillFormTitle').textContent = `แก้ไข: ${form.formName}`;
+        document.getElementById('fillFormSubTitle').textContent = `กำลังแก้ไขข้อมูลรายการ #${existingLog.id}`;
+        document.getElementById('lblSubmitBtn').textContent = 'บันทึกการแก้ไขรายงาน';
+      } else {
+        editingLogItem = null;
+        document.getElementById('fillFormTitle').textContent = form.formName;
+        document.getElementById('fillFormSubTitle').textContent = 'กรุณาตรวจสอบและบันทึกผลการลาดตระเวนให้ครบถ้วน';
+        document.getElementById('lblSubmitBtn').textContent = 'ส่งรายงานตรวจความปลอดภัย';
+      }
+
       document.getElementById('fillOfficerName').textContent = `${currentPatrolStaff.name} (${currentPatrolStaff.cardId})`;
       document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${currentPatrolStaff.position}`;
 
       const roundSelect = document.getElementById('selectPatrolRound');
-      roundSelect.innerHTML = patrolData.rounds.map(r => `<option value="${r.roundName} (${r.timeRange})">${r.roundName} - ${r.timeRange}</option>`).join('');
+      roundSelect.innerHTML = patrolData.rounds.map(r => `
+        <option value="${r.roundName} (${r.timeRange})" ${existingLog && existingLog.roundName.includes(r.roundName) ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>
+      `).join('');
 
-      // ตรวจสอบว่าแบบฟอร์มนี้มีโซนแม่-ลูก (Parent-Child) หรือไม่
+      // ตรวจสอบโซนแม่-ลูก (Parent-Child)
       const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
       const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => String(child.parentAreaId) === String(a.id)));
 
@@ -801,8 +800,15 @@
 
       if (parentZones.length > 0) {
         zoneBox.classList.remove('hidden');
-        // เลือกโซนแรกไว้เป็นค่าเริ่มต้น
-        selectedZones = [String(parentZones[0].id)];
+
+        if (existingLog && existingLog.inspectedAreas) {
+          // ถ้าเป็นโหมดแก้ไข ให้เลือกโซนตามที่เคยบันทึกไว้
+          selectedZones = parentZones.filter(pz => existingLog.inspectedAreas.includes(pz.areaName)).map(pz => String(pz.id));
+          if (selectedZones.length === 0) selectedZones = [String(parentZones[0].id)];
+        } else {
+          selectedZones = [String(parentZones[0].id)];
+        }
+
         zoneContainer.innerHTML = parentZones.map(pz => `
           <label class="p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${selectedZones.includes(String(pz.id)) ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}">
             <span class="text-xs font-black text-slate-800">${pz.areaName}</span>
@@ -814,7 +820,22 @@
         selectedZones = [];
       }
 
-      renderCheckpointsUI();
+      // สถานะเหตุการณ์
+      if (existingLog) {
+        const isNorm = existingLog.overallStatus === 'NORMAL';
+        document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
+        document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
+      } else {
+        document.querySelector('input[name="overallStatus"][value="NORMAL"]').checked = true;
+        document.getElementById('txtAbnormalDetails').value = '';
+      }
+
+      // รูปถ่าย
+      if (existingLog && existingLog.imageUrls) {
+        selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
+      }
+
+      renderCheckpointsUI(existingLog);
       updateOverallStatusUI();
       renderPhotoThumbnails();
       lucide.createIcons();
@@ -830,39 +851,76 @@
       renderCheckpointsUI();
     }
 
-    function renderCheckpointsUI() {
+    // ข้อ 1: เรนเดอร์ Checklist แยกกรอบตามโซนพื้นที่ชัดเจน
+    function renderCheckpointsUI(existingLog = null) {
       const container = document.getElementById('checkpointsList');
       const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(activeFormId));
       const hasParentZones = areas.some(a => !a.parentAreaId && areas.some(c => String(c.parentAreaId) === String(a.id)));
 
-      let areasToRender = [];
+      let savedDetails = {};
+      if (existingLog && existingLog.detailsJson) {
+        try { savedDetails = JSON.parse(existingLog.detailsJson); } catch(e){}
+      }
+
       if (hasParentZones) {
-        // กรองเฉพาะจุดตรวจที่อยู่ในโซนที่เลือก
-        areasToRender = areas.filter(a => selectedZones.includes(String(a.parentAreaId)));
+        const activeParents = areas.filter(a => selectedZones.includes(String(a.id)));
+        if (activeParents.length === 0) {
+          container.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 p-4 rounded-2xl border border-amber-200 text-center font-bold">กรุณาคลิกเลือกโซนที่ต้องการตรวจด้านบน</p>';
+          return;
+        }
+
+        container.innerHTML = activeParents.map((parent, pIdx) => {
+          const childAreas = areas.filter(a => String(a.parentAreaId) === String(parent.id));
+          const colorClass = pIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
+
+          const itemsHtml = childAreas.map((child, cIdx) => {
+            const isChecked = savedDetails[child.areaName] ? (savedDetails[child.areaName] === 'ปกติ') : true;
+            return `
+            <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-sm">
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-xs text-slate-800 leading-tight">${cIdx + 1}. ${child.areaName}</p>
+                ${child.isMandatory ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
+              </div>
+              <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${child.areaName}" data-parent="${parent.areaName}">
+                <span class="text-xs font-bold text-emerald-700">ปกติ</span>
+              </label>
+            </div>`;
+          }).join('');
+
+          return `
+          <div class="${colorClass} border-2 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex justify-between items-center border-b border-slate-200/60 pb-2">
+              <span class="font-black text-xs text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${parent.areaName}
+              </span>
+              <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${childAreas.length} จุดตรวจ</span>
+            </div>
+            <div class="space-y-2">${itemsHtml}</div>
+          </div>`;
+        }).join('');
       } else {
-        areasToRender = areas;
+        // ฟอร์มแบบจุดตรวจเรียบ (Form 1, Form 2)
+        container.innerHTML = areas.map((area, idx) => {
+          const isChecked = savedDetails[area.areaName] ? (savedDetails[area.areaName] === 'ปกติ') : true;
+          return `
+          <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-xs text-slate-800 leading-tight">${idx + 1}. ${area.areaName}</p>
+              ${area.isMandatory ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
+            </div>
+            <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${area.areaName}">
+              <span class="text-xs font-bold text-emerald-700">ปกติ</span>
+            </label>
+          </div>`;
+        }).join('');
       }
-
-      if (areasToRender.length === 0) {
-        container.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200 text-center font-bold">กรุณาเลือกโซนที่ต้องการตรวจด้านบน</p>';
-        return;
-      }
-
-      container.innerHTML = areasToRender.map((area, idx) => `
-        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
-          <div class="min-w-0 flex-1">
-            <p class="font-bold text-xs text-slate-800 leading-tight">${idx + 1}. ${area.areaName}</p>
-            ${area.isMandatory ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
-          </div>
-          <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
-            <input type="checkbox" checked class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${area.areaName}">
-            <span class="text-xs font-bold text-emerald-700">ปกติ</span>
-          </label>
-        </div>
-      `).join('');
+      lucide.createIcons();
     }
 
     function backToStaffHome() {
+      editingLogItem = null;
       document.getElementById('viewFormFill').classList.add('hidden');
       document.getElementById('viewStaffHome').classList.remove('hidden');
       filterStaffLogs();
@@ -895,7 +953,7 @@
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const maxDim = 1000;
+          const maxDim = 900;
           let w = img.width, h = img.height;
           if (w > h && w > maxDim) { h *= maxDim / w; w = maxDim; }
           else if (h > maxDim) { w *= maxDim / h; h = maxDim; }
@@ -916,11 +974,11 @@
 
       container.querySelectorAll('.photo-thumb-item').forEach(x => x.remove());
 
-      selectedFormPhotos.forEach((b64, idx) => {
+      selectedFormPhotos.forEach((src, idx) => {
         const div = document.createElement('div');
         div.className = 'photo-thumb-item relative aspect-square rounded-2xl overflow-hidden border border-slate-200 shadow-sm group';
         div.innerHTML = `
-          <img src="${b64}" class="w-full h-full object-cover">
+          <img src="${src}" class="w-full h-full object-cover">
           <button onclick="removePatrolPhoto(${idx})" class="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full shadow hover:bg-red-700 transition">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
           </button>
@@ -937,33 +995,35 @@
       renderPhotoThumbnails();
     }
 
-    // ส่งรายงาน (ตรวจสอบข้อมูลบังคับรูปถ่ายอย่างน้อย 1 รูป)
+    // ข้อ 10: ส่งรายงานแบบ Non-blocking Background Queue (สลับหน้าทันที 0 วินาที ไม่ค้าง)
     async function submitPatrolReport() {
       const roundName = document.getElementById('selectPatrolRound').value;
       const overallStatus = document.querySelector('input[name="overallStatus"]:checked').value;
       const abnormalDetails = document.getElementById('txtAbnormalDetails').value.trim();
 
       if (selectedFormPhotos.length === 0) {
-        return showPatrolToast('กรุณาถ่ายรูปหรือแนบภาพหลักฐานอย่างน้อย 1 รูป', 'error');
+        return showPatrolToast('กรุณาถ่ายภาพหรือแนบรูปอย่างน้อย 1 รูป', 'error');
       }
 
       if (overallStatus === 'ABNORMAL' && !abnormalDetails) {
         return showPatrolToast('กรุณาระบุรายละเอียดเหตุการณ์ที่ไม่ปกติ', 'error');
       }
 
-      // สรุปชื่อพื้นที่ที่ตรวจ
+      // สรุปพื้นที่และผลตรวจ
       const inspectedNames = [];
       const details = {};
       document.querySelectorAll('.checkpoint-cb').forEach(cb => {
-        details[cb.dataset.area] = cb.checked ? 'ปกติ' : 'ผิดปกติ';
-        inspectedNames.push(cb.dataset.area);
+        const pName = cb.dataset.parent ? `${cb.dataset.parent} > ` : '';
+        const fullArea = `${pName}${cb.dataset.area}`;
+        details[fullArea] = cb.checked ? 'ปกติ' : 'ผิดปกติ';
+        if (!inspectedNames.includes(cb.dataset.parent || cb.dataset.area)) {
+          inspectedNames.push(cb.dataset.parent || cb.dataset.area);
+        }
       });
 
-      if (inspectedNames.length === 0) {
-        return showPatrolToast('กรุณาเลือกโซนและจุดตรวจอย่างน้อย 1 จุด', 'warning');
-      }
-
+      const isEdit = !!editingLogItem;
       const payload = {
+        id: isEdit ? editingLogItem.id : undefined,
         formId: activeFormId,
         roundName,
         cardId: currentPatrolStaff.cardId,
@@ -974,136 +1034,60 @@
         overallStatus,
         abnormalDetails,
         details,
-        images: selectedFormPhotos
+        images: selectedFormPhotos.filter(p => p.startsWith('data:image')),
+        existingUrls: selectedFormPhotos.filter(p => !p.startsWith('data:image')),
+        editedBy: currentPatrolStaff.name
       };
 
-      showPatrolLoader('กำลังส่งรายงานตรวจความปลอดภัย...');
-      try {
-        await patrolApi('savePatrolReport', payload);
-        hidePatrolLoader();
-        showPatrolToast('บันทึกรายงานเรียบร้อยแล้ว', 'success');
-        
-        // โหลดข้อมูลใหม่เข้าหน่วยความจำทันที
-        patrolData = await patrolApi('getPatrolInitialData');
-        backToStaffHome();
-      } catch (err) {
-        hidePatrolLoader();
-        showPatrolToast(err.message, 'error');
-      }
-    }
-
-    // ---------------------------------------------------------
-    // ฟังก์ชันแก้ไขรายงาน (Edit Report Modal)
-    // ---------------------------------------------------------
-    function openEditReportModal(logId) {
-      const log = patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
-      if (!log) return;
-
-      document.getElementById('editReportId').value = log.id;
-      
-      const roundSelect = document.getElementById('editSelectRound');
-      roundSelect.innerHTML = patrolData.rounds.map(r => `
-        <option value="${r.roundName} (${r.timeRange})" ${log.roundName.includes(r.roundName) ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>
-      `).join('');
-
-      document.getElementById('editSelectStatus').value = log.overallStatus;
-      document.getElementById('editAbnormalDetails').value = log.abnormalDetails || '';
-      toggleEditAbnormalField();
-
-      editPendingDeletedUrls = [];
-      editPendingNewImages = [];
-      renderEditPhotosUI(log.imageUrls ? log.imageUrls.split(',').filter(x => x) : []);
-
-      openModal('modalEditReport');
-      lucide.createIcons();
-    }
-
-    function toggleEditAbnormalField() {
-      const status = document.getElementById('editSelectStatus').value;
-      document.getElementById('editAbnormalBox').classList.toggle('hidden', status !== 'ABNORMAL');
-    }
-
-    function renderEditPhotosUI(urls) {
-      const container = document.getElementById('editExistingPhotos');
-      container.innerHTML = urls.map(url => `
-        <div class="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200">
-          <img src="${url}" class="w-full h-full object-cover">
-          <button onclick="markPhotoDeleted('${url}', this)" class="absolute top-0.5 right-0.5 p-1 bg-red-600 text-white rounded-full shadow hover:bg-red-700">
-            <i data-lucide="x" class="w-3 h-3"></i>
-          </button>
-        </div>
-      `).join('');
-      lucide.createIcons();
-    }
-
-    function markPhotoDeleted(url, btn) {
-      editPendingDeletedUrls.push(url);
-      btn.closest('div').remove();
-    }
-
-    function handleEditPhotoAdded(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxDim = 1000;
-          let w = img.width, h = img.height;
-          if (w > h && w > maxDim) { h *= maxDim / w; w = maxDim; }
-          else if (h > maxDim) { w *= maxDim / h; h = maxDim; }
-          canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          editPendingNewImages.push(canvas.toDataURL('image/jpeg', 0.8));
-
-          const container = document.getElementById('editExistingPhotos');
-          const div = document.createElement('div');
-          div.className = 'relative w-16 h-16 rounded-xl overflow-hidden border-2 border-emerald-400';
-          div.innerHTML = `<img src="${canvas.toDataURL('image/jpeg', 0.8)}" class="w-full h-full object-cover">`;
-          container.appendChild(div);
-        };
-        img.src = evt.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    async function saveEditedReport() {
-      const id = document.getElementById('editReportId').value;
-      const roundName = document.getElementById('editSelectRound').value;
-      const overallStatus = document.getElementById('editSelectStatus').value;
-      const abnormalDetails = document.getElementById('editAbnormalDetails').value.trim();
-
-      if (overallStatus === 'ABNORMAL' && !abnormalDetails) {
-        return showPatrolToast('กรุณาระบุรายละเอียดเหตุการณ์ไม่ปกติ', 'error');
-      }
-
-      showPatrolLoader('กำลังบันทึกการแก้ไข...');
-      try {
-        await patrolApi('updatePatrolReport', {
-          id,
-          roundName,
-          overallStatus,
-          abnormalDetails,
-          deletedImageUrls: editPendingDeletedUrls,
-          newImages: editPendingNewImages,
-          editedBy: currentPatrolStaff ? currentPatrolStaff.name : 'ผู้ดูแลระบบ'
-        });
-
-        hidePatrolLoader();
-        closeModal('modalEditReport');
-        showPatrolToast('แก้ไขรายงานสำเร็จ', 'success');
-
-        patrolData = await patrolApi('getPatrolInitialData');
-        filterStaffLogs();
-        if (!document.getElementById('viewAdminDashboard').classList.contains('hidden')) {
-          refreshAdminDashboard();
+      // 1. Optimistic UI: อัปเดตข้อมูลบนหน้าจอทันที
+      const tempTimestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+      if (isEdit) {
+        const idx = patrolData.recentLogs.findIndex(l => l.id === editingLogItem.id);
+        if (idx !== -1) {
+          patrolData.recentLogs[idx] = { ...patrolData.recentLogs[idx], ...payload, editCount: (patrolData.recentLogs[idx].editCount || 0) + 1 };
         }
-      } catch (e) {
-        hidePatrolLoader();
-        showPatrolToast(e.message, 'error');
+      } else {
+        const tempId = Date.now();
+        patrolData.recentLogs.unshift({ ...payload, id: tempId, timestamp: tempTimestamp, editCount: 0 });
       }
+
+      // 2. เคลียร์ฟอร์มและกลับหน้าหลักทันที (0 วินาที!)
+      showPatrolToast(isEdit ? 'แก้ไขสำเร็จ กำลังซิงค์พื้นหลัง...' : 'ส่งรายงานแล้ว กำลังซิงค์พื้นหลัง...', 'success');
+      backToStaffHome();
+
+      // 3. ส่งเข้าคิวเบื้องหลัง
+      backgroundUploadQueue.push({ action: isEdit ? 'updatePatrolReport' : 'savePatrolReport', payload });
+      processBackgroundQueue();
+    }
+
+    async function processBackgroundQueue() {
+      if (isProcessingQueue || backgroundUploadQueue.length === 0) return;
+      isProcessingQueue = true;
+
+      const widget = document.getElementById('bgQueueWidget');
+      const widgetTxt = document.getElementById('bgQueueText');
+      widget.classList.remove('hidden');
+
+      while (backgroundUploadQueue.length > 0) {
+        const task = backgroundUploadQueue[0];
+        widgetTxt.textContent = `กำลังอัปโหลดรูปภาพและบันทึกข้อมูล (${backgroundUploadQueue.length} รายการ)...`;
+
+        try {
+          await patrolApi(task.action, task.payload);
+          backgroundUploadQueue.shift();
+          // โหลดข้อมูลล่าสุดมาแทนที่ข้อมูลชั่วคราว
+          patrolData = await patrolApi('getPatrolInitialData');
+          filterStaffLogs();
+        } catch (e) {
+          console.error('Queue Error:', e);
+          showPatrolToast('การซิงค์ข้อมูลล้มเหลว กำลังลองใหม่...', 'warning');
+          await new Promise(r => setTimeout(r, 3000));
+        }
+      }
+
+      isProcessingQueue = false;
+      widget.classList.add('hidden');
+      showPatrolToast('ซิงค์ข้อมูลลงฐานข้อมูลเรียบร้อยแล้ว', 'success');
     }
 
     async function deletePatrolLogItem(id) {
@@ -1127,7 +1111,7 @@
     }
 
     // ---------------------------------------------------------
-    // แดชบอร์ดผู้ดูแล & ตัวกรองเดือนปัจจุบัน
+    // แดชบอร์ดผู้ดูแล & ตัวกรอง
     // ---------------------------------------------------------
     function handleAdminDashboardAccess() {
       const isAdminView = !document.getElementById('viewAdminDashboard').classList.contains('hidden');
@@ -1137,8 +1121,12 @@
         else document.getElementById('viewLogin').classList.remove('hidden');
         document.getElementById('lblSwitchView').textContent = 'แดชบอร์ดผู้ดูแล';
       } else {
-        // ต้องยืนยันตัวตน Admin ก่อนเข้าถึงแดชบอร์ด
-        openModal('modalAdminLogin');
+        // ข้อ 3: ถ้าตรวจพบว่าเคยยืนยัน Admin แล้ว หรือมาจาก Index.html ให้เข้าได้ทันที
+        if (sessionStorage.getItem('bfv_admin_logged') === 'true') {
+          showAdminDashboardDirectly();
+        } else {
+          openModal('modalAdminLogin');
+        }
       }
     }
 
@@ -1151,20 +1139,23 @@
       try {
         await patrolApi('patrolAdminLogin', { username: u, password: p });
         hidePatrolLoader();
+        sessionStorage.setItem('bfv_admin_logged', 'true');
         closeModal('modalAdminLogin');
-
-        document.getElementById('viewLogin').classList.add('hidden');
-        document.getElementById('viewStaffHome').classList.add('hidden');
-        document.getElementById('viewFormFill').classList.add('hidden');
-        document.getElementById('viewAdminDashboard').classList.remove('hidden');
-        document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่';
-        
-        refreshAdminDashboard();
-        lucide.createIcons();
+        showAdminDashboardDirectly();
       } catch (e) {
         hidePatrolLoader();
         showPatrolToast(e.message, 'error');
       }
+    }
+
+    function showAdminDashboardDirectly() {
+      document.getElementById('viewLogin').classList.add('hidden');
+      document.getElementById('viewStaffHome').classList.add('hidden');
+      document.getElementById('viewFormFill').classList.add('hidden');
+      document.getElementById('viewAdminDashboard').classList.remove('hidden');
+      document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่';
+      refreshAdminDashboard();
+      lucide.createIcons();
     }
 
     function switchAdminTab(tab) {
@@ -1177,57 +1168,77 @@
       if (!isDash) renderBuilderForms();
     }
 
+    function populateAdminFormSelect() {
+      const fSel = document.getElementById('adminFilterForm');
+      if (!fSel) return;
+      fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + patrolData.forms.map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
+    }
+
     function setupAdminFilters() {
       const mSel = document.getElementById('adminFilterMonth');
       const ySel = document.getElementById('adminFilterYear');
-      const fSel = document.getElementById('adminFilterForm');
 
       const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
       mSel.innerHTML = '<option value="">ทุกเดือน</option>' + thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
-      // ตั้งค่าเริ่มต้นเป็นเดือนปัจจุบัน
-      mSel.value = new Date().getMonth() + 1;
+      mSel.value = new Date().getMonth() + 1; // เริ่มต้นที่เดือนปัจจุบัน
 
       const cy = new Date().getFullYear();
       ySel.innerHTML = [cy - 1, cy].map(y => `<option value="${y}">${y + 543}</option>`).join('');
       ySel.value = cy;
+    }
 
-      fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + patrolData.forms.map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
+    // ข้อ 8: ฟังก์ชันคลิกการ์ดเพื่อกรองข้อมูลทันที
+    function filterByStatCard(status) {
+      document.getElementById('adminFilterStatus').value = status;
+      refreshAdminDashboard();
     }
 
     async function refreshAdminDashboard() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
       const formId = document.getElementById('adminFilterForm').value;
+      const statusFilter = document.getElementById('adminFilterStatus').value;
 
       showPatrolLoader('กำลังค้นหาข้อมูล...');
       try {
-        currentAdminFilteredLogs = await patrolApi('getPatrolFilteredLogs', { month, year, formId });
+        let logs = await patrolApi('getPatrolFilteredLogs', { month, year, formId });
         hidePatrolLoader();
 
-        const total = currentAdminFilteredLogs.length;
-        const normal = currentAdminFilteredLogs.filter(l => l.overallStatus === 'NORMAL').length;
-        const abnormal = currentAdminFilteredLogs.filter(l => l.overallStatus === 'ABNORMAL').length;
-        const targetPerMonth = 6 * 30;
-        const compliance = total > 0 ? Math.min(100, Math.round((total / targetPerMonth) * 100)) : 0;
+        // คำนวณยอดรวมก่อนกรองสถานะ
+        const total = logs.length;
+        const normal = logs.filter(l => l.overallStatus === 'NORMAL').length;
+        const abnormal = logs.filter(l => l.overallStatus === 'ABNORMAL').length;
 
         document.getElementById('statTotalChecks').textContent = total;
         document.getElementById('statNormalChecks').textContent = normal;
         document.getElementById('statAbnormalChecks').textContent = abnormal;
-        document.getElementById('statComplianceRate').textContent = compliance + '%';
-        document.getElementById('adminTableCount').textContent = `พบ ${total} รายการ`;
 
-        renderAdminTable(currentAdminFilteredLogs);
+        // กรองสถานะตามตัวเลือก
+        if (statusFilter) {
+          logs = logs.filter(l => l.overallStatus === statusFilter);
+        }
+        currentAdminFilteredLogs = logs;
+
+        // ข้อ 6: ปรับหัวข้อตารางแบบไดนามิก
+        const selectedFormObj = patrolData.forms.find(f => String(f.id) === String(formId));
+        const formTitleText = selectedFormObj ? selectedFormObj.formName : 'ทุกแบบฟอร์ม';
+        const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
+        const yearThai = parseInt(year) + 543;
+        document.getElementById('adminTableHeading').innerHTML = `<i data-lucide="list" class="w-4 h-4 text-blue-600"></i> รายการบันทึกผลการลาดตระเวน (${formTitleText}) ประจำเดือน${monthText} พ.ศ. ${yearThai}`;
+        document.getElementById('adminTableCount').textContent = `พบ ${logs.length} รายการ`;
+
+        renderAdminTable(logs);
       } catch (e) {
         hidePatrolLoader();
         showPatrolToast(e.message, 'error');
       }
     }
 
-    // เรนเดอร์ตารางแอดมิน 8 คอลัมน์
+    // ข้อ 7: ตารางแดชบอร์ดไม่ล้นจอ รวมชื่อ-ตำแหน่ง และเพิ่มปุ่มดูรายละเอียด
     function renderAdminTable(logs) {
       const tbody = document.getElementById('adminLogsTableBody');
       if (logs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-slate-400">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
         return;
       }
 
@@ -1235,39 +1246,101 @@
         const isNorm = l.overallStatus === 'NORMAL';
         const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
 
-        const thumbHtml = imgUrls.slice(0, 3).map((url, i) => `
-          <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName} - ${l.officerName}", ${i})' class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+        const thumbHtml = imgUrls.slice(0, 2).map((url, i) => `
+          <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName} - ${l.officerName}", ${i})' class="w-7 h-7 rounded-lg object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
         `).join('');
 
         return `
         <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-          <td class="p-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">${l.timestamp}</td>
-          <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${l.roundName}</td>
-          <td class="p-3 text-slate-700 max-w-[200px] truncate" title="${l.inspectedAreas || '-'}">${l.inspectedAreas || '-'}</td>
-          <td class="p-3 text-center whitespace-nowrap">
+          <td class="p-3 font-mono text-[11px] text-slate-500 truncate">${l.timestamp}</td>
+          <td class="p-3 font-bold text-slate-800 truncate">${l.roundName}</td>
+          <td class="p-3 text-slate-700 truncate" title="${l.inspectedAreas || '-'}">${l.inspectedAreas || '-'}</td>
+          <td class="p-3 text-center">
             <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
               ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
             </span>
           </td>
-          <td class="p-3 text-slate-700">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+          <td class="p-3 text-slate-700 truncate" title="${l.abnormalDetails || '-'}">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
           <td class="p-3 text-center">
             <div class="flex items-center justify-center gap-1">${thumbHtml || '<span class="text-slate-300">-</span>'}</div>
           </td>
-          <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${l.officerName}</td>
-          <td class="p-3 text-slate-600 whitespace-nowrap">${l.officerPosition || '-'}</td>
+          <td class="p-3">
+            <p class="font-bold text-slate-800 truncate leading-tight">${l.officerName}</p>
+            <p class="text-[10px] text-slate-400 font-medium truncate">${l.officerPosition || '-'}</p>
+          </td>
           <td class="p-3 text-center whitespace-nowrap">
-            ${l.editCount > 0 ? `<button onclick="viewAuditLogs(${l.id})" class="p-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-lg text-[10px] font-bold mr-1" title="ดูประวัติการแก้ไข"><i data-lucide="history" class="w-3.5 h-3.5 inline"></i> ${l.editCount}</button>` : ''}
-            <button onclick="openEditReportModal(${l.id})" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg mr-1" title="แก้ไขรายงาน"><i data-lucide="edit" class="w-3.5 h-3.5"></i></button>
-            <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openLogDetailModal(${l.id})" class="p-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-xs font-bold mr-1" title="ดูรายละเอียดฉบับเต็ม"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+            <button onclick="openFullEditForm(${l.id})" class="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-600 hover:text-white rounded-lg text-xs mr-1" title="แก้ไขรายงาน">แก้ไข</button>
+            <button onclick="deletePatrolLogItem(${l.id})" class="p-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl transition" title="ลบรายงาน"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </td>
         </tr>`;
       }).join('');
       lucide.createIcons();
     }
 
-    // ---------------------------------------------------------
-    // Export รายงาน PDF (ฝังรูปภาพ ตัดช่องลายมือชื่อออก)
-    // ---------------------------------------------------------
+    // Modal แสดงรายละเอียดฉบับเต็ม
+    function openLogDetailModal(logId) {
+      const log = currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId)) || patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId));
+      if (!log) return;
+
+      const isNorm = log.overallStatus === 'NORMAL';
+      const imgUrls = log.imageUrls ? log.imageUrls.split(',').filter(x => x) : [];
+      let detailsObj = {};
+      try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
+
+      let detailsHtml = Object.keys(detailsObj).map(k => `
+        <div class="flex justify-between items-center py-1 border-b border-slate-100">
+          <span class="text-slate-700 font-medium">${k}</span>
+          <span class="font-bold ${detailsObj[k]==='ปกติ'?'text-emerald-700':'text-amber-700'}">${detailsObj[k]}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('logDetailContent').innerHTML = `
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1">
+          <div class="flex justify-between items-center">
+            <span class="font-black text-slate-800 text-sm">${log.roundName}</span>
+            <span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'เหตุการณ์ปกติ' : 'เหตุการณ์ไม่ปกติ'}</span>
+          </div>
+          <p class="text-slate-500 font-mono text-[11px]">เวลาที่บันทึกจริง: ${log.timestamp}</p>
+        </div>
+
+        <div>
+          <span class="font-black text-slate-500 uppercase tracking-wider block mb-1">ข้อมูลเจ้าหน้าที่</span>
+          <p class="font-bold text-slate-800">${log.officerName} (${log.cardId})</p>
+          <p class="text-slate-500">ตำแหน่ง: ${log.officerPosition || '-'} | สังกัด: ${log.officerOrg || '-'}</p>
+        </div>
+
+        <div>
+          <span class="font-black text-slate-500 uppercase tracking-wider block mb-1">พื้นที่ที่ตรวจ</span>
+          <p class="font-medium text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200">${log.inspectedAreas || '-'}</p>
+        </div>
+
+        ${!isNorm ? `
+        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
+          <span class="font-black text-amber-900 block mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</span>
+          <p class="text-amber-800 font-medium">${log.abnormalDetails || '-'}</p>
+        </div>` : ''}
+
+        <div>
+          <span class="font-black text-slate-500 uppercase tracking-wider block mb-2">ผลตรวจแต่ละจุด (${Object.keys(detailsObj).length} จุด)</span>
+          <div class="max-h-48 overflow-y-auto bg-slate-50 p-2.5 rounded-xl border border-slate-200">${detailsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
+        </div>
+
+        <div>
+          <span class="font-black text-slate-500 uppercase tracking-wider block mb-2">รูปภาพหลักฐาน (${imgUrls.length} รูป)</span>
+          <div class="flex flex-wrap gap-2">
+            ${imgUrls.map((url, i) => `
+              <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "หลักฐาน", ${i})' class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      openModal('modalLogDetail');
+      lucide.createIcons();
+    }
+
+    // ข้อ 9: รายงาน PDF สวยงาม ไม่ซ้อนทับ ตัดลายมือชื่อออก
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
@@ -1284,36 +1357,34 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
         const yearThai = parseInt(year) + 543;
 
-        // ดึง Base64 เพื่อฝังรูปใน PDF
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
           if (l.imageUrls) l.imageUrls.split(',').filter(x => x).forEach(u => allUrls.push(u));
         });
 
-        const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 40) });
+        const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 35) });
         const b64Map = {};
         b64List.forEach(item => { b64Map[item.url] = item.base64; });
 
         let html = `
-        <div style="font-family:'Prompt', sans-serif; padding: 15px; color:#1e293b;">
-          <div style="text-align:center; margin-bottom: 20px; border-bottom: 2px solid #0284c7; padding-bottom: 12px;">
-            <h2 style="margin:0; font-size: 16px; font-weight: 800; color:#0369a1;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
-            <p style="margin: 3px 0; font-size: 13px; font-weight: 700; color:#0f172a;">${formSubTitle}</p>
-            <p style="margin: 2px 0; font-size: 12px; font-weight: 600;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน</p>
-            <p style="margin: 2px 0; font-size: 11px; color:#64748b;">ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+        <div style="font-family:'Prompt', sans-serif; padding: 12px; color:#1e293b; background: white;">
+          <div style="text-align:center; margin-bottom: 16px; border-bottom: 2px solid #0284c7; padding-bottom: 10px;">
+            <h2 style="margin:0; font-size: 15px; font-weight: 800; color:#0369a1;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
+            <p style="margin: 3px 0; font-size: 12px; font-weight: 700; color:#0f172a;">${formSubTitle}</p>
+            <p style="margin: 2px 0; font-size: 11px; font-weight: 600;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน</p>
+            <p style="margin: 2px 0; font-size: 10px; color:#64748b;">ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
           </div>
 
-          <table style="width:100%; border-collapse: collapse; font-size: 9px; margin-bottom: 15px;" border="1" cellpadding="4">
-            <thead style="background:#f8fafc; font-weight: bold; text-align: center;">
+          <table style="width:100%; border-collapse: collapse; font-size: 8.5px; table-layout: fixed;" border="1" cellpadding="4">
+            <thead style="background:#f1f5f9; font-weight: bold; text-align: center;">
               <tr>
                 <th style="width: 12%;">วัน-เวลาบันทึก</th>
-                <th style="width: 12%;">รอบการตรวจ</th>
-                <th style="width: 18%;">พื้นที่ลาดตระเวน</th>
-                <th style="width: 9%;">ผลตรวจ</th>
+                <th style="width: 11%;">รอบการตรวจ</th>
+                <th style="width: 26%;">พื้นที่ลาดตระเวน</th>
+                <th style="width: 8%;">ผลตรวจ</th>
                 <th style="width: 18%;">รายละเอียดเหตุการณ์ไม่ปกติ</th>
-                <th style="width: 13%;">รูปหลักฐาน</th>
-                <th style="width: 10%;">ชื่อ-นามสกุล</th>
-                <th style="width: 8%;">ตำแหน่ง</th>
+                <th style="width: 12%;">รูปหลักฐาน</th>
+                <th style="width: 13%;">ผู้รายงาน / ตำแหน่ง</th>
               </tr>
             </thead>
             <tbody>`;
@@ -1323,19 +1394,18 @@
           const urls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
           const imgTags = urls.map(u => {
             const src = b64Map[u] || u;
-            return `<img src="${src}" style="width:38px; height:38px; object-fit:cover; border-radius:4px; margin:1px; display:inline-block;">`;
+            return `<img src="${src}" style="width:34px; height:34px; object-fit:cover; border-radius:3px; margin:1px; display:inline-block;">`;
           }).join('');
 
           html += `
-          <tr>
-            <td style="text-align: center;">${l.timestamp}</td>
+          <tr style="vertical-align: top;">
+            <td style="text-align: center; font-family: monospace;">${l.timestamp}</td>
             <td style="text-align: center; font-weight: bold;">${l.roundName}</td>
-            <td>${l.inspectedAreas || '-'}</td>
+            <td style="word-break: break-word; line-height: 1.4;">${l.inspectedAreas || '-'}</td>
             <td style="text-align: center; font-weight: bold; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td>${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="word-break: break-word; line-height: 1.4;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
             <td style="text-align: center;">${imgTags || '-'}</td>
-            <td>${l.officerName}</td>
-            <td>${l.officerPosition || '-'}</td>
+            <td><b>${l.officerName}</b><br><span style="color:#64748b; font-size: 7.5px;">${l.officerPosition || '-'}</span></td>
           </tr>`;
         });
 
@@ -1345,7 +1415,7 @@
         </div>`;
 
         const opt = {
-          margin: 8,
+          margin: 6,
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
           image: { type: 'jpeg', quality: 0.95 },
           html2canvas: { scale: 2, useCORS: true },
@@ -1356,36 +1426,78 @@
         wrapper.innerHTML = html;
         await html2pdf().set(opt).from(wrapper).save();
         hidePatrolLoader();
-        showPatrolToast('ดาวน์โหลดไฟล์ PDF เรียบร้อยแล้ว', 'success');
+        showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
       } catch (err) {
         hidePatrolLoader();
-        showPatrolToast(err.message, 'error');
+        showPatrolToast('เกิดข้อผิดพลาดในการสร้าง PDF: ' + err.message, 'error');
       }
     }
 
-    // ---------------------------------------------------------
-    // จัดการแบบฟอร์ม และจุดตรวจ (Form Builder Tab)
-    // ---------------------------------------------------------
+    // ข้อ 4: หน้าจัดการแบบฟอร์ม & จุดตรวจ (CRUD UI)
     function renderBuilderForms() {
       const container = document.getElementById('builderFormsList');
       container.innerHTML = patrolData.forms.map(f => {
         const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
         return `
-        <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-          <div class="flex justify-between items-center">
-            <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
-            <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg border border-blue-200">${areas.length} จุดตรวจ</span>
+        <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <div>
+              <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
+              <p class="text-xs text-slate-500">${f.description || '-'}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold hover:bg-blue-100 flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ</button>
+              <button onclick="editFormName(${f.id})" class="p-1.5 bg-slate-200 text-slate-700 rounded-xl hover:bg-slate-300">แก้ไข</button>
+            </div>
           </div>
-          <p class="text-xs text-slate-500">${f.description || '-'}</p>
-          <div class="pt-2 border-t border-slate-200 flex flex-wrap gap-1.5">
+
+          <div class="space-y-1.5">
             ${areas.map(a => `
-              <span class="text-[10px] font-bold bg-white px-2 py-1 rounded-md border border-slate-200 text-slate-700">
-                ${a.areaName} ${a.isMandatory ? '<b class="text-red-500">*</b>' : ''}
-              </span>
+              <div class="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-200 text-xs">
+                <span class="font-bold text-slate-700">${a.areaName} ${a.isMandatory ? '<b class="text-red-500">* (บังคับ)</b>' : ''}</span>
+                <button onclick="deleteAreaItem(${a.id})" class="text-red-500 hover:bg-red-50 p-1 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
             `).join('')}
           </div>
         </div>`;
       }).join('');
+      lucide.createIcons();
+    }
+
+    async function editFormName(formId) {
+      const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+      const newName = prompt('แก้ไขชื่อแบบฟอร์ม:', form.formName);
+      if (newName && newName.trim() !== '') {
+        showPatrolLoader();
+        await patrolApi('managePatrolForms', { action: 'update', form: { id: formId, formName: newName.trim() } });
+        hidePatrolLoader();
+        await loadPatrolSystemData();
+        renderBuilderForms();
+        showPatrolToast('แก้ไขชื่อแบบฟอร์มสำเร็จ', 'success');
+      }
+    }
+
+    async function openAddAreaModal(formId) {
+      const areaName = prompt('กรอกชื่อจุดตรวจใหม่:');
+      if (areaName && areaName.trim() !== '') {
+        const isMan = confirm('ต้องการให้จุดนี้เป็น "จุดบังคับตรวจ" หรือไม่?');
+        showPatrolLoader('กำลังเพิ่มจุดตรวจ...');
+        await patrolApi('managePatrolAreas', { action: 'add', area: { formId, areaName: areaName.trim(), isMandatory: isMan, status: 'active', orderIndex: 99 } });
+        hidePatrolLoader();
+        await loadPatrolSystemData();
+        renderBuilderForms();
+        showPatrolToast('เพิ่มจุดตรวจสำเร็จ', 'success');
+      }
+    }
+
+    async function deleteAreaItem(areaId) {
+      if (!confirm('ยืนยันลบจุดตรวจนี้?')) return;
+      showPatrolLoader();
+      await patrolApi('managePatrolAreas', { action: 'delete', area: { id: areaId } });
+      hidePatrolLoader();
+      await loadPatrolSystemData();
+      renderBuilderForms();
+      showPatrolToast('ลบจุดตรวจสำเร็จ', 'success');
     }
 
     // ---------------------------------------------------------
@@ -1412,37 +1524,6 @@
     function closeLightbox() {
       document.getElementById('modalLightbox').classList.add('hidden');
       document.getElementById('modalLightbox').classList.remove('flex');
-    }
-
-    async function viewAuditLogs(logId) {
-      showPatrolLoader('กำลังดึงประวัติการแก้ไข...');
-      try {
-        const edits = await patrolApi('getPatrolAuditHistory', { logId });
-        hidePatrolLoader();
-
-        const container = document.getElementById('auditTimelineBody');
-        if (edits.length === 0) {
-          container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">ไม่มีประวัติการแก้ไข</p>';
-        } else {
-          container.innerHTML = edits.map(e => `
-            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-              <div class="flex justify-between items-center text-[10px] font-bold text-slate-500">
-                <span>แก้ไขโดย: ${e.editedBy}</span>
-                <span>${e.editedAt}</span>
-              </div>
-              <p class="text-xs font-black text-slate-800">ฟิลด์ที่เปลี่ยน: ${e.fieldChanged}</p>
-              <div class="text-[11px] grid grid-cols-2 gap-2 mt-1 p-2 bg-white rounded-lg border border-slate-100">
-                <div class="text-red-600 line-through">ก่อน: ${e.oldValue}</div>
-                <div class="text-emerald-700 font-bold">หลัง: ${e.newValue}</div>
-              </div>
-            </div>
-          `).join('');
-        }
-        openModal('modalAuditLogs');
-      } catch (err) {
-        hidePatrolLoader();
-        showPatrolToast(err.message, 'error');
-      }
     }
 
     function openPatrolCamera() {
