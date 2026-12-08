@@ -5382,11 +5382,24 @@ function refreshHomeData(isSilent = false) {
 // สลับหน้าเมนูแบบ Instant Load (โหลดทันที 0 วินาที)
 // ==========================================
 function navigateTo(p){
+    // 1. ดักจับปุ่มเปิดระบบลาดตระเวนให้อยู่บรรทัดแรกสุด (เปิดแท็บใหม่แล้วจบการทำงานทันที)
+    if (p === 'openPatrolSystem') {
+        window.open('report_sec.html', '_blank'); 
+        return;
+    }
+
     forceShutdownCamera(); 
     
+    // 2. ตรวจสอบว่ามี element หน้านี้จริงหรือไม่ ป้องกันหน้าจอขาว Error
+    const targetPage = document.getElementById(p + 'Page');
+    if (!targetPage) {
+        console.warn('ไม่พบหน้า Element ID: ' + p + 'Page');
+        return;
+    }
+
     currentPage = p; 
     document.querySelectorAll('.page').forEach(x => x.classList.add('hidden')); 
-    document.getElementById(p + 'Page').classList.remove('hidden');
+    targetPage.classList.remove('hidden');
     
     document.querySelectorAll('.sidebar-item').forEach(i => { 
         i.classList.remove('active'); 
@@ -5401,7 +5414,6 @@ function navigateTo(p){
         setTimeout(() => document.getElementById('scanInput').focus(), 300); 
     }
     else if(p === 'manageCards') { 
-        // วาดตารางทันทีด้วยข้อมูลที่มีอยู่
         document.getElementById('cardTypeFilter').innerHTML = '<option value="">ทุกประเภทบัตร</option>' + typeCards.map(t => `<option value="${t.id}">${t.typeName}</option>`).join('');
         filterCardsTable(); 
     }
@@ -5415,8 +5427,6 @@ function navigateTo(p){
     else if(p === 'manageGates') renderGatesGrid();
     else if(p === 'userManagement') loadUsers();
     else if(p === 'reports') {
-        // เช็คว่าถ้า Dropdown เดือน/ปี เคยถูกสร้างไปแล้ว (มีตัวเลือกมากกว่า 1) 
-        // แปลว่าเคยโหลดแล้ว ให้ "ข้ามการโหลดใหม่" ไปเลยครับ (โชว์ข้อมูลเดิมทันที 0 วินาที)
         if (document.getElementById('reportMonth').options.length <= 1) {
             setupReportFilters();
         }
@@ -5425,15 +5435,11 @@ function navigateTo(p){
     else if(p === 'profile') loadProfile();
     else if(p === 'manageVehicles') {
         document.getElementById('vehicleTypeFilter').innerHTML = '<option value="">ทุกประเภทบัตรรถ</option>' + typeVehicles.map(t => `<option value="${t.id}">${t.typeName}</option>`).join('');
-        filterVehiclesTable(); // วาดตารางรถทันที
+        filterVehiclesTable(); 
     }
     else if(p === 'manageTypeVehicles') {
         renderTypeVehiclesTable();
-    }else if (p === 'openPatrolSystem') {
-    // เปิดไฟล์ report_sec.html ที่อยู่โฟลเดอร์เดียวกันบน GitHub
-    window.open('report_sec.html', '_blank'); 
-    return;
-	}
+    }
 }
     function toggleSidebar(show=true){ document.getElementById('sidebar').classList.toggle('-translate-x-full',!show); document.getElementById('sidebarOverlay').classList.toggle('hidden',!show); }
 
