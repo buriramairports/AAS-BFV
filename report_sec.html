@@ -1479,7 +1479,7 @@
     }
 
     // ========================================================
-    // 1. ฟังก์ชันโหลดข้อมูลแดชบอร์ด (เรียงวันเวลาจากน้อยไปหามาก)
+    // 1. ฟังก์ชันแดชบอร์ด (เรียงวันเวลาจากน้อยไปหามาก: เช้า -> ค่ำ)
     // ========================================================
     async function refreshAdminDashboard() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1492,7 +1492,7 @@
         let logs = await patrolApi('getPatrolFilteredLogs', { month, year, formId });
         hidePatrolLoader();
 
-        // >>> เรียงลำดับวันเวลาจากน้อยไปหามาก (เก่าสุด -> ใหม่สุด / Ascending) <<<
+        // เรียงลำดับวันเวลาจากน้อยไปหามาก (เก่าสุดไปใหม่สุด / Ascending)
         logs.sort((a, b) => {
           const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
           const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
@@ -1682,7 +1682,7 @@
     }
 
     // ========================================================
-    // 2. ฟังก์ชัน Export PDF (แก้ปัญหาตกขอบซ้าย + หน้าเปล่า + เพิ่มภาคผนวกอ้างอิงจุดตรวจ)
+    // 2. ฟังก์ชัน Export PDF (แก้หน้าขาว + ไม่ตกขอบซ้าย + มีตารางอ้างอิงจุดตรวจหน้าสุดท้าย)
     // ========================================================
     async function exportPatrolPdfReport() {
       const month = document.getElementById('adminFilterMonth').value;
@@ -1693,14 +1693,14 @@
         return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
       }
 
-      showPatrolLoader('กำลังจัดเตรียมหน้าเอกสาร PDF และตารางอ้างอิงจุดตรวจ...');
+      showPatrolLoader('กำลังสร้างเอกสาร PDF และตารางอ้างอิงจุดตรวจ...');
       try {
         const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
         const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0].text;
         const yearThai = parseInt(year) + 543;
 
-        // เรียงวันเวลาจากน้อยไปมาก (เก่าไปใหม่)
+        // เรียงวันเวลาจากน้อยไปมาก (เก่า -> ใหม่)
         currentAdminFilteredLogs.sort((a, b) => {
           const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
           const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
@@ -1723,10 +1723,10 @@
           console.warn("Base64 Fetch Warning:", err);
         }
 
-        // ฟังก์ชันจัดรูปแบบคอลัมน์พื้นที่แบบกระชับ (ป้องกันสระทับซ้อน 100%)
+        // จัดรูปแบบคอลัมน์พื้นที่แบบกระชับ (อ่านง่าย ไม่ซ้อนทับ)
         const renderCleanAreaSummary = (l) => {
           if (!l.detailsJson) {
-            return `<div style="font-size: 11px; line-height: 18px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
+            return `<div style="font-size: 11px; line-height: 16px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
           }
 
           try {
@@ -1758,15 +1758,15 @@
             let out = '';
             if (isAllNormal) {
               out += `
-                <div style="margin-bottom: 3px;">
-                  <span style="font-size: 11px; font-weight: bold; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 4px; border: 1px solid #86efac; display: inline-block;">
+                <div style="margin-bottom: 2px;">
+                  <span style="font-size: 10px; font-weight: bold; color: #15803d; background: #dcfce7; padding: 2px 6px; border-radius: 4px; border: 1px solid #86efac; display: inline-block;">
                     ✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)
                   </span>
                 </div>`;
             } else {
               out += `
-                <div style="margin-bottom: 3px;">
-                  <span style="font-size: 11px; font-weight: bold; color: #b91c1c; background: #fee2e2; padding: 2px 8px; border-radius: 4px; border: 1px solid #fca5a5; display: inline-block;">
+                <div style="margin-bottom: 2px;">
+                  <span style="font-size: 10px; font-weight: bold; color: #b91c1c; background: #fee2e2; padding: 2px 6px; border-radius: 4px; border: 1px solid #fca5a5; display: inline-block;">
                     ⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด
                   </span>
                 </div>`;
@@ -1775,10 +1775,10 @@
             const zoneKeys = Object.keys(grouped);
             if (zoneKeys.length === 1 && zoneKeys[0] === '') {
               if (isAllNormal) {
-                out += `<div style="font-size: 10px; color: #475569; font-weight: 600; line-height: 16px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
+                out += `<div style="font-size: 10px; color: #475569; font-weight: 600; line-height: 15px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>`;
               } else {
                 const badNames = abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ');
-                out += `<div style="font-size: 10px; line-height: 16px;">จุดที่พบปัญหา: ${badNames}</div>`;
+                out += `<div style="font-size: 10px; line-height: 15px;">จุดที่พบปัญหา: ${badNames}</div>`;
               }
             } else {
               const zonesSummaryText = zoneKeys.map(z => {
@@ -1791,33 +1791,34 @@
                 }
               }).join(' | ');
 
-              out += `<div style="font-size: 10px; color: #334155; line-height: 16px;">${zonesSummaryText}</div>`;
+              out += `<div style="font-size: 10px; color: #334155; line-height: 15px;">${zonesSummaryText}</div>`;
             }
 
             return out;
           } catch (e) {
-            return `<div style="font-size: 11px; line-height: 18px;">${l.inspectedAreas || '-'}</div>`;
+            return `<div style="font-size: 11px; line-height: 16px;">${l.inspectedAreas || '-'}</div>`;
           }
         };
 
-        // 3. จัดแบ่งหน้าบันทึกผล (หน้าละ 5 รายการ พอดีหน้า A4 แนวนอน ไม่ล้น)
+        // จัดหน้า: หน้าละ 5 รายการ เพื่อไม่ให้ตารางล้น A4 แนวนอน
         const ROWS_PER_PAGE = 5;
         const pagesData = [];
         for (let i = 0; i < currentAdminFilteredLogs.length; i += ROWS_PER_PAGE) {
           pagesData.push(currentAdminFilteredLogs.slice(i, i + ROWS_PER_PAGE));
         }
 
-        // รวมหน้าภาคผนวกอีก 1 หน้าเสมอ
+        // จำนวนหน้ารวม = หน้าข้อมูล + 1 หน้าตารางอ้างอิงจุดตรวจ
         const totalReportPages = pagesData.length + 1;
 
-        // 4. สร้าง Container ตรึงตำแหน่งมุมซ้ายบนแบบสัมบูรณ์ (แก้ปัญหาตกขอบซ้าย 100%)
+        // สร้างคอนเทนเนอร์บน DOM ชั่วคราว (แก้ปัญหาภาพไม่ติด/ตกขอบซ้าย)
         let printBox = document.getElementById('patrolPdfPrintArea');
         if (!printBox) {
           printBox = document.createElement('div');
           printBox.id = 'patrolPdfPrintArea';
           document.body.appendChild(printBox);
         }
-        printBox.style.cssText = 'position: fixed; top: 0; left: 0; width: 1060px; margin: 0; padding: 0; background: #ffffff; z-index: -99999; pointer-events: none; opacity: 1;';
+        // กำหนดตำแหน่งด้านบนสุด โดยมี z-index อยู่ใต้ Loader (Loader อยู่ที่ 110)
+        printBox.style.cssText = 'position: absolute; top: 0; left: 0; width: 1060px; background: #ffffff; z-index: 50; padding: 0; margin: 0;';
 
         let fullHtml = '';
 
@@ -1886,7 +1887,7 @@
             </div>`;
 
           fullHtml += `
-            <div style="box-sizing: border-box; width: 1060px; height: 720px; max-height: 720px; overflow: hidden; padding: 20px 24px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; font-family: 'Sarabun', 'Prompt', sans-serif;">
+            <div class="pdf-page-sheet" style="box-sizing: border-box; width: 1060px; height: 720px; max-height: 720px; overflow: hidden; padding: 20px 24px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; font-family: 'Sarabun', 'Prompt', sans-serif;">
               <div>
                 ${headerHtml}
                 <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="5">
@@ -1915,7 +1916,7 @@
         
         let referenceCardsHtml = formsToDisplay.map(f => {
           const allFormAreas = patrolData.areas.filter(a => String(a.formId) === String(f.id));
-          const checkpoints = allFormAreas.filter(a => !allFormAreas.some(child => String(child.parentAreaId) === String(a.id)));
+          const checkpoints = allFormAreas.filter(a => a.parentAreaId || !allFormAreas.some(child => String(child.parentAreaId) === String(a.id)));
 
           const itemsListHtml = checkpoints.map((cp, idx) => {
             const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
@@ -1928,7 +1929,7 @@
           }).join('');
 
           return `
-            <div style="flex: 1; min-width: 300px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; box-sizing: border-box;">
+            <div style="flex: 1; min-width: 290px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; box-sizing: border-box;">
               <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 6px; margin-bottom: 8px;">
                 <h4 style="margin: 0; font-size: 12px; font-weight: 800; color: #0369a1;">${f.formName}</h4>
                 <span style="font-size: 9px; color: #64748b;">จำนวนทั้งหมด ${checkpoints.length} จุดตรวจ</span>
@@ -1940,7 +1941,7 @@
         }).join('');
 
         const appendixPageHtml = `
-          <div style="box-sizing: border-box; width: 1060px; height: 720px; max-height: 720px; overflow: hidden; padding: 20px 24px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: auto; font-family: 'Sarabun', 'Prompt', sans-serif;">
+          <div class="pdf-page-sheet" style="box-sizing: border-box; width: 1060px; height: 720px; max-height: 720px; overflow: hidden; padding: 20px 24px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; page-break-after: auto; font-family: 'Sarabun', 'Prompt', sans-serif;">
             <div>
               <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
                 <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
@@ -1972,28 +1973,23 @@
         await document.fonts.load('bold 11px "Sarabun"');
         await document.fonts.ready;
 
-        // ตั้งค่า PDF จับคู่พิกเซลตรงตำแหน่ง A4 แนวนอน ไม่ตัดขอบซ้าย
+        // บันทึกเป็น PDF ด้วยขนาด A4 แนวนอนมาตรฐาน มีระยะขอบรอบด้าน 8 มม.
         const opt = {
-          margin: [6, 6, 6, 6],
+          margin: [8, 8, 8, 8],
           filename: `Patrol_Report_BFV_${year}_${month}.pdf`,
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: {
             scale: 2,
             useCORS: true,
-            logging: false,
-            letterRendering: false,
-            scrollX: 0,
-            scrollY: 0,
-            x: 0,
-            y: 0
+            logging: false
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-          pagebreak: { mode: 'css' }
+          pagebreak: { mode: ['css', 'legacy'] }
         };
 
         await html2pdf().set(opt).from(printBox).save();
 
-        printBox.innerHTML = ''; // ล้างหน่วยความจำ
+        printBox.innerHTML = ''; // ล้างหน่วยความจำเมื่อดาวน์โหลดเสร็จ
         hidePatrolLoader();
         showPatrolToast('ดาวน์โหลดรายงาน PDF พร้อมตารางอ้างอิงสำเร็จ', 'success');
       } catch (err) {
