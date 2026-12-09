@@ -1845,7 +1845,9 @@
               ${isNorm ? 'ปกติ' : 'ไม่ปกติ'}
             </span>
           </td>
-          <td class="p-3 text-slate-700 truncate" title="${l.abnormalDetails || '-'}">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+          <td class="p-3 text-slate-700 truncate ${isNorm ? 'text-center text-slate-400 font-bold' : 'text-left font-medium text-amber-800'}" title="${l.abnormalDetails || '-'}">
+          ${isNorm ? '-' : (l.abnormalDetails || '-')}
+          </td>
           <td class="p-3 text-center">
             <div class="flex items-center justify-center">${thumbHtml || '<span class="text-slate-300">-</span>'}</div>
           </td>
@@ -2440,7 +2442,7 @@
                 <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 0px 4px 10px 4px; line-height: 15px; color: #1e293b;">${l.roundName}</td>
                 <td style="text-align: left; vertical-align: middle; padding: 0px 8px 10px 8px;">${renderCleanAreaSummary(l)}</td>
                 <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 0px 2px 10px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-                <td style="text-align: left; vertical-align: middle; font-size: 10px; padding: 0px 4px 10px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+                <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 10px; padding: 0px 4px 10px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
                 <td style="text-align: center; vertical-align: middle; padding: 4px 2px 8px 2px;"><div style="display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap;">${imgTags || '-'}</div></td>
                 <td style="text-align: left; vertical-align: middle; padding: 0px 4px 10px 4px; line-height: 15px;"><b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span></td>
               </tr>`;
@@ -2685,7 +2687,7 @@
             cell.font = { name: 'Sarabun', size: 10 };
             cell.border = thinBorder;
             cell.alignment = { vertical: 'middle', wrapText: true };
-            if ([1, 2, 3, 5].includes(col)) cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            if ([1, 2, 3, 5].includes(col) || (col === 6 && isNorm)) cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
             if (col === 5) {
               cell.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' } };
               cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' } };
