@@ -1476,7 +1476,7 @@
     // 4. บันทึก/แก้ไขข้อมูลแบบ Optimistic UI (แสดงผลทันที 0 วินาที)
     // ========================================================
     // ========================================================
-    // แก้ไขจุดที่ 3: บันทึกการแก้ไขแบบ Synchronous + อัปเดตหน้าจอทันที ไม่ต้องรีเฟรช
+    // แก้ไขจุดที่ 2: บันทึกรายงานแล้วอัปเดตรูปภาพในตารางทันที (3 รูป -> 4 รูป ทันที)
     // ========================================================
     async function submitPatrolReport() {
       const roundName = document.getElementById('selectPatrolRound').value;
@@ -1522,41 +1522,58 @@
 
       const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
-      // --- กรณีแก้ไข: รอเซิร์ฟเวอร์ตอบรับโดยตรง เพื่อให้ได้ Log Edit และเวลาตรงเป๊ะทันที ---
+      // --- กรณีแก้ไข: อัปโหลดและรับลิงก์รูปภาพชุดใหม่จากเซิร์ฟเวอร์โดยตรง ---
       if (isEdit) {
-        showPatrolLoader('กำลังบันทึกการแก้ไขรายงาน...');
+        showPatrolLoader('กำลังบันทึกการแก้ไขรายงานและอัปโหลดรูปภาพ...');
         try {
-          await patrolApi('updatePatrolReport', payload);
+          const res = await patrolApi('updatePatrolReport', payload);
           hidePatrolLoader();
 
           const targetId = parseInt(editingLogItem.id);
-          const newEditCount = (editingLogItem.editCount || 0) + 1;
+          const newEditCount = res.editCount || ((editingLogItem.editCount || 0) + 1);
+          // ดึงรายการรูปภาพใหม่ล่าสุดทั้งหมดที่เซิร์ฟเวอร์ส่งกลับมา
+          const updatedImageUrls = res.imageUrls || selectedFormPhotos.join(',');
 
-          // อัปเดตใน patrolData.recentLogs
+          // 1. อัปเดตในประวัติของเจ้าหน้าที่ (patrolData.recentLogs)
           const idx = patrolData.recentLogs.findIndex(l => parseInt(l.id) === targetId);
           if (idx !== -1) {
             patrolData.recentLogs[idx] = { 
               ...patrolData.recentLogs[idx], 
               ...payload, 
+              imageUrls: updatedImageUrls, // ลิงก์รูปภาพครบ 4 รูป
               detailsJson: JSON.stringify(details),
               editCount: newEditCount,
               lastEditedAt: nowStr
             };
           }
 
-          // อัปเดตในตารางแดชบอร์ดแอดมินทันที
+          // 2. อัปเดตในตารางแดชบอร์ดแอดมิน (currentMonthRawLogs)
           const mIdx = currentMonthRawLogs.findIndex(l => parseInt(l.id) === targetId);
           if (mIdx !== -1) {
             currentMonthRawLogs[mIdx] = { 
               ...currentMonthRawLogs[mIdx], 
               ...payload, 
+              imageUrls: updatedImageUrls, // ลิงก์รูปภาพครบ 4 รูป
               detailsJson: JSON.stringify(details),
               editCount: newEditCount,
               lastEditedAt: nowStr
             };
           }
 
-          showPatrolToast(`แก้ไขรายงาน #${targetId} เรียบร้อยแล้ว (ครั้งที่ ${newEditCount})`, 'success');
+          // 3. อัปเดตในตารางที่กำลังแสดงอยู่ทันที
+          const fIdx = currentAdminFilteredLogs.findIndex(l => parseInt(l.id) === targetId);
+          if (fIdx !== -1) {
+            currentAdminFilteredLogs[fIdx] = { 
+              ...currentAdminFilteredLogs[fIdx], 
+              ...payload, 
+              imageUrls: updatedImageUrls,
+              detailsJson: JSON.stringify(details),
+              editCount: newEditCount,
+              lastEditedAt: nowStr
+            };
+          }
+
+          showPatrolToast(`แก้ไขรายงาน #${targetId} เรียบร้อยแล้ว (รูปภาพ ${selectedFormPhotos.length} รูป)`, 'success');
           backToPreviousOrigin();
         } catch (e) {
           hidePatrolLoader();
@@ -1565,12 +1582,13 @@
         return;
       }
 
-      // --- กรณีเพิ่มรายการใหม่: ทำแบบ Optimistic UI + Sync พื้นหลัง ---
+      // --- กรณีเพิ่มรายงานใหม่ ---
       const tempId = Date.now();
       const newRecord = { 
         ...payload, 
         id: tempId, 
         timestamp: nowStr, 
+        imageUrls: selectedFormPhotos.join(','),
         detailsJson: JSON.stringify(details),
         editCount: 0 
       };
@@ -1946,7 +1964,9 @@
     // ========================================================
     // ตัวแปรและฟังก์ชันจัดการ PIN ของแอดมิน (รองรับ Cache + Filter + Pagination)
     // ========================================================
-    // สลับแท็บแอดมิน (เปิดแท็บ PIN แบบ Instant 0 วินาที ถ้าเคยโหลดแล้ว)
+    // ========================================================
+    // ปรับปรุงการสลับแท็บแอดมิน (สลับเข้าแท็บ PIN ใน 0 วินาที ไม่โหลดซ้ำ)
+    // ========================================================
     function switchAdminTab(tab) {
       const isDash = tab === 'dashboard';
       const isBuilder = tab === 'builder';
@@ -1962,8 +1982,8 @@
 
       if (isBuilder) renderBuilderForms();
       if (isPins) {
-        // ถ้าเคยโหลดข้อมูลไว้แล้ว ไม่ต้องยิงขอเซิร์ฟเวอร์ใหม่ สลับหน้าจอได้ทันที 0 ms
-        if (!isStaffPinsLoaded) {
+        // โหลดจากเซิร์ฟเวอร์เฉพาะครั้งแรกสุดที่เปิดแท็บนี้ หลังจากนั้นสลับไปมาใน 0 ms
+        if (!adminStaffPinsList || adminStaffPinsList.length === 0) {
           loadAdminStaffPins(false);
         } else {
           filterStaffPinList();
@@ -2020,7 +2040,9 @@
       }
     }
 
-    // ระบบกรอง ค้นหา และเรียงลำดับ PIN (ทำงานในเครื่อง 0 ms รองรับ 5,000+ รายการ)
+    // ========================================================
+    // ระบบกรองและแสดงผลตาราง PIN (แก้ปัญหาไม่แสดงข้อมูล + รองรับ 5,400+ คน)
+    // ========================================================
     function filterStaffPinList() {
       const txt = (document.getElementById('pinSearchStaff').value || '').trim().toLowerCase();
       const pinStatus = document.getElementById('pinFilterStatus').value;
@@ -2035,46 +2057,44 @@
           String(s.organization).toLowerCase().includes(txt);
         
         let matchPin = true;
-        if (pinStatus === 'has_pin') matchPin = s.hasPin === true;
-        if (pinStatus === 'no_pin') matchPin = s.hasPin === false;
+        if (pinStatus === 'has_pin') matchPin = (s.hasPin === true);
+        if (pinStatus === 'no_pin') matchPin = (s.hasPin === false);
 
         let matchCard = true;
-        if (cardStatus) matchCard = s.status === cardStatus;
+        if (cardStatus) matchCard = (s.status === cardStatus);
 
         return matchTxt && matchPin && matchCard;
       });
 
-      // จัดเรียง
+      // เรียงลำดับ
       if (sortBy === 'cardIdAsc') currentFilteredStaffPins.sort((a,b) => String(a.cardId).localeCompare(String(b.cardId), undefined, {numeric: true}));
       else if (sortBy === 'cardIdDesc') currentFilteredStaffPins.sort((a,b) => String(b.cardId).localeCompare(String(a.cardId), undefined, {numeric: true}));
       else if (sortBy === 'name') currentFilteredStaffPins.sort((a,b) => String(a.name).localeCompare(String(b.name), 'th'));
       else if (sortBy === 'updated') currentFilteredStaffPins.sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 
-      // อัปเดตข้อความจำนวนที่พบ
       const resText = document.getElementById('pinSearchResultText');
       if (resText) {
         resText.innerHTML = `<i data-lucide="database" class="w-4 h-4 inline mr-1"></i> พบพนักงานทั้งหมด <span class="text-sm font-black text-indigo-600 mx-1">${currentFilteredStaffPins.length.toLocaleString()}</span> รายการ`;
       }
 
       staffPinsPagination.page = 1;
-      renderAdminPinsTable();
+      renderAdminPinsTable(currentFilteredStaffPins);
     }
-
-    // วาดตาราง PIN พร้อมปุ่มตัวเลขหน้ากระดาษ
-    function renderAdminPinsTable() {
+ 
+    function renderAdminPinsTable(customList) {
       const tbody = document.getElementById('adminPinsTableBody');
-      const size = staffPinsPagination.size;
-      const cp = staffPinsPagination.page;
-      const start = (cp - 1) * size;
-      const list = currentFilteredStaffPins || [];
+      const list = customList || currentFilteredStaffPins || [];
 
-      if (list.length === 0) {
+      if (!list || list.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">ไม่พบรายชื่อพนักงานตามเงื่อนไขที่เลือก</td></tr>';
         document.getElementById('pinsPagination').innerHTML = '';
         if (window.lucide) lucide.createIcons();
         return;
       }
 
+      const size = staffPinsPagination.size;
+      const cp = staffPinsPagination.page;
+      const start = (cp - 1) * size;
       const paged = list.slice(start, start + size);
 
       tbody.innerHTML = paged.map(s => `
@@ -2108,7 +2128,7 @@
         </tr>
       `).join('');
 
-      // วาดปุ่มเลขหน้าแบ่งหน้า (เหมือนหน้าบัตรพนักงาน)
+      // แบ่งหน้า (เหมือนหน้าบัตรพนักงาน)
       const tp = Math.ceil(list.length / size) || 1;
       let pHtml = '';
 
@@ -2136,41 +2156,6 @@
       pHtml += `<button onclick="if(${cp}<${tp}){ staffPinsPagination.page=${cp+1}; renderAdminPinsTable(); }" class="w-8 h-8 rounded border transition flex items-center justify-center ${cp<tp?'bg-white text-indigo-600 hover:bg-indigo-50':'bg-gray-100 text-gray-300 cursor-not-allowed'}" ${cp>=tp?'disabled':''}><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`;
 
       document.getElementById('pinsPagination').innerHTML = pHtml;
-      lucide.createIcons();
-    }
-
-    function renderAdminPinsTable(list) {
-      const tbody = document.getElementById('adminPinsTableBody');
-      if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-400">ไม่พบรายชื่อเจ้าหน้าที่</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = list.map(s => `
-        <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-          <td class="p-3 font-mono font-black text-blue-700">${s.cardId}</td>
-          <td class="p-3 font-bold text-slate-800">${s.name}</td>
-          <td class="p-3 text-slate-500">${s.position} (${s.organization})</td>
-          <td class="p-3 text-center">
-            ${s.hasPin 
-              ? '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-800">ตั้งรหัสแล้ว</span>' 
-              : '<span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-slate-200 text-slate-600">ยังไม่ตั้ง PIN</span>'}
-          </td>
-          <td class="p-3 text-center text-slate-400 font-mono text-[10px]">${s.updatedAt || '-'}</td>
-          <td class="p-3 text-center whitespace-nowrap">
-            <button onclick="adminResetPinQuick('${s.cardId}', '${s.name}')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg text-xs mr-1 transition" title="รีเซ็ตรหัสเป็น 1234">
-              รีเซ็ต 1234
-            </button>
-            <button onclick="openAdminCustomPinModal('${s.cardId}', '${s.name}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg text-xs mr-1 transition" title="กำหนดรหัสใหม่">
-              กำหนดเอง
-            </button>
-            ${s.hasPin ? `
-              <button onclick="adminClearPin('${s.cardId}', '${s.name}')" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-lg text-xs transition" title="ล้างรหัสผ่านเพื่อให้พนักงานตั้งเอง">
-                ลบ PIN
-              </button>` : ''}
-          </td>
-        </tr>
-      `).join('');
       lucide.createIcons();
     }
 
