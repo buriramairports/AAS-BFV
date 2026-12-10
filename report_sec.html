@@ -2293,6 +2293,102 @@
     }
 
     // ========================================================
+    // ฟังก์ชันดูรายละเอียดฉบับเต็ม
+    // ========================================================
+    function openLogDetailModal(logId) {
+      const log = (currentAdminFilteredLogs && currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId))) || 
+                  (patrolData.recentLogs && patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId)));
+      if (!log) return;
+
+      const isNorm = log.overallStatus === 'NORMAL';
+      const imgUrls = log.imageUrls ? log.imageUrls.split(',').filter(x => x) : [];
+      let detailsObj = {};
+      try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
+
+      const groupedDetails = {};
+      Object.keys(detailsObj).forEach(key => {
+        let parentZone = 'รายการจุดตรวจทั่วไป';
+        let checkpointName = key;
+        if (key.includes(' > ')) {
+          const parts = key.split(' > ');
+          parentZone = parts[0].trim();
+          checkpointName = parts[1].trim();
+        } else {
+          const areaObj = patrolData.areas.find(a => a.areaName === key);
+          if (areaObj && areaObj.parentAreaId) {
+            const parentObj = patrolData.areas.find(p => String(p.id) === String(areaObj.parentAreaId));
+            if (parentObj) parentZone = parentObj.areaName;
+          }
+        }
+        if (!groupedDetails[parentZone]) groupedDetails[parentZone] = [];
+        groupedDetails[parentZone].push({ name: checkpointName, status: detailsObj[key] });
+      });
+
+      let groupedCardsHtml = Object.keys(groupedDetails).map((zone, zIdx) => {
+        const items = groupedDetails[zone];
+        const colorClass = zIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
+        return `
+          <div class="${colorClass} border-2 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
+              <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
+                <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${zone}
+              </span>
+              <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${items.length} จุดตรวจ</span>
+            </div>
+            <div class="space-y-2 pt-1">
+              ${items.map((it, idx) => `
+                <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                  <span class="font-bold text-xs text-slate-800">${idx + 1}. ${it.name}</span>
+                  <span class="font-bold text-xs px-2.5 py-0.5 rounded-md ${it.status==='ปกติ' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-red-100 text-red-800 border border-red-200'}">${it.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('logDetailContent').innerHTML = `
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+          <div class="flex justify-between items-center">
+            <span class="font-black text-slate-800 text-sm">${log.roundName}</span>
+            <span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'เหตุการณ์ปกติ' : 'เหตุการณ์ไม่ปกติ'}</span>
+          </div>
+          <p class="text-slate-500 font-mono text-[11px]">เวลาที่ส่งรายงานจริง: ${log.timestamp}</p>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">เจ้าหน้าที่ผู้ตรวจ</span>
+          <p class="font-black text-sm text-slate-800">${log.officerName} (${log.cardId})</p>
+          <p class="text-xs text-slate-500 font-medium">ตำแหน่ง: ${log.officerPosition || '-'} | สังกัด: ${log.officerOrg || '-'}</p>
+        </div>
+
+        ${!isNorm ? `
+        <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-300">
+          <span class="font-black text-amber-900 block mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</span>
+          <p class="text-amber-800 font-medium leading-relaxed">${log.abnormalDetails || '-'}</p>
+        </div>` : ''}
+
+        <div>
+          <span class="font-black text-slate-700 text-xs block mb-2">ผลการตรวจแยกตามพื้นที่และจุดตรวจ</span>
+          <div class="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">${groupedCardsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
+        </div>
+
+        <div>
+          <span class="font-black text-slate-700 text-xs block mb-2">รูปภาพหลักฐาน (${imgUrls.length} รูป)</span>
+          <div class="flex flex-wrap gap-2">
+            ${imgUrls.map((url, i) => `
+              <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "หลักฐาน", ${i})' class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      openModal('modalLogDetail');
+      lucide.createIcons();
+    }
+
+    
+    // ========================================================
     // ฟังก์ชันลบข้อมูลรายเดือน
     // ========================================================
     function openPurgeMonthModal() {
