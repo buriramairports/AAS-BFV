@@ -1216,6 +1216,21 @@
       renderStaffRecentLogsList(myLogs);
     }
 
+    // ฟังก์ชันแยกรูปภาพอัจฉริยะ (แก้ปัญหารูป Base64 โดนตัดแบ่งผิดท่อน)
+function getLogImagesList(log) {
+  if (!log) return [];
+  if (log.images && Array.isArray(log.images) && log.images.length > 0) return log.images;
+  if (!log.imageUrls) return [];
+  if (Array.isArray(log.imageUrls)) return log.imageUrls.filter(Boolean);
+  
+  const str = String(log.imageUrls);
+  // ถ้าเป็น Base64 ให้ตัดเฉพาะเครื่องหมายลูกน้ำที่ตามด้วย data:image หรือ https://
+  if (str.includes('data:image')) {
+    return str.split(/,(?=data:image|https?:\/\/)/).filter(Boolean);
+  }
+  return str.split(',').filter(Boolean);
+}
+    
     // ========================================================
     // 1. ปรับปรุงการ์ดประวัติเจ้าหน้าที่ (สถานะเด่น มุมขวาบน ไม่ตกขอบ)
     // ========================================================
@@ -1243,7 +1258,8 @@
 
       container.innerHTML = pagedLogs.map(l => {
         const isNorm = l.overallStatus === 'NORMAL';
-        const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+        // const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+        const imgUrls = getLogImagesList(l);
         const formObj = (patrolData.forms || []).find(f => String(f.id) === String(l.formId));
         const formName = formObj ? formObj.formName : 'แบบฟอร์มตรวจความปลอดภัย';
 
@@ -1951,7 +1967,8 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
 
       tbody.innerHTML = pagedLogs.map(l => {
         const isNorm = l.overallStatus === 'NORMAL';
-        const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+        // const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+        const imgUrls = getLogImagesList(l);
 
         let thumbHtml = '';
         if (imgUrls.length === 1) {
@@ -2552,58 +2569,57 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
         const b64Map = await getImagesBase64Fast(allUrls);
 
         const renderCleanAreaSummary = (l) => {
-          if (!l.detailsJson) return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
-          try {
-            const dObj = JSON.parse(l.detailsJson);
-            const totalPoints = Object.keys(dObj).length;
-            const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
-            const isAllNormal = abnormalKeys.length === 0;
+  if (!l.detailsJson) return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
+  try {
+    const dObj = JSON.parse(l.detailsJson);
+    const totalPoints = Object.keys(dObj).length;
+    const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
+    const isAllNormal = abnormalKeys.length === 0;
 
-            const grouped = {};
-            Object.keys(dObj).forEach(k => {
-              let p = '';
-              let c = k;
-              if (k.includes(' > ')) {
-                const pts = k.split(' > ');
-                p = pts[0].trim(); c = pts[1].trim();
-              } else {
-                const aObj = patrolData.areas.find(a => a.areaName === k);
-                if (aObj && aObj.parentAreaId) {
-                  const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
-                  if (parentObj) p = parentObj.areaName.trim();
-                }
-              }
-              const zoneLabel = p ? `[${p}]` : '';
-              if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
-              grouped[zoneLabel].push({ name: c, status: dObj[k] });
-            });
+    const grouped = {};
+    Object.keys(dObj).forEach(k => {
+      let p = '';
+      let c = k;
+      if (k.includes(' > ')) {
+        const pts = k.split(' > ');
+        p = pts[0].trim(); c = pts[1].trim();
+      } else {
+        const aObj = patrolData.areas.find(a => a.areaName === k);
+        if (aObj && aObj.parentAreaId) {
+          const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
+          if (parentObj) p = parentObj.areaName.trim();
+        }
+      }
+      // ถ้าไม่มีโซนแม่ ให้ตั้งชื่อเป็น [พื้นที่ทั่วไป]
+      const zoneLabel = p ? `[${p}]` : '[พื้นที่ทั่วไป]';
+      if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
+      grouped[zoneLabel].push({ name: c, status: dObj[k] });
+    });
 
-            let statusHeader = isAllNormal 
-              ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
-              : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
+    let statusHeader = isAllNormal 
+      ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
+      : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
 
-            const zoneKeys = Object.keys(grouped);
-            let detailLines = '';
-            if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-              detailLines = isAllNormal 
-                ? '<div style="font-size: 10px; color: #475569; line-height: 14px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>' 
-                : `<div style="font-size: 10px; line-height: 14px;">จุดที่พบปัญหา: ${abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ')}</div>`;
-            } else {
-              const zonesSummaryText = zoneKeys.map(z => {
-                const zPoints = grouped[z];
-                const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                return zAbnormal.length === 0 
-                  ? `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)` 
-                  : `<span style="color: #0369a1; font-weight: bold;">${z}</span> (<span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด</span>)`;
-              }).join(' | ');
-              detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
-            }
+    const zoneKeys = Object.keys(grouped);
+    const zonesSummaryText = zoneKeys.map(z => {
+      const zPoints = grouped[z];
+      const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
+      
+      if (zAbnormal.length === 0) {
+        return `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)`;
+      } else {
+        // ระบุชื่อจุดตรวจที่พบปัญหาชัดเจน
+        const abNames = zAbnormal.map(pt => pt.name).join(', ');
+        return `<span style="color: #0369a1; font-weight: bold;">${z}</span> (ทั้งหมด ${zPoints.length} จุด: <span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด คือ ${abNames}</span>)`;
+      }
+    }).join(' | ');
 
-            return `<div>${statusHeader}${detailLines}</div>`;
-          } catch (e) {
-            return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
-          }
-        };
+    const detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
+    return `<div>${statusHeader}${detailLines}</div>`;
+  } catch (e) {
+    return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
+  }
+};
 
         // Dynamic Row Packing
         const pagesData = [];
@@ -2925,22 +2941,19 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
                 : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
 
               const zoneKeys = Object.keys(grouped);
-              let detailLines = '';
-              if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-                detailLines = isAllNormal 
-                  ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' 
-                  : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
-              } else {
-                detailLines = zoneKeys.map(z => {
-                  const zPoints = grouped[z];
-                  const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                  return zAbnormal.length === 0 
-                    ? `${z} (${zPoints.length} จุด: ปกติ)` 
-                    : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
-                }).join(' | ');
-              }
+let detailLines = zoneKeys.map(z => {
+  const zPoints = grouped[z];
+  const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
+  const zoneName = z || '[พื้นที่ทั่วไป]';
+  if (zAbnormal.length === 0) {
+    return `${zoneName} (${zPoints.length} จุด: ปกติ)`;
+  } else {
+    const abNames = zAbnormal.map(pt => pt.name).join(', ');
+    return `${zoneName} (ทั้งหมด ${zPoints.length} จุด: พบผิดปกติ ${zAbnormal.length} จุด คือ ${abNames})`;
+  }
+}).join('\n');
 
-              cleanAreaText = `${headerStatus}\n${detailLines}`;
+cleanAreaText = `${headerStatus}\n${detailLines}`;
             } catch(e) {}
           }
 
@@ -3344,7 +3357,6 @@ async function submitSaveFullForm() {
 
   if (!formName) return showPatrolToast('กรุณากรอกชื่อแบบฟอร์ม', 'error');
 
-  // ตรวจสอบความถูกต้องของข้อมูล
   const cleanStructure = [];
   for (let item of builderItems) {
     const itemName = (item.name || '').trim();
@@ -3353,13 +3365,15 @@ async function submitSaveFullForm() {
     if (item.isParent) {
       const validChildren = (item.children || []).filter(c => (c.name || '').trim().length > 0);
       cleanStructure.push({
+        id: item.id,
         name: itemName,
         isParent: true,
         isMandatory: !!item.isMandatory,
-        children: validChildren.map(c => ({ name: c.name.trim(), isMandatory: !!c.isMandatory }))
+        children: validChildren.map(c => ({ id: c.id, name: c.name.trim(), isMandatory: !!c.isMandatory }))
       });
     } else {
       cleanStructure.push({
+        id: item.id,
         name: itemName,
         isParent: false,
         isMandatory: !!item.isMandatory,
@@ -3368,20 +3382,27 @@ async function submitSaveFullForm() {
     }
   }
 
-  showPatrolLoader('กำลังบันทึกแบบฟอร์มและจุดตรวจทั้งหมด...');
+  showPatrolLoader('กำลังบันทึกแบบฟอร์ม...');
   try {
-    await patrolApi('savePatrolFormFull', {
+    const res = await patrolApi('savePatrolFormFull', {
       formId: formId ? parseInt(formId) : undefined,
       formName,
       description,
       structure: cleanStructure
     });
 
+    // อัปเดตข้อมูลแบบฟอร์มและจุดตรวจลงในหน่วยความจำทันที (ไม่ต้องโหลด 5,400 พนักงานใหม่)
+    if (res.forms) patrolData.forms = res.forms;
+    if (res.areas) patrolData.areas = res.areas;
+
+    renderFormSelectors();
+    populateAdminFormSelect();
+    populateStaffFormSelect();
+    renderBuilderForms();
+
     hidePatrolLoader();
     closeModal('modalFormBuilder');
-    showPatrolToast('บันทึกแบบฟอร์มและจุดตรวจสำเร็จ', 'success');
-    await loadPatrolSystemData();
-    renderBuilderForms();
+    showPatrolToast('บันทึกแบบฟอร์มเรียบร้อยแล้ว', 'success');
   } catch (e) {
     hidePatrolLoader();
     showPatrolToast(e.message, 'error');
@@ -3643,52 +3664,57 @@ async function submitSaveFullForm() {
         const totalReportPages = pagesData.length + 1;
 
         const renderCleanAreaSummary = (l) => {
-          if (!l.detailsJson) return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
-          try {
-            const dObj = JSON.parse(l.detailsJson);
-            const totalPoints = Object.keys(dObj).length;
-            const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
-            const isAllNormal = abnormalKeys.length === 0;
+  if (!l.detailsJson) return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
+  try {
+    const dObj = JSON.parse(l.detailsJson);
+    const totalPoints = Object.keys(dObj).length;
+    const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
+    const isAllNormal = abnormalKeys.length === 0;
 
-            const grouped = {};
-            Object.keys(dObj).forEach(k => {
-              let p = ''; let c = k;
-              if (k.includes(' > ')) { const pts = k.split(' > '); p = pts[0].trim(); c = pts[1].trim(); }
-              else {
-                const aObj = patrolData.areas.find(a => a.areaName === k);
-                if (aObj && aObj.parentAreaId) {
-                  const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
-                  if (parentObj) p = parentObj.areaName.trim();
-                }
-              }
-              const zoneLabel = p ? `[${p}]` : '';
-              if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
-              grouped[zoneLabel].push({ name: c, status: dObj[k] });
-            });
+    const grouped = {};
+    Object.keys(dObj).forEach(k => {
+      let p = '';
+      let c = k;
+      if (k.includes(' > ')) {
+        const pts = k.split(' > ');
+        p = pts[0].trim(); c = pts[1].trim();
+      } else {
+        const aObj = patrolData.areas.find(a => a.areaName === k);
+        if (aObj && aObj.parentAreaId) {
+          const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
+          if (parentObj) p = parentObj.areaName.trim();
+        }
+      }
+      // ถ้าไม่มีโซนแม่ ให้ตั้งชื่อเป็น [พื้นที่ทั่วไป]
+      const zoneLabel = p ? `[${p}]` : '[พื้นที่ทั่วไป]';
+      if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
+      grouped[zoneLabel].push({ name: c, status: dObj[k] });
+    });
 
-            let statusHeader = isAllNormal 
-              ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
-              : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
+    let statusHeader = isAllNormal 
+      ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
+      : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
 
-            const zoneKeys = Object.keys(grouped);
-            let detailLines = '';
-            if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-              detailLines = isAllNormal 
-                ? '<div style="font-size: 10px; color: #475569; line-height: 14px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>' 
-                : `<div style="font-size: 10px; line-height: 14px;">จุดที่พบปัญหา: ${abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ')}</div>`;
-            } else {
-              const zonesSummaryText = zoneKeys.map(z => {
-                const zPoints = grouped[z];
-                const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                return zAbnormal.length === 0 ? `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)` : `<span style="color: #0369a1; font-weight: bold;">${z}</span> (<span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด</span>)`;
-              }).join(' | ');
-              detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
-            }
-            return `<div>${statusHeader}${detailLines}</div>`;
-          } catch (e) {
-            return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
-          }
-        };
+    const zoneKeys = Object.keys(grouped);
+    const zonesSummaryText = zoneKeys.map(z => {
+      const zPoints = grouped[z];
+      const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
+      
+      if (zAbnormal.length === 0) {
+        return `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)`;
+      } else {
+        // ระบุชื่อจุดตรวจที่พบปัญหาชัดเจน
+        const abNames = zAbnormal.map(pt => pt.name).join(', ');
+        return `<span style="color: #0369a1; font-weight: bold;">${z}</span> (ทั้งหมด ${zPoints.length} จุด: <span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด คือ ${abNames}</span>)`;
+      }
+    }).join(' | ');
+
+    const detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
+    return `<div>${statusHeader}${detailLines}</div>`;
+  } catch (e) {
+    return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
+  }
+};
 
         let fullPrintHtml = '';
 
