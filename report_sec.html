@@ -992,19 +992,17 @@
     let staffPinsPagination = { page: 1, size: 10 };
     let isStaffPinsLoaded = false;
 
- window.onload = async () => {
+ // 1. ปรับปรุง window.onload ให้โหลดแบบฟอร์มให้เสร็จก่อน 100% ป้องกันการโหลดซ้ำ 2 รอบ
+window.onload = async () => {
   lucide.createIcons();
   setupStaffFilters();
   setupAdminFilters();
 
-  // 1. อ่าน Session จากเครื่องเพื่อนำชื่อและรูปโปรไฟล์มาแสดงที่ Header ทันที
-  initHeaderProfileFromSession();
-
-  // 2. รอโหลดแบบฟอร์ม จุดตรวจ และรอบเวลาให้เสร็จก่อน 100% (โหลดครั้งเดียว ไม่ชนคิว)
+  // โหลดแบบฟอร์มและรอบตรวจให้เรียบร้อยก่อนเปิดหน้าจอ
   await loadPatrolSystemData();
 
-  // 3. เมื่อแบบฟอร์มพร้อมในตัวเลือกเรียบร้อยแล้ว จึงค่อยเปิดหน้าจอและดึงข้อมูลตามสิทธิ์ (โหลดเพียงครั้งเดียว ไม่ซ้ำซ้อน)
-  evaluateImmediateAuth();
+  // ตรวจสอบสิทธิ์ผู้ใช้
+  await evaluateImmediateAuth();
 };
 
     // ฟังก์ชันช่วยแสดงชื่อ Header ทันทีจากความจำเครื่อง
@@ -1207,69 +1205,80 @@ function closeSuccessSummaryModal() {
       fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + (patrolData.forms || []).map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
     }
 
-    function evaluateImmediateAuth() {
-      const splash = document.getElementById('viewAuthSplash');
-      let aacUser = null;
-      const aacUserStr = localStorage.getItem('aac_currentUser');
-      if (aacUserStr) {
-        try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
-      }
+    // 2. ปรับปรุง evaluateImmediateAuth: แก้ปัญหาบั๊กรูปไม่ขึ้น + แยกสิทธิ์แอดมินกับเจ้าหน้าที่เด็ดขาด
+async function evaluateImmediateAuth() {
+  const splash = document.getElementById('viewAuthSplash');
+  const urlParams = new URLSearchParams(window.location.search);
+  const isFromMainAdmin = urlParams.get('adminAuth') === '1';
 
-      const isAdmin = (aacUser && aacUser.role === 'admin') || sessionStorage.getItem('bfv_admin_logged') === 'true';
-
-      if (isAdmin) {
-  sessionStorage.setItem('bfv_admin_logged', 'true');
-  
-  // เช็คก่อนว่าในเครื่องเคยจำข้อมูลบัตรและรูปของแอดมินไว้แล้วหรือยัง
-  let savedStaff = null;
-  const savedStr = localStorage.getItem('bfv_patrol_session');
-  if (savedStr) {
-    try { savedStaff = JSON.parse(savedStr).staff; } catch(e){}
+  let aacUser = null;
+  const aacUserStr = localStorage.getItem('aac_currentUser');
+  if (aacUserStr) {
+    try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
   }
 
-  currentPatrolStaff = {
-    cardId: savedStaff && savedStaff.cardId ? savedStaff.cardId : (aacUser && (aacUser.cardId || aacUser.username) ? (aacUser.cardId || aacUser.username) : 'ADMIN'),
-    name: savedStaff && savedStaff.name ? savedStaff.name : (aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ'),
-    position: savedStaff && savedStaff.position ? savedStaff.position : 'ผู้ดูแลระบบ (Admin)',
-    organization: savedStaff && savedStaff.organization ? savedStaff.organization : (aacUser ? aacUser.organization : 'ท่าอากาศยานบุรีรัมย์'),
-    imageUrl: savedStaff && savedStaff.imageUrl ? savedStaff.imageUrl : (aacUser && aacUser.imageUrl ? aacUser.imageUrl : ''),
-    isAdminAccount: true
-  };
+  // กรณีที่ 1: แอดมินกดเปิดแท็บมาจากหน้าหลักโดยตรง (index.html?adminAuth=1)
+  if (isFromMainAdmin && aacUser && aacUser.role === 'admin') {
+    sessionStorage.setItem('bfv_admin_logged', 'true');
+    // ล้าง URL parameter เพื่อความปลอดภัย
+    window.history.replaceState({}, document.title, window.location.pathname);
 
-  localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
-    staff: currentPatrolStaff, 
-    expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
-  }));
-  
-  updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position, currentPatrolStaff.imageUrl);
+    // ดึงข้อมูลรูปภาพและตำแหน่งจริงของแอดมินจากหลังบ้าน
+    let adminProfile = null;
+    try {
+      adminProfile = await patrolApi('patrolGetAdminProfile', {
+        username: aacUser.username,
+        firstName: aacUser.firstName,
+        lastName: aacUser.lastName
+      });
+    } catch(e){}
 
-  if (splash) splash.classList.add('hidden');
-  showAdminDashboardDirectly();
-  return;
-}
+    currentPatrolStaff = {
+      cardId: adminProfile ? adminProfile.cardId : (aacUser.username || 'ADMIN'),
+      name: adminProfile ? adminProfile.name : `${aacUser.firstName} ${aacUser.lastName}`,
+      position: adminProfile ? adminProfile.position : 'ผู้ดูแลระบบ (Admin)',
+      organization: adminProfile ? adminProfile.organization : (aacUser.organization || 'ท่าอากาศยานบุรีรัมย์'),
+      imageUrl: adminProfile ? adminProfile.imageUrl : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
+      isAdminAccount: true
+    };
 
-      const savedStr = localStorage.getItem('bfv_patrol_session');
-      if (savedStr) {
-        try {
-          const session = JSON.parse(savedStr);
-          if (Date.now() < session.expiresAt && session.staff) {
-            currentPatrolStaff = session.staff;
-            if (patrolData && patrolData.cards) {
-              const matched = patrolData.cards.find(c => String(c.cardId).toUpperCase() === String(currentPatrolStaff.cardId).toUpperCase());
-              if (matched && matched.imageUrl) currentPatrolStaff.imageUrl = matched.imageUrl;
-            }
-            updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
-            if (splash) splash.classList.add('hidden');
-            showStaffDashboard();
-            return;
-          }
-        } catch(e) {}
+    localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
+      staff: currentPatrolStaff, 
+      expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
+    }));
+    
+    updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position, currentPatrolStaff.imageUrl);
+    if (splash) splash.classList.add('hidden');
+    showAdminDashboardDirectly();
+    return;
+  }
+
+  // กรณีที่ 2: มีเซสชันเจ้าหน้าที่ รปภ. ล็อกอินค้างไว้อยู่ในเครื่องนี้
+  const savedStr = localStorage.getItem('bfv_patrol_session');
+  if (savedStr) {
+    try {
+      const session = JSON.parse(savedStr);
+      if (Date.now() < session.expiresAt && session.staff) {
+        currentPatrolStaff = session.staff;
+        updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
+        if (splash) splash.classList.add('hidden');
+        
+        // ถ้าเป็นแอดมินที่ล็อกอินไว้ให้ไปแดชบอร์ด ถ้าเป็น รปภ. ให้ไปหน้าส่งตรวจ
+        if (currentPatrolStaff.isAdminAccount && sessionStorage.getItem('bfv_admin_logged') === 'true') {
+          showAdminDashboardDirectly();
+        } else {
+          showStaffDashboard();
+        }
+        return;
       }
-      localStorage.removeItem('bfv_patrol_session');
+    } catch(e) {}
+  }
 
-      if (splash) splash.classList.add('hidden');
-      document.getElementById('viewLogin').classList.remove('hidden');
-    }
+  // กรณีที่ 3: ไม่มีเซสชัน ให้เข้าหน้าล็อกอิน
+  localStorage.removeItem('bfv_patrol_session');
+  if (splash) splash.classList.add('hidden');
+  document.getElementById('viewLogin').classList.remove('hidden');
+}
 
     function updateHeaderProfileUI(name, roleOrPos, imgUrl) {
       const badge = document.getElementById('userHeaderBadge');
@@ -2426,13 +2435,18 @@ backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
       }
     }
 
-    function handleAdminDashboardAccess() {
-      if (sessionStorage.getItem('bfv_admin_logged') === 'true') {
-        showAdminDashboardDirectly();
-      } else {
-        openModal('modalAdminLogin');
-      }
-    }
+    // 3. ปรับปรุง handleAdminDashboardAccess: บังคับให้กรอกรหัสแอดมินเสมอ ป้องกันคนอื่นกดข้าม
+function handleAdminDashboardAccess() {
+  // อนุญาตให้เข้าได้ทันทีเฉพาะกรณีที่เซสชันปัจจุบันเป็นบัญชีแอดมินจริงเท่านั้น
+  if (sessionStorage.getItem('bfv_admin_logged') === 'true' && currentPatrolStaff && currentPatrolStaff.isAdminAccount) {
+    showAdminDashboardDirectly();
+  } else {
+    // ถ้าเป็นเจ้าหน้าที่ทั่วไป หรือยังไม่ยืนยันรหัสแอดมิน บังคับเปิด Modal ล็อกอินแอดมินเสมอ
+    document.getElementById('adminLoginUser').value = '';
+    document.getElementById('adminLoginPass').value = '';
+    openModal('modalAdminLogin');
+  }
+}
 
     async function executeAdminLogin() {
   const u = document.getElementById('adminLoginUser').value.trim();
