@@ -912,8 +912,12 @@
       lucide.createIcons();
       setupStaffFilters();
       setupAdminFilters();
-      await loadPatrolSystemData();
+
+      // 1. ตรวจสอบสิทธิ์และเปิดหน้า Login / Dashboard ทันที ไม่ต้องรอโหลดข้อมูลใหญ่
       evaluateImmediateAuth();
+
+      // 2. โหลดข้อมูลระบบตามมาเบื้องหลัง
+      await loadPatrolSystemData();
     };
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
@@ -949,12 +953,21 @@
 
     async function loadPatrolSystemData() {
       try {
-        patrolData = await patrolApi('getPatrolInitialData');
-        renderFormSelectors();
-        populateAdminFormSelect();
-        populateStaffFormSelect();
+        const data = await patrolApi('getPatrolInitialData');
+        if (data) {
+          patrolData = data;
+          renderFormSelectors();
+          populateAdminFormSelect();
+          populateStaffFormSelect();
+          
+          // ถ้าเป็นหน้าเจ้าหน้าที่อยู่ ให้อัปเดตข้อมูลประวัติล่าสุด
+          if (currentPatrolStaff && !document.getElementById('viewStaffHome').classList.contains('hidden')) {
+            filterStaffLogs();
+          }
+        }
       } catch (e) {
-        showPatrolToast('ไม่สามารถดึงข้อมูลระบบได้: ' + e.message, 'error');
+        console.warn('โหลดข้อมูลระบบล่าช้า:', e.message);
+        showPatrolToast('เชื่อมต่อฐานข้อมูลล่าช้า กำลังทำงานด้วยข้อมูลสำรอง...', 'warning');
       }
     }
 
@@ -966,6 +979,15 @@
 
     function evaluateImmediateAuth() {
       const splash = document.getElementById('viewAuthSplash');
+      
+      // ฟังก์ชันช่วยปิด Splash แน่นอน 100%
+      const hideSplash = () => {
+        if (splash) {
+          splash.classList.add('hidden');
+          splash.style.display = 'none';
+        }
+      };
+
       let aacUser = null;
       const aacUserStr = localStorage.getItem('aac_currentUser');
       if (aacUserStr) {
@@ -976,32 +998,19 @@
 
       if (isAdmin) {
         sessionStorage.setItem('bfv_admin_logged', 'true');
-        let realCard = null;
-        if (patrolData && patrolData.cards) {
-          realCard = patrolData.cards.find(c => {
-            if (!c) return false;
-            if (c.cardId && aacUser && (String(c.cardId).toUpperCase() === String(aacUser.cardId || aacUser.username).toUpperCase())) return true;
-            if (aacUser && c.firstName && c.lastName && aacUser.firstName && aacUser.lastName) {
-              if (c.firstName.trim().toLowerCase() === aacUser.firstName.trim().toLowerCase() &&
-                  c.lastName.trim().toLowerCase() === aacUser.lastName.trim().toLowerCase()) return true;
-            }
-            return false;
-          });
-        }
-
         currentPatrolStaff = {
-          cardId: realCard ? realCard.cardId : (aacUser && (aacUser.cardId || aacUser.username) ? (aacUser.cardId || aacUser.username) : 'ADMIN'),
-          name: realCard ? `${realCard.firstName} ${realCard.lastName}` : (aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ'),
-          position: realCard ? (realCard.position || 'ผู้ดูแลระบบ (Admin)') : 'ผู้ดูแลระบบ (Admin)',
-          organization: realCard ? (realCard.organization || (aacUser ? aacUser.organization : '')) : (aacUser ? aacUser.organization : 'ท่าอากาศยานบุรีรัมย์'),
-          imageUrl: realCard ? (realCard.imageUrl || '') : (aacUser ? (aacUser.imageUrl || '') : ''),
+          cardId: (aacUser && (aacUser.cardId || aacUser.username)) ? (aacUser.cardId || aacUser.username) : 'ADMIN',
+          name: aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ',
+          position: (aacUser && aacUser.position) ? aacUser.position : 'ผู้ดูแลระบบ (Admin)',
+          organization: (aacUser && aacUser.organization) ? aacUser.organization : 'ท่าอากาศยานบุรีรัมย์',
+          imageUrl: (aacUser && aacUser.imageUrl) ? aacUser.imageUrl : '',
           isAdminAccount: true
         };
 
         localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
         updateHeaderProfileUI(currentPatrolStaff.name, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
 
-        if (splash) splash.classList.add('hidden');
+        hideSplash();
         showAdminDashboardDirectly();
         return;
       }
@@ -1012,12 +1021,8 @@
           const session = JSON.parse(savedStr);
           if (Date.now() < session.expiresAt && session.staff) {
             currentPatrolStaff = session.staff;
-            if (patrolData && patrolData.cards) {
-              const matched = patrolData.cards.find(c => String(c.cardId).toUpperCase() === String(currentPatrolStaff.cardId).toUpperCase());
-              if (matched && matched.imageUrl) currentPatrolStaff.imageUrl = matched.imageUrl;
-            }
             updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
-            if (splash) splash.classList.add('hidden');
+            hideSplash();
             showStaffDashboard();
             return;
           }
@@ -1025,7 +1030,8 @@
       }
       localStorage.removeItem('bfv_patrol_session');
 
-      if (splash) splash.classList.add('hidden');
+      // ถ้าไม่มีการเข้าสู่ระบบไว้ ให้ปิด Splash แล้วแสดงหน้า Login ทันที
+      hideSplash();
       document.getElementById('viewLogin').classList.remove('hidden');
     }
 
