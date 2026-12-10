@@ -908,21 +908,16 @@
     let staffPinsPagination = { page: 1, size: 10 };
     let isStaffPinsLoaded = false;
 
- window.onload = async () => {
+    window.onload = () => {
   lucide.createIcons();
   setupStaffFilters();
   setupAdminFilters();
-
-  // 1. ตรวจสอบสิทธิ์เบื้องต้นทันทีเพื่อแสดงชื่อ/รูป Header
+  
+  // ตรวจสอบสิทธิ์จาก Cache ทันทีโดยไม่ต้องรอโหลดข้อมูล ทำให้เปิดเว็บได้ใน 0.1 วินาที
   evaluateImmediateAuth();
-
-  // 2. รอโหลดโครงสร้างแบบฟอร์มและจุดตรวจให้เสร็จสมบูรณ์ก่อน (ไม่ชนคิวกัน)
-  await loadPatrolSystemData();
-
-  // 3. เมื่อแบบฟอร์มพร้อมแล้ว จึงสั่งดึงข้อมูลประจำเดือนของแดชบอร์ดแอดมิน
-  if (!document.getElementById('viewAdminDashboard').classList.contains('hidden')) {
-    fetchAdminMonthData();
-  }
+  
+  // ดึงข้อมูลระบบในเบื้องหลัง
+  loadPatrolSystemData();
 };
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
@@ -1436,182 +1431,101 @@ function formatPatrolDetailsSummary(detailsJson, fallbackAreas = '', isHtml = tr
       openPatrolForm(log.formId, log);
     }
 
-    // ฟังก์ชันสลับป้ายกำกับ ปกติ / ผิดปกติ ตามสถานะ Checkbox
-function toggleCheckpointStatus(cb) {
-  const lbl = cb.closest('label').querySelector('.checkpoint-label');
-  if (cb.checked) {
-    lbl.textContent = 'ปกติ';
-    lbl.className = 'checkpoint-label text-xs font-bold text-emerald-700';
-  } else {
-    lbl.textContent = 'ผิดปกติ';
-    lbl.className = 'checkpoint-label text-xs font-bold text-red-600';
-  }
-  
-  // ตรวจสอบว่าถ้ามีจุดใด "ผิดปกติ" ให้ปรับสรุปผลรวมเป็น "เหตุการณ์ไม่ปกติ" อัตโนมัติ
-  const allCbs = document.querySelectorAll('.checkpoint-cb');
-  const hasAbnormal = Array.from(allCbs).some(c => !c.checked);
-  if (hasAbnormal) {
-    const radioAbnormal = document.querySelector('input[name="overallStatus"][value="ABNORMAL"]');
-    if (radioAbnormal) {
-      radioAbnormal.checked = true;
-      updateOverallStatusUI();
-    }
-  }
-}
-    
-  function openPatrolForm(formId, existingLog = null) {
-  activeFormId = formId;
-  selectedFormPhotos = [];
-  selectedZones = [];
-  const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
-
-  document.getElementById('viewStaffHome').classList.add('hidden');
-  document.getElementById('viewAdminDashboard').classList.add('hidden');
-  document.getElementById('viewFormFill').classList.remove('hidden');
-
-  if (existingLog) {
-    document.getElementById('fillFormTitle').textContent = `แก้ไข: ${form.formName}`;
-    document.getElementById('fillFormSubTitle').textContent = `กำลังแก้ไขข้อมูลรายการ #${existingLog.id}`;
-    document.getElementById('lblSubmitBtn').textContent = 'บันทึกการแก้ไขรายงาน';
-  } else {
-    editingLogItem = null;
-    document.getElementById('fillFormTitle').textContent = form.formName;
-    document.getElementById('fillFormSubTitle').textContent = 'กรุณาตรวจสอบและบันทึกผลการลาดตระเวนให้ครบถ้วน';
-    document.getElementById('lblSubmitBtn').textContent = 'ส่งรายงานตรวจความปลอดภัย';
-  }
-
-  const offName = currentPatrolStaff ? currentPatrolStaff.name : (existingLog ? existingLog.officerName : '-');
-  const offCard = currentPatrolStaff ? currentPatrolStaff.cardId : (existingLog ? existingLog.cardId : '-');
-  const offPos = currentPatrolStaff ? currentPatrolStaff.position : (existingLog ? existingLog.officerPosition : '-');
-
-  document.getElementById('fillOfficerName').textContent = `${offName} (${offCard})`;
-  document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${offPos}`;
-
-  const roundSelect = document.getElementById('selectPatrolRound');
-  roundSelect.innerHTML = patrolData.rounds.map(r => `
-    <option value="${r.roundName} (${r.timeRange})" ${existingLog && existingLog.roundName.includes(r.roundName) ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>
-  `).join('');
-
-  // ฟังก์ชัน Clean ID ตัด single quote และ space
-  const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
-
-  const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
-  const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
-
-  const zoneBox = document.getElementById('zoneSelectionBox');
-  const zoneContainer = document.getElementById('zonePillsContainer');
-
-  if (parentZones.length > 0) {
-    zoneBox.classList.remove('hidden');
-
-    if (existingLog) {
+    function openPatrolForm(formId, existingLog = null) {
+      activeFormId = formId;
+      selectedFormPhotos = [];
       selectedZones = [];
+      const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
 
-      // ใช้สูตรเดียวกับหน้าดูรายละเอียด (รูปที่ 2) ในการสกัดชื่อโซนทั้งหมด
-      let savedDetails = {};
-      if (existingLog.detailsJson) {
-        try { savedDetails = JSON.parse(existingLog.detailsJson); } catch(e){}
+      document.getElementById('viewStaffHome').classList.add('hidden');
+      document.getElementById('viewAdminDashboard').classList.add('hidden');
+      document.getElementById('viewFormFill').classList.remove('hidden');
+
+      if (existingLog) {
+        document.getElementById('fillFormTitle').textContent = `แก้ไข: ${form.formName}`;
+        document.getElementById('fillFormSubTitle').textContent = `กำลังแก้ไขข้อมูลรายการ #${existingLog.id}`;
+        document.getElementById('lblSubmitBtn').textContent = 'บันทึกการแก้ไขรายงาน';
+      } else {
+        editingLogItem = null;
+        document.getElementById('fillFormTitle').textContent = form.formName;
+        document.getElementById('fillFormSubTitle').textContent = 'กรุณาตรวจสอบและบันทึกผลการลาดตระเวนให้ครบถ้วน';
+        document.getElementById('lblSubmitBtn').textContent = 'ส่งรายงานตรวจความปลอดภัย';
       }
 
-      const inspectedZoneNames = new Set();
+      const offName = currentPatrolStaff ? currentPatrolStaff.name : (existingLog ? existingLog.officerName : '-');
+      const offCard = currentPatrolStaff ? currentPatrolStaff.cardId : (existingLog ? existingLog.cardId : '-');
+      const offPos = currentPatrolStaff ? currentPatrolStaff.position : (existingLog ? existingLog.officerPosition : '-');
 
-      // สกัดจาก detailsJson
-      Object.keys(savedDetails).forEach(k => {
-        if (k.includes(' > ')) {
-          inspectedZoneNames.add(k.split(' > ')[0].trim().toLowerCase());
+      document.getElementById('fillOfficerName').textContent = `${offName} (${offCard})`;
+      document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${offPos}`;
+
+      const roundSelect = document.getElementById('selectPatrolRound');
+      roundSelect.innerHTML = patrolData.rounds.map(r => `
+        <option value="${r.roundName} (${r.timeRange})" ${existingLog && existingLog.roundName.includes(r.roundName) ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>
+      `).join('');
+
+      const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
+      const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => String(child.parentAreaId) === String(a.id)));
+
+      const zoneBox = document.getElementById('zoneSelectionBox');
+      const zoneContainer = document.getElementById('zonePillsContainer');
+
+      if (parentZones.length > 0) {
+        zoneBox.classList.remove('hidden');
+
+        if (existingLog && existingLog.inspectedAreas) {
+          selectedZones = parentZones.filter(pz => existingLog.inspectedAreas.includes(pz.areaName)).map(pz => String(pz.id));
+          if (selectedZones.length === 0) selectedZones = [String(parentZones[0].id)];
         } else {
-          // หากคีย์ไม่มี " > " ให้ค้นหาจากฐานข้อมูลว่าจุดนี้สังกัดโซนแม่ใด
-          const matchedArea = patrolData.areas.find(a => a.areaName.trim().toLowerCase() === k.trim().toLowerCase());
-          if (matchedArea && matchedArea.parentAreaId) {
-            const pObj = patrolData.areas.find(p => cleanId(p.id) === cleanId(matchedArea.parentAreaId));
-            if (pObj) inspectedZoneNames.add(pObj.areaName.trim().toLowerCase());
-          }
+          selectedZones = [String(parentZones[0].id)];
         }
-      });
 
-      // สกัดจาก inspectedAreas เสริม
-      if (existingLog.inspectedAreas) {
-        existingLog.inspectedAreas.split(',').forEach(item => {
-          const cleanItem = item.replace(/[\[\]]/g, '').trim().toLowerCase();
-          if (cleanItem) inspectedZoneNames.add(cleanItem);
-        });
+        zoneContainer.innerHTML = parentZones.map(pz => `
+          <label class="p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${selectedZones.includes(String(pz.id)) ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}">
+            <span class="text-xs font-black text-slate-800">${pz.areaName}</span>
+            <input type="checkbox" value="${pz.id}" ${selectedZones.includes(String(pz.id)) ? 'checked' : ''} onchange="toggleZoneSelection(this)" class="w-4 h-4 text-blue-600 rounded">
+          </label>
+        `).join('');
+      } else {
+        zoneBox.classList.add('hidden');
+        selectedZones = [];
       }
 
-      // นำโซนที่สกัดได้มาจับคู่กับ parentZones ของแบบฟอร์มนี้
-      parentZones.forEach(pz => {
-        const pzName = pz.areaName.trim().toLowerCase();
-        const pzIdStr = cleanId(pz.id);
-        let isMatched = false;
-
-        for (let zName of inspectedZoneNames) {
-          if (zName === pzName || zName.includes(pzName) || pzName.includes(zName)) {
-            isMatched = true;
-            break;
-          }
+      if (existingLog) {
+        document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
+        document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
+        if (existingLog.imageUrls) {
+          selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
         }
-
-        if (isMatched && !selectedZones.includes(pzIdStr)) {
-          selectedZones.push(pzIdStr);
-        }
-      });
-
-      // ถ้ายังไม่พบโซนใดเลย ให้เลือกโซนแรกเป็นค่าเริ่มต้น
-      if (selectedZones.length === 0 && parentZones.length > 0) {
-        selectedZones = [cleanId(parentZones[0].id)];
+      } else {
+        document.querySelector('input[name="overallStatus"][value="NORMAL"]').checked = true;
+        document.getElementById('txtAbnormalDetails').value = '';
       }
-    } else {
-      selectedZones = [cleanId(parentZones[0].id)];
+
+      renderCheckpointsUI(existingLog);
+      updateOverallStatusUI();
+      renderPhotoThumbnails();
+      lucide.createIcons();
     }
-
-    zoneContainer.innerHTML = parentZones.map(pz => `
-      <label class="p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${selectedZones.includes(cleanId(pz.id)) ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}">
-        <span class="text-xs font-black text-slate-800">${pz.areaName}</span>
-        <input type="checkbox" value="${cleanId(pz.id)}" ${selectedZones.includes(cleanId(pz.id)) ? 'checked' : ''} onchange="toggleZoneSelection(this)" class="w-4 h-4 text-blue-600 rounded">
-      </label>
-    `).join('');
-  } else {
-    zoneBox.classList.add('hidden');
-    selectedZones = [];
-  }
-
-  if (existingLog) {
-    document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
-    document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
-    if (existingLog.imageUrls) {
-      selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
-    }
-  } else {
-    document.querySelector('input[name="overallStatus"][value="NORMAL"]').checked = true;
-    document.getElementById('txtAbnormalDetails').value = '';
-  }
-
-  renderCheckpointsUI(existingLog);
-  updateOverallStatusUI();
-  renderPhotoThumbnails();
-  lucide.createIcons();
-}
 
     function toggleZoneSelection(cb) {
-  if (cb.checked) {
-    if (!selectedZones.includes(cb.value)) selectedZones.push(cb.value);
-  } else {
-    selectedZones = selectedZones.filter(z => z !== cb.value);
-  }
-  cb.closest('label').className = `p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${cb.checked ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}`;
-  
-  // ส่ง editingLogItem เข้าไปเสมอ เพื่อให้คงสถานะติ๊กถูก/ผิดปกติของจุดตรวจไว้
-  renderCheckpointsUI(editingLogItem);
-}
+      if (cb.checked) {
+        if (!selectedZones.includes(cb.value)) selectedZones.push(cb.value);
+      } else {
+        selectedZones = selectedZones.filter(z => z !== cb.value);
+      }
+      cb.closest('label').className = `p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${cb.checked ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}`;
+      renderCheckpointsUI();
+    }
 
- function renderCheckpointsUI(existingLog = null) {
+    function renderCheckpointsUI(existingLog = null) {
   const container = document.getElementById('checkpointsList');
-  const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
   const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(activeFormId));
   
   // 1. แยกโซนแม่ที่มีลูก
-  const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
-  // 2. แยกจุดตรวจทั่วไปเดี่ยวๆ
-  const standaloneAreas = areas.filter(a => !a.parentAreaId && !areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+  const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => String(child.parentAreaId) === String(a.id)));
+  // 2. แยกจุดตรวจทั่วไปเดี่ยวๆ (ไม่มีโซนแม่ และไม่ได้เป็นโซนแม่ของใคร)
+  const standaloneAreas = areas.filter(a => !a.parentAreaId && !areas.some(child => String(child.parentAreaId) === String(a.id)));
 
   let savedDetails = {};
   if (existingLog && existingLog.detailsJson) {
@@ -1620,25 +1534,9 @@ function toggleCheckpointStatus(cb) {
 
   let html = '';
 
-  // 1) ส่วนแสดงผลจุดตรวจทั่วไป / พื้นที่หลัก
-  // รวมเฉพาะจุดตรวจเดี่ยวที่ไม่สังกัดโซนแม่ใดๆ
-  const standaloneList = [...standaloneAreas];
-  if (existingLog) {
-    Object.keys(savedDetails).forEach(k => {
-      if (!k.includes(' > ')) {
-        const cleanK = k.trim();
-        // ตรวจว่าจุดนี้ไม่ได้เป็นลูกของโซนแม่ใดๆ จึงจะนำมาไว้ในพื้นที่ทั่วไป
-        const matched = patrolData.areas.find(a => a.areaName.trim() === cleanK);
-        const hasParent = matched && matched.parentAreaId;
-        if (!hasParent && !standaloneList.some(s => s.areaName.trim() === cleanK)) {
-          standaloneList.push({ areaName: cleanK, isMandatory: false });
-        }
-      }
-    });
-  }
-
-  if (standaloneList.length > 0) {
-    const standaloneHtml = standaloneList.map((area, idx) => {
+  // 1) ส่วนแสดงผลจุดตรวจทั่วไป (ถ้ามีในฟอร์ม จะแสดงให้เห็นเสมอ ไม่ตกหล่น)
+  if (standaloneAreas.length > 0) {
+    const standaloneHtml = standaloneAreas.map((area, idx) => {
       const isChecked = savedDetails[area.areaName] !== undefined ? (savedDetails[area.areaName] === 'ปกติ') : true;
       return `
       <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-sm">
@@ -1647,8 +1545,8 @@ function toggleCheckpointStatus(cb) {
           ${isTrue(area.isMandatory) ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
         </div>
         <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
-          <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCheckpointStatus(this)" class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${area.areaName}">
-          <span class="checkpoint-label text-xs font-bold ${isChecked ? 'text-emerald-700' : 'text-red-600'}">${isChecked ? 'ปกติ' : 'ผิดปกติ'}</span>
+          <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${area.areaName}">
+          <span class="text-xs font-bold text-emerald-700">ปกติ</span>
         </label>
       </div>`;
     }).join('');
@@ -1659,7 +1557,7 @@ function toggleCheckpointStatus(cb) {
           <span class="font-black text-xs text-slate-800 flex items-center gap-1.5">
             <i data-lucide="map-pin" class="w-4 h-4 text-slate-600"></i> จุดตรวจทั่วไป / พื้นที่หลัก
           </span>
-          <span class="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">${standaloneList.length} จุดตรวจ</span>
+          <span class="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">${standaloneAreas.length} จุดตรวจ</span>
         </div>
         <div class="space-y-2">${standaloneHtml}</div>
       </div>
@@ -1668,41 +1566,15 @@ function toggleCheckpointStatus(cb) {
 
   // 2) ส่วนแสดงผลจุดตรวจตามโซนแม่ที่เลือก
   if (parentZones.length > 0) {
-    const activeParents = parentZones.filter(a => selectedZones.includes(cleanId(a.id)));
+    const activeParents = parentZones.filter(a => selectedZones.includes(String(a.id)));
     
-    if (activeParents.length === 0 && standaloneList.length === 0) {
+    if (activeParents.length === 0 && standaloneAreas.length === 0) {
       container.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 p-4 rounded-2xl border border-amber-200 text-center font-bold">กรุณาคลิกเลือกโซนที่ต้องการตรวจด้านบน</p>';
       return;
     }
 
     const zonesHtml = activeParents.map((parent, pIdx) => {
-      // ดึงลูกจากฐานข้อมูลปัจจุบัน
-      let childAreas = areas.filter(a => cleanId(a.parentAreaId) === cleanId(parent.id));
-      
-      // ดึงลูกจากประวัติเดิมเพิ่มเติม
-      if (existingLog) {
-        Object.keys(savedDetails).forEach(k => {
-          let pName = '';
-          let cName = k.trim();
-          if (k.includes(' > ')) {
-            const parts = k.split(' > ');
-            pName = parts[0].trim();
-            cName = parts[1].trim();
-          } else {
-            const matched = patrolData.areas.find(a => a.areaName.trim() === cName);
-            if (matched && cleanId(matched.parentAreaId) === cleanId(parent.id)) {
-              pName = parent.areaName.trim();
-            }
-          }
-
-          if (pName.toLowerCase() === parent.areaName.trim().toLowerCase()) {
-            if (!childAreas.some(c => c.areaName.trim() === cName)) {
-              childAreas.push({ areaName: cName, isMandatory: false });
-            }
-          }
-        });
-      }
-
+      const childAreas = areas.filter(a => String(a.parentAreaId) === String(parent.id));
       const colorClass = pIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
 
       const itemsHtml = childAreas.map((child, cIdx) => {
@@ -1710,8 +1582,7 @@ function toggleCheckpointStatus(cb) {
         let val = 'ปกติ';
         if (savedDetails[fullKey] !== undefined) val = savedDetails[fullKey];
         else if (savedDetails[child.areaName] !== undefined) val = savedDetails[child.areaName];
-        
-        const isChecked = (val === 'ปกติ');
+        const isChecked = val === 'ปกติ';
 
         return `
         <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-sm">
@@ -1720,8 +1591,8 @@ function toggleCheckpointStatus(cb) {
             ${isTrue(child.isMandatory) ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
           </div>
           <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
-            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCheckpointStatus(this)" class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${child.areaName}" data-parent="${parent.areaName}">
-            <span class="checkpoint-label text-xs font-bold ${isChecked ? 'text-emerald-700' : 'text-red-600'}">${isChecked ? 'ปกติ' : 'ผิดปกติ'}</span>
+            <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${child.areaName}" data-parent="${parent.areaName}">
+            <span class="text-xs font-bold text-emerald-700">ปกติ</span>
           </label>
         </div>`;
       }).join('');
@@ -2316,20 +2187,14 @@ processBackgroundQueue();
 }
 
     function showAdminDashboardDirectly() {
-  document.getElementById('viewLogin').classList.add('hidden');
-  document.getElementById('viewStaffHome').classList.add('hidden');
-  document.getElementById('viewFormFill').classList.add('hidden');
-  document.getElementById('viewAdminDashboard').classList.remove('hidden');
-  document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่ (ส่งตรวจ)';
-  
-  // เรียกดึงข้อมูลเฉพาะเมื่อยังไม่มีข้อมูล
-  if (currentMonthRawLogs.length === 0) {
-    fetchAdminMonthData();
-  } else {
-    applyAdminClientFilters();
-  }
-  lucide.createIcons();
-}
+      document.getElementById('viewLogin').classList.add('hidden');
+      document.getElementById('viewStaffHome').classList.add('hidden');
+      document.getElementById('viewFormFill').classList.add('hidden');
+      document.getElementById('viewAdminDashboard').classList.remove('hidden');
+      document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่ (ส่งตรวจ)';
+      fetchAdminMonthData();
+      lucide.createIcons();
+    }
 
     // ========================================================
     // ตัวแปรและฟังก์ชันจัดการ PIN ของแอดมิน (รองรับ Cache + Filter + Pagination)
