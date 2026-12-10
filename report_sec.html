@@ -29,22 +29,28 @@
         display: block !important; 
         background: #ffffff !important;
         width: 100% !important;
-        /* บังคับพิมพ์สีพื้นหลังและสีกราฟิก 100% ไม่ให้หัวตารางกลายเป็นสีขาว */
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
         color-adjust: exact !important;
       }
       @page { 
         size: A4 landscape; 
-        margin: 8mm 10mm 8mm 10mm; /* เว้นระยะขอบซ้าย-ขวา 10mm สระไม่ตกขอบแน่นอน */
+        margin: 6mm 8mm 6mm 8mm; /* ขอบบน 6mm, ขอบข้าง 8mm, ขอบล่าง 6mm พอดีเป๊ะ */
       }
       .native-print-page {
         page-break-after: always !important;
         break-after: page !important;
-        box-sizing: border-box;
+        box-sizing: border-box !important;
         width: 100% !important;
+        /* ใช้ความสูงมิลลิเมตรจริงของ A4 แนวนอน เพื่อดันส่วนท้ายลงชิดล่างเหมือนแบบที่ 2 */
+        height: 196mm !important;
+        max-height: 196mm !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        padding: 0 !important;
+        margin: 0 !important;
       }
-      /* บังคับสีพื้นหลังของหัวตาราง */
       .native-print-page thead tr {
         background-color: #f1f5f9 !important;
         -webkit-print-color-adjust: exact !important;
@@ -3292,13 +3298,13 @@
 
           // ท้ายกระดาษ: ใส่ padding-right: 12px ป้องกันสระ "า" ตกขอบ
           const footerHtml = `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; padding-right: 12px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; padding-bottom: 2px; padding-right: 6px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
               <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
               <span style="font-weight: bold; color: #0f172a; white-space: nowrap;">หน้า ${pageNum} จากทั้งหมด ${totalReportPages} หน้า</span>
             </div>`;
 
           fullPrintHtml += `
-            <div class="native-print-page" style="width: 100%; min-height: 98vh; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 8px; font-family: 'Sarabun', sans-serif;">
+            <div class="native-print-page" style="width: 100%; height: 196mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; font-family: 'Sarabun', sans-serif;">
               <div>
                 ${headerHtml}
                 <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="0" cellspacing="0">
@@ -3346,7 +3352,7 @@
         }).join('');
 
         const appendixHtml = `
-          <div class="native-print-page" style="width: 100%; min-height: 98vh; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 8px; font-family: 'Sarabun', sans-serif;">
+          <div class="native-print-page" style="width: 100%; height: 196mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; font-family: 'Sarabun', sans-serif;">
             <div>
               <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
                 <h3 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
@@ -3356,7 +3362,7 @@
                 ${referenceCardsHtml}
               </div>
             </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; padding-right: 12px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; padding-bottom: 2px; padding-right: 6px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
               <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
               <span style="font-weight: bold; color: #0f172a; white-space: nowrap;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
             </div>
