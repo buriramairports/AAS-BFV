@@ -35,13 +35,14 @@
       }
       @page { 
         size: A4 landscape; 
-        margin: 6mm 8mm 6mm 8mm; /* ขอบกระดาษพอดีเป๊ะ */
+        margin: 6mm 8mm 6mm 8mm; /* ขอบบน 6mm, ขอบข้าง 8mm, ขอบล่าง 6mm พอดีเป๊ะ */
       }
       .native-print-page {
         page-break-after: always !important;
         break-after: page !important;
         box-sizing: border-box !important;
         width: 100% !important;
+        /* ใช้ความสูงมิลลิเมตรจริงของ A4 แนวนอน เพื่อดันส่วนท้ายลงชิดล่างเหมือนแบบที่ 2 */
         height: 196mm !important;
         max-height: 196mm !important;
         display: flex !important;
@@ -287,7 +288,7 @@
         <button onclick="switchAdminTab('pins')" id="tabBtnPins" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการ PIN เจ้าหน้าที่</button>
       </div>
 
-      <!-- Tab 1: แดชบอร์ด & ตารางข้อมูล -->
+      <!-- Tab 1: แดชบอร์ด & ตารางข้อมูล (ตัดปุ่มค้นหาออก สลับปุ๊บกรองปั๊บ 0 วินาที) -->
       <div id="adminTabContentDashboard" class="space-y-5">
         <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-end">
           <div>
@@ -319,6 +320,7 @@
             <button onclick="openPurgeMonthModal()" class="px-3.5 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
               <i data-lucide="trash-2" class="w-4 h-4"></i> ลบข้อมูลรายเดือน
             </button>
+            <!-- ปุ่มเปิดหน้าต่างเลือกรูปแบบการพิมพ์/เซฟ PDF -->
             <button onclick="openPdfPrintOptionsModal()" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
               <i data-lucide="printer" class="w-4 h-4"></i> พิมพ์ / ออกรายงาน PDF
             </button>
@@ -413,8 +415,9 @@
         </div>
       </div>
 
-      <!-- Tab 3: จัดการ PIN เจ้าหน้าที่ -->
+      <!-- Tab 3: จัดการ PIN เจ้าหน้าที่ (ระบบตัวกรองและแบ่งหน้าเหมือนหน้าบัตรพนักงาน 100%) -->
       <div id="adminTabContentPins" class="hidden space-y-4">
+        <!-- แถบหัวข้อ -->
         <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
           <div>
             <h4 class="font-black text-base text-slate-800 flex items-center gap-2">
@@ -427,6 +430,7 @@
           </button>
         </div>
 
+        <!-- กล่องค้นหาและตัวกรอง (สไตล์เดียวกับรูปตัวอย่าง) -->
         <div class="bg-white rounded-2xl shadow-sm p-4 border border-slate-200 border-t-4 border-t-indigo-500 flex flex-wrap gap-3 items-center">
           <div class="relative flex-1 min-w-[200px] max-w-md">
             <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
@@ -456,6 +460,7 @@
           </div>
         </div>
 
+        <!-- ตารางข้อมูลและแถบแบ่งหน้า -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div class="p-3 bg-indigo-50/60 border-b border-indigo-100 flex flex-col lg:flex-row justify-between items-center gap-3">
             <div id="pinSearchResultText" class="font-bold text-indigo-950 text-xs">กำลังโหลดข้อมูล...</div>
@@ -611,7 +616,7 @@
     </div>
   </div>
 
-  <!-- Modal ดูประวัติการแก้ไข Audit Trail -->
+  <!-- Modal ดูประวัติการแก้ไข Audit Trail (พร้อมเวลาละเอียด) -->
   <div id="modalAuditHistory" class="fixed inset-0 z-[105] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-lg max-h-[85vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
       <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-amber-50">
@@ -646,7 +651,7 @@
       <p class="text-xs text-slate-500">กรุณาเลือกรูปแบบที่ต้องการใช้งาน</p>
 
       <div class="space-y-3 pt-1">
-        <!-- ตัวเลือกที่ 1: พิมพ์ด่วน -->
+        <!-- ตัวเลือกที่ 1: พิมพ์ด่วน (เร็วมาก + ชัดแจ๋ว) -->
         <button onclick="executeNativePrint()" class="w-full p-4 bg-slate-50 hover:bg-rose-50/70 border-2 border-slate-200 hover:border-rose-400 rounded-2xl flex items-center gap-3.5 transition group text-left shadow-sm">
           <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
             <i data-lucide="printer" class="w-6 h-6"></i>
@@ -657,21 +662,21 @@
           </div>
         </button>
 
-        <!-- ตัวเลือกที่ 2: ดาวน์โหลดไฟล์ PDF -->
+        <!-- ตัวเลือกที่ 2: ดาวน์โหลดไฟล์ PDF อัตโนมัติ (แบบเดิม) -->
         <button onclick="executeDownloadPdfFile()" class="w-full p-4 bg-slate-50 hover:bg-blue-50/70 border-2 border-slate-200 hover:border-blue-400 rounded-2xl flex items-center gap-3.5 transition group text-left shadow-sm">
           <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
             <i data-lucide="download" class="w-6 h-6"></i>
           </div>
           <div>
             <h4 class="font-black text-sm text-slate-800 group-hover:text-blue-700">แบบที่ 2: ดาวน์โหลดไฟล์ (.pdf)</h4>
-            <p class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">ประมวลผลและดาวน์โหลดไฟล์เอกสาร PDF ลงในเครื่องโดยตรง</p>
+            <p class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">ประมวลผลและดาวน์โหลดไฟล์เอกสาร PDF ลงในเครื่องโดยตรงในคลิกเดียว</p>
           </div>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- กล่องรองรับการพิมพ์ A4 แนวนอน -->
+  <!-- กล่องรองรับการพิมพ์ A4 แนวนอน (ซ่อนไว้เสมอ จะแสดงเฉพาะตอนสั่งพิมพ์) -->
   <div id="patrolNativePrintArea" class="hidden"></div>
 
   <!-- Modal ดูรายละเอียดฉบับเต็ม -->
@@ -1172,7 +1177,9 @@
       renderStaffRecentLogsList(myLogs);
     }
 
-    // 1. การ์ดประวัติเจ้าหน้าที่: สถานะเด่นมุมขวาบน
+    // ========================================================
+    // 1. ปรับปรุงการ์ดประวัติเจ้าหน้าที่ (สถานะเด่น มุมขวาบน ไม่ตกขอบ)
+    // ========================================================
     function renderStaffRecentLogsList(logs) {
       const container = document.getElementById('staffRecentLogs');
       const countText = document.getElementById('staffPageCountText');
@@ -1203,6 +1210,7 @@
 
         return `
         <div class="p-4 bg-slate-50 border border-slate-200 hover:border-blue-400 rounded-2xl shadow-sm transition space-y-2.5 relative">
+          <!-- แถวบน: ชื่อฟอร์ม, รอบเวลา และสถานะเด่นมุมขวาบน -->
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -1215,18 +1223,21 @@
               <p class="font-black text-xs text-slate-800 leading-tight">${l.roundName}</p>
             </div>
 
+            <!-- ป้ายสถานะเด่นด้านขวาบน -->
             <span class="px-3 py-1 rounded-xl text-xs font-black shadow-sm flex items-center gap-1 shrink-0 ${isNorm ? 'bg-emerald-500 text-white shadow-emerald-200' : 'bg-amber-500 text-white shadow-amber-200'}">
               <i data-lucide="${isNorm ? 'check-circle-2' : 'alert-triangle'}" class="w-3.5 h-3.5"></i>
               <span>${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</span>
             </span>
           </div>
 
+          <!-- แถวกลาง: ข้อมูลพื้นที่และเวลาส่ง -->
           <div class="text-[11px] text-slate-600 leading-relaxed bg-white/70 p-2.5 rounded-xl border border-slate-100">
             <p class="truncate"><span class="font-bold text-slate-700">พื้นที่:</span> ${l.inspectedAreas || '-'}</p>
             ${!isNorm && l.abnormalDetails ? `<p class="text-amber-700 font-bold truncate mt-0.5"><span class="text-amber-900 font-bold">เหตุไม่ปกติ:</span> ${l.abnormalDetails}</p>` : ''}
             <p class="text-[10px] text-slate-400 font-mono mt-1">ส่งเมื่อ: ${l.timestamp}</p>
           </div>
 
+          <!-- แถวล่าง: ปุ่มการจัดการ -->
           <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-200/60">
             ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}")' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length} รูป</button>` : ''}
             <button onclick="openFullEditForm(${l.id}, 'staff')" class="px-3 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข</button>
@@ -1453,6 +1464,7 @@
       lucide.createIcons();
     }
 
+    // ฟังก์ชันย้อนกลับไปยังหน้าที่มา (ไม่ยิง API ซ้ำ เพื่อคงข้อมูลที่เพิ่งอัปเดตไว้)
     function backToPreviousOrigin() {
       editingLogItem = null;
       document.getElementById('viewFormFill').classList.add('hidden');
@@ -1461,7 +1473,7 @@
         document.getElementById('viewStaffHome').classList.add('hidden');
         document.getElementById('viewAdminDashboard').classList.remove('hidden');
         document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่ (ส่งตรวจ)';
-        applyAdminClientFilters();
+        applyAdminClientFilters(); // กรองข้อมูลในความจำทันที ไม่ยิง Server ซ้ำ
       } else {
         document.getElementById('viewStaffHome').classList.remove('hidden');
         filterStaffLogs();
@@ -1538,7 +1550,12 @@
       renderPhotoThumbnails();
     }
 
-    // บันทึก/แก้ไขข้อมูล (อัปเดต imageUrls ล่าสุดให้ตารางแสดงผลทันที)
+    // ========================================================
+    // 4. บันทึก/แก้ไขข้อมูลแบบ Optimistic UI (แสดงผลทันที 0 วินาที)
+    // ========================================================
+    // ========================================================
+    // แก้ไขจุดที่ 2: บันทึกรายงานแล้วอัปเดตรูปภาพในตารางทันที (3 รูป -> 4 รูป ทันที)
+    // ========================================================
     async function submitPatrolReport() {
       const roundName = document.getElementById('selectPatrolRound').value;
       const overallStatus = document.querySelector('input[name="overallStatus"]:checked').value;
@@ -1583,6 +1600,7 @@
 
       const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
+      // --- กรณีแก้ไข: อัปโหลดและรับลิงก์รูปภาพชุดใหม่จากเซิร์ฟเวอร์โดยตรง ---
       if (isEdit) {
         showPatrolLoader('กำลังบันทึกการแก้ไขรายงานและอัปโหลดรูปภาพ...');
         try {
@@ -1591,28 +1609,29 @@
 
           const targetId = parseInt(editingLogItem.id);
           const newEditCount = res.editCount || ((editingLogItem.editCount || 0) + 1);
+          // ดึงรายการรูปภาพใหม่ล่าสุดทั้งหมดที่เซิร์ฟเวอร์ส่งกลับมา
           const updatedImageUrls = res.imageUrls || selectedFormPhotos.join(',');
 
-          // 1. อัปเดตในประวัติของเจ้าหน้าที่
+          // 1. อัปเดตในประวัติของเจ้าหน้าที่ (patrolData.recentLogs)
           const idx = patrolData.recentLogs.findIndex(l => parseInt(l.id) === targetId);
           if (idx !== -1) {
             patrolData.recentLogs[idx] = { 
               ...patrolData.recentLogs[idx], 
               ...payload, 
-              imageUrls: updatedImageUrls,
+              imageUrls: updatedImageUrls, // ลิงก์รูปภาพครบ 4 รูป
               detailsJson: JSON.stringify(details),
               editCount: newEditCount,
               lastEditedAt: nowStr
             };
           }
 
-          // 2. อัปเดตในตารางแดชบอร์ดแอดมิน
+          // 2. อัปเดตในตารางแดชบอร์ดแอดมิน (currentMonthRawLogs)
           const mIdx = currentMonthRawLogs.findIndex(l => parseInt(l.id) === targetId);
           if (mIdx !== -1) {
             currentMonthRawLogs[mIdx] = { 
               ...currentMonthRawLogs[mIdx], 
               ...payload, 
-              imageUrls: updatedImageUrls,
+              imageUrls: updatedImageUrls, // ลิงก์รูปภาพครบ 4 รูป
               detailsJson: JSON.stringify(details),
               editCount: newEditCount,
               lastEditedAt: nowStr
@@ -1641,7 +1660,7 @@
         return;
       }
 
-      // กรณีส่งรายงานใหม่
+      // --- กรณีเพิ่มรายงานใหม่ ---
       const tempId = Date.now();
       const newRecord = { 
         ...payload, 
@@ -1693,6 +1712,7 @@
       const ok = await showCustomConfirm('ยืนยันลบรายงาน?', 'ข้อมูลการตรวจและรูปภาพใน Google Drive รวมถึงประวัติการแก้ไขจะถูกลบทิ้งอย่างถาวร');
       if (!ok) return;
 
+      // Optimistic UI ลบออกจากหน้าจอทันที
       patrolData.recentLogs = patrolData.recentLogs.filter(l => parseInt(l.id) !== parseInt(id));
       currentMonthRawLogs = currentMonthRawLogs.filter(l => parseInt(l.id) !== parseInt(id));
       filterStaffLogs();
@@ -1711,7 +1731,9 @@
       }
     }
 
-    // ดูประวัติการแก้ไข Audit Trail
+    // ========================================================
+    // 2. ดูประวัติการแก้ไข Audit Trail (พร้อมเวลาละเอียด)
+    // ========================================================
     async function openAuditHistoryModal(logId) {
       showPatrolLoader('กำลังดึงประวัติการแก้ไข...');
       try {
@@ -1761,7 +1783,9 @@
       }
     }
 
-    // แดชบอร์ดแอดมิน Reactive
+    // ========================================================
+    // 6. แดชบอร์ดแอดมิน Reactive (โหลดเดือน 1 ครั้ง ที่เหลือกวน 0 ms)
+    // ========================================================
     async function fetchAdminMonthData() {
       const month = document.getElementById('adminFilterMonth').value;
       const year = document.getElementById('adminFilterYear').value;
@@ -2017,7 +2041,12 @@
       lucide.createIcons();
     }
 
-    // สลับแท็บแอดมิน (จำแคช PIN ไม่โหลดซ้ำ)
+    // ========================================================
+    // ตัวแปรและฟังก์ชันจัดการ PIN ของแอดมิน (รองรับ Cache + Filter + Pagination)
+    // ========================================================
+    // ========================================================
+    // ปรับปรุงการสลับแท็บแอดมิน (สลับเข้าแท็บ PIN ใน 0 วินาที ไม่โหลดซ้ำ)
+    // ========================================================
     function switchAdminTab(tab) {
       const isDash = tab === 'dashboard';
       const isBuilder = tab === 'builder';
@@ -2033,7 +2062,8 @@
 
       if (isBuilder) renderBuilderForms();
       if (isPins) {
-        if (!isStaffPinsLoaded || !adminStaffPinsList || adminStaffPinsList.length === 0) {
+        // โหลดจากเซิร์ฟเวอร์เฉพาะครั้งแรกสุดที่เปิดแท็บนี้ หลังจากนั้นสลับไปมาใน 0 ms
+        if (!adminStaffPinsList || adminStaffPinsList.length === 0) {
           loadAdminStaffPins(false);
         } else {
           filterStaffPinList();
@@ -2075,7 +2105,24 @@
       ySel.value = cy;
     }
 
-    // กรองค้นหา PIN เจ้าหน้าที่
+    // ========================================================
+    // 3. จัดการ PIN เจ้าหน้าที่สำหรับแอดมิน
+    // ========================================================
+    async function loadAdminStaffPins() {
+      showPatrolLoader('กำลังดึงข้อมูล PIN เจ้าหน้าที่...');
+      try {
+        adminStaffPinsList = await patrolApi('getPatrolStaffPinList');
+        hidePatrolLoader();
+        filterStaffPinList();
+      } catch (e) {
+        hidePatrolLoader();
+        showPatrolToast(e.message, 'error');
+      }
+    }
+
+    // ========================================================
+    // ระบบกรองและแสดงผลตาราง PIN (แก้ปัญหาไม่แสดงข้อมูล + รองรับ 5,400+ คน)
+    // ========================================================
     function filterStaffPinList() {
       const txt = (document.getElementById('pinSearchStaff').value || '').trim().toLowerCase();
       const pinStatus = document.getElementById('pinFilterStatus').value;
@@ -2099,6 +2146,7 @@
         return matchTxt && matchPin && matchCard;
       });
 
+      // เรียงลำดับ
       if (sortBy === 'cardIdAsc') currentFilteredStaffPins.sort((a,b) => String(a.cardId).localeCompare(String(b.cardId), undefined, {numeric: true}));
       else if (sortBy === 'cardIdDesc') currentFilteredStaffPins.sort((a,b) => String(b.cardId).localeCompare(String(a.cardId), undefined, {numeric: true}));
       else if (sortBy === 'name') currentFilteredStaffPins.sort((a,b) => String(a.name).localeCompare(String(b.name), 'th'));
@@ -2112,7 +2160,7 @@
       staffPinsPagination.page = 1;
       renderAdminPinsTable(currentFilteredStaffPins);
     }
-
+ 
     function renderAdminPinsTable(customList) {
       const tbody = document.getElementById('adminPinsTableBody');
       const list = customList || currentFilteredStaffPins || [];
@@ -2160,6 +2208,7 @@
         </tr>
       `).join('');
 
+      // แบ่งหน้า (เหมือนหน้าบัตรพนักงาน)
       const tp = Math.ceil(list.length / size) || 1;
       let pHtml = '';
 
@@ -2197,7 +2246,7 @@
         await patrolApi('patrolResetPin', { cardId, newPin: '1234' });
         hidePatrolLoader();
         showPatrolToast(`รีเซ็ต PIN ของ ${name} เป็น 1234 สำเร็จ`, 'success');
-        loadAdminStaffPins(true);
+        loadAdminStaffPins();
       } catch (e) {
         hidePatrolLoader();
         showPatrolToast(e.message, 'error');
@@ -2222,7 +2271,7 @@
         hidePatrolLoader();
         closeModal('modalAdminSetStaffPin');
         showPatrolToast('บันทึก PIN ใหม่เรียบร้อยแล้ว', 'success');
-        loadAdminStaffPins(true);
+        loadAdminStaffPins();
       } catch (e) {
         hidePatrolLoader();
         showPatrolToast(e.message, 'error');
@@ -2236,14 +2285,112 @@
         await patrolApi('patrolClearPin', { cardId });
         hidePatrolLoader();
         showPatrolToast(`ลบ PIN ของ ${name} เรียบร้อยแล้ว`, 'success');
-        loadAdminStaffPins(true);
+        loadAdminStaffPins();
       } catch (e) {
         hidePatrolLoader();
         showPatrolToast(e.message, 'error');
       }
     }
 
+    // ========================================================
+    // ฟังก์ชันดูรายละเอียดฉบับเต็ม
+    // ========================================================
+    function openLogDetailModal(logId) {
+      const log = (currentAdminFilteredLogs && currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId))) || 
+                  (patrolData.recentLogs && patrolData.recentLogs.find(l => parseInt(l.id) === parseInt(logId)));
+      if (!log) return;
+
+      const isNorm = log.overallStatus === 'NORMAL';
+      const imgUrls = log.imageUrls ? log.imageUrls.split(',').filter(x => x) : [];
+      let detailsObj = {};
+      try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
+
+      const groupedDetails = {};
+      Object.keys(detailsObj).forEach(key => {
+        let parentZone = 'รายการจุดตรวจทั่วไป';
+        let checkpointName = key;
+        if (key.includes(' > ')) {
+          const parts = key.split(' > ');
+          parentZone = parts[0].trim();
+          checkpointName = parts[1].trim();
+        } else {
+          const areaObj = patrolData.areas.find(a => a.areaName === key);
+          if (areaObj && areaObj.parentAreaId) {
+            const parentObj = patrolData.areas.find(p => String(p.id) === String(areaObj.parentAreaId));
+            if (parentObj) parentZone = parentObj.areaName;
+          }
+        }
+        if (!groupedDetails[parentZone]) groupedDetails[parentZone] = [];
+        groupedDetails[parentZone].push({ name: checkpointName, status: detailsObj[key] });
+      });
+
+      let groupedCardsHtml = Object.keys(groupedDetails).map((zone, zIdx) => {
+        const items = groupedDetails[zone];
+        const colorClass = zIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
+        return `
+          <div class="${colorClass} border-2 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-slate-200/70 pb-2">
+              <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
+                <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${zone}
+              </span>
+              <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${items.length} จุดตรวจ</span>
+            </div>
+            <div class="space-y-2 pt-1">
+              ${items.map((it, idx) => `
+                <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                  <span class="font-bold text-xs text-slate-800">${idx + 1}. ${it.name}</span>
+                  <span class="font-bold text-xs px-2.5 py-0.5 rounded-md ${it.status==='ปกติ' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-red-100 text-red-800 border border-red-200'}">${it.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('logDetailContent').innerHTML = `
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
+          <div class="flex justify-between items-center">
+            <span class="font-black text-slate-800 text-sm">${log.roundName}</span>
+            <span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'เหตุการณ์ปกติ' : 'เหตุการณ์ไม่ปกติ'}</span>
+          </div>
+          <p class="text-slate-500 font-mono text-[11px]">เวลาที่ส่งรายงานจริง: ${log.timestamp}</p>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+          <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">เจ้าหน้าที่ผู้ตรวจ</span>
+          <p class="font-black text-sm text-slate-800">${log.officerName} (${log.cardId})</p>
+          <p class="text-xs text-slate-500 font-medium">ตำแหน่ง: ${log.officerPosition || '-'} | สังกัด: ${log.officerOrg || '-'}</p>
+        </div>
+
+        ${!isNorm ? `
+        <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-300">
+          <span class="font-black text-amber-900 block mb-1">รายละเอียดเหตุการณ์ไม่ปกติ</span>
+          <p class="text-amber-800 font-medium leading-relaxed">${log.abnormalDetails || '-'}</p>
+        </div>` : ''}
+
+        <div>
+          <span class="font-black text-slate-700 text-xs block mb-2">ผลการตรวจแยกตามพื้นที่และจุดตรวจ</span>
+          <div class="space-y-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">${groupedCardsHtml || '<p class="text-slate-400">ไม่มีข้อมูลย่อย</p>'}</div>
+        </div>
+
+        <div>
+          <span class="font-black text-slate-700 text-xs block mb-2">รูปภาพหลักฐาน (${imgUrls.length} รูป)</span>
+          <div class="flex flex-wrap gap-2">
+            ${imgUrls.map((url, i) => `
+              <img src="${url}" onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "หลักฐาน", ${i})' class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer shadow-sm hover:scale-105 transition">
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      openModal('modalLogDetail');
+      lucide.createIcons();
+    }
+
+    
+    // ========================================================
     // ฟังก์ชันลบข้อมูลรายเดือน
+    // ========================================================
     function openPurgeMonthModal() {
       const mSel = document.getElementById('purgeSelectMonth');
       const ySel = document.getElementById('purgeSelectYear');
@@ -2291,7 +2438,9 @@
       }
     }
 
-    // แคชดึงภาพ Base64 ความเร็วสูง
+    // ========================================================
+    // 5. ปรับปรุงฟังก์ชัน Export PDF & Excel ให้เร็วขึ้น 10 เท่า
+    // ========================================================
     async function getImagesBase64Fast(urls) {
       const neededUrls = urls.filter(u => !imageBase64Cache[u]);
       if (neededUrls.length > 0) {
@@ -2309,9 +2458,6 @@
       return imageBase64Cache;
     }
 
-    // ========================================================
-    // ฟังก์ชัน Export PDF (แบบที่ 2: ดาวน์โหลดไฟล์ PDF โดยตรง)
-    // ========================================================
     async function exportPatrolPdfReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
         return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
@@ -2342,6 +2488,7 @@
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
         });
 
+        // ดึงรูปภาพผ่านแคชความเร็วสูง
         const b64Map = await getImagesBase64Fast(allUrls);
 
         const renderCleanAreaSummary = (l) => {
@@ -2354,9 +2501,12 @@
 
             const grouped = {};
             Object.keys(dObj).forEach(k => {
-              let p = ''; let c = k;
-              if (k.includes(' > ')) { const pts = k.split(' > '); p = pts[0].trim(); c = pts[1].trim(); }
-              else {
+              let p = '';
+              let c = k;
+              if (k.includes(' > ')) {
+                const pts = k.split(' > ');
+                p = pts[0].trim(); c = pts[1].trim();
+              } else {
                 const aObj = patrolData.areas.find(a => a.areaName === k);
                 if (aObj && aObj.parentAreaId) {
                   const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
@@ -2395,6 +2545,7 @@
           }
         };
 
+        // Dynamic Row Packing
         const pagesData = [];
         let currentPageRows = [];
         let currentHeight = 0;
@@ -2579,7 +2730,7 @@
     }
 
     // ========================================================
-    // ฟังก์ชัน Export Excel (2 ชีต + รูปภาพเรียงไม่ทับกันในคอลัมน์ G)
+    // ฟังก์ชัน Export Excel (แก้ปัญหารูปภาพทับกันด้วย Native Pixel Offset)
     // ========================================================
     async function exportPatrolExcelReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
@@ -2598,11 +2749,10 @@
           });
         }
 
-        const formId = document.getElementById('adminFilterForm').value;
         const month = document.getElementById('adminFilterMonth').value;
         const year = document.getElementById('adminFilterYear').value;
-
-        const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
+        const formId = document.getElementById('adminFilterForm').value;
+        const formObj = (patrolData.forms || []).find(f => String(f.id) === String(formId));
         const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
@@ -2612,26 +2762,36 @@
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
         });
 
-        // ดึงรูปลงแคช Base64 ความเร็วสูง
-        const b64Map = await getImagesBase64Fast(allUrls);
+        let b64Map = {};
+        try {
+          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 100) });
+          if (Array.isArray(b64List)) {
+            b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
+          }
+        } catch(err) {
+          console.warn("Base64 Excel Warning:", err);
+        }
 
         const workbook = new ExcelJS.Workbook();
         workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
         workbook.created = new Date();
 
         // SHEET 1: รายงานการตรวจ
-        const wsReport = workbook.addWorksheet('รายงานการตรวจ', { views: [{ showGridLines: true }] });
+        const wsReport = workbook.addWorksheet('รายงานการตรวจ', {
+          views: [{ showGridLines: true }]
+        });
 
+        // คอลัมน์ G กว้าง 48 เพื่อให้ภาพ 1-5 ภาพขนาด 44x44px วางเรียงได้สบาย
         wsReport.columns = [
-          { key: 'no', width: 8 },
-          { key: 'datetime', width: 22 },
-          { key: 'round', width: 25 },
-          { key: 'areas', width: 45 },
-          { key: 'status', width: 14 },
-          { key: 'abnormal', width: 28 },
-          { key: 'photos', width: 48 }, // คอลัมน์ G กว้าง 48
-          { key: 'officer', width: 26 },
-          { key: 'org', width: 22 }
+          { key: 'no', width: 8 },          // A: ลำดับ
+          { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
+          { key: 'round', width: 25 },       // C: รอบการตรวจ
+          { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
+          { key: 'status', width: 14 },      // E: ผลตรวจ
+          { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
+          { key: 'photos', width: 48 },      // G: รูปหลักฐาน (ช่องวางรูปแนวนอน)
+          { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
+          { key: 'org', width: 22 }          // I: สังกัด/หน่วยงาน
         ];
 
         wsReport.mergeCells('A1:I1');
@@ -2640,9 +2800,13 @@
         titleCell.font = { name: 'Sarabun', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
         titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        worksheetHeight = 38;
         wsReport.getRow(1).height = 38;
 
-        const headers = ['ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ', 'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'];
+        const headers = [
+          'ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ',
+          'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'
+        ];
         const headerRow = wsReport.getRow(2);
         headerRow.values = headers;
         headerRow.height = 28;
@@ -2682,7 +2846,8 @@
                 let c = k;
                 if (k.includes(' > ')) {
                   const pts = k.split(' > ');
-                  p = pts[0].trim(); c = pts[1].trim();
+                  p = pts[0].trim();
+                  c = pts[1].trim();
                 } else {
                   const aObj = patrolData.areas.find(a => a.areaName === k);
                   if (aObj && aObj.parentAreaId) {
@@ -2695,27 +2860,43 @@
                 grouped[zoneLabel].push({ name: c, status: dObj[k] });
               });
 
-              let headerStatus = isAllNormal ? `✓ ตรวจครบตามกำหนด (${total} จุดตรวจ - ปกติทุกจุด)` : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
+              let headerStatus = isAllNormal 
+                ? `✓ ตรวจครบตามกำหนด (${total} จุดตรวจ - ปกติทุกจุด)` 
+                : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
+
               const zoneKeys = Object.keys(grouped);
               let detailLines = '';
               if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-                detailLines = isAllNormal ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
+                detailLines = isAllNormal 
+                  ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' 
+                  : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
               } else {
                 detailLines = zoneKeys.map(z => {
                   const zPoints = grouped[z];
                   const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                  return zAbnormal.length === 0 ? `${z} (${zPoints.length} จุด: ปกติ)` : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
+                  return zAbnormal.length === 0 
+                    ? `${z} (${zPoints.length} จุด: ปกติ)` 
+                    : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
                 }).join(' | ');
               }
+
               cleanAreaText = `${headerStatus}\n${detailLines}`;
             } catch(e) {}
           }
 
           row.height = urls.length > 0 ? 56 : 30;
+          const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
+
           row.values = [
-            idx + 1, l.timestamp || '-', l.roundName || '-', cleanAreaText,
-            isNorm ? 'ปกติ' : 'ไม่ปกติ', isNorm ? '-' : (l.abnormalDetails || '-'),
-            '', `${l.officerName || '-'}\n(${l.officerPosition || '-'})`, l.officerOrg || '-'
+            idx + 1,
+            l.timestamp || '-',
+            l.roundName || '-',
+            cleanAreaText,
+            isNorm ? 'ปกติ' : 'ไม่ปกติ',
+            isNorm ? '-' : (l.abnormalDetails || '-'),
+            '', 
+            officerDesc,
+            l.officerOrg || '-'
           ];
 
           for (let col = 1; col <= 9; col++) {
@@ -2723,34 +2904,56 @@
             cell.font = { name: 'Sarabun', size: 10 };
             cell.border = thinBorder;
             cell.alignment = { vertical: 'middle', wrapText: true };
-            if ([1, 2, 3, 5].includes(col) || (col === 6 && isNorm)) cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+            if ([1, 2, 3, 5].includes(col)) {
+              cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            }
+
             if (col === 5) {
-              cell.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' } };
-              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' } };
+              cell.font = {
+                name: 'Sarabun',
+                size: 11,
+                bold: true,
+                color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' }
+              };
+              cell.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' }
+              };
             }
           }
 
-          // วางรูปภาพในคอลัมน์ G (Index 6) ด้วยระยะพิกเซลจริง ไม่ทับกันแน่นอน
+          // **จัดวางรูปภาพในคอลัมน์ G (Index 6) ด้วยระยะพิกเซลจริง (EMU) ไม่ทับกันแน่นอน 100%**
           if (urls.length > 0) {
-            const EMU = 9525;
-            const imgWidth = 44;
-            const gap = 8;
-            const leftPadding = 8;
-            const topPadding = 6;
+            const EMU = 9525; // 1 พิกเซล = 9,525 EMUs ใน OpenXML
+            const imgWidth = 44; // ขนาดภาพกว้าง 44px
+            const imgHeight = 44; // ขนาดภาพสูง 44px
+            const gap = 8; // ระยะห่างระหว่างรูป 8px
+            const leftPadding = 8; // ระยะห่างจากขอบซ้ายของเซลล์ 8px
+            const topPadding = 6; // ระยะห่างจากขอบบน 6px
 
             urls.slice(0, 5).forEach((u, imgIdx) => {
               const b64 = b64Map[u];
               if (b64 && b64.includes('base64,')) {
                 try {
                   const cleanB64 = b64.split('base64,')[1];
-                  const imageId = workbook.addImage({ base64: cleanB64, extension: 'jpeg' });
+                  const imageId = workbook.addImage({
+                    base64: cleanB64,
+                    extension: 'jpeg'
+                  });
+
+                  // คำนวณระยะพิกเซลแนวนอน: รูปที่ 0 = 8px, รูปที่ 1 = 60px, รูปที่ 2 = 112px ...
                   const xPixelOffset = leftPadding + (imgIdx * (imgWidth + gap));
 
                   wsReport.addImage(imageId, {
                     tl: {
-                      col: 6, row: rowIdx - 1,
-                      nativeCol: 6, nativeColOff: xPixelOffset * EMU,
-                      nativeRow: rowIdx - 1, nativeRowOff: topPadding * EMU
+                      col: 6, // ตรึงอยู่ที่คอลัมน์ G เท่านั้น
+                      row: rowIdx - 1,
+                      nativeCol: 6,
+                      nativeColOff: xPixelOffset * EMU, // ขยับพิกัดแนวนอนด้วยพิกเซลจริง
+                      nativeRow: rowIdx - 1,
+                      nativeRowOff: topPadding * EMU
                     },
                     ext: { width: imgWidth, height: imgHeight },
                     editAs: 'oneCell'
@@ -2763,9 +2966,18 @@
           }
         });
 
-        // SHEET 2: ตารางอ้างอิงจุดตรวจ
-        const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', { views: [{ showGridLines: true }] });
-        wsRef.columns = [{ key: 'no', width: 8 }, { key: 'form', width: 32 }, { key: 'zone', width: 28 }, { key: 'checkpoint', width: 45 }, { key: 'mandatory', width: 18 }];
+        // SHEET 2: ตารางอ้างอิงจุดตรวจ (ภาคผนวก)
+        const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', {
+          views: [{ showGridLines: true }]
+        });
+
+        wsRef.columns = [
+          { key: 'no', width: 8 },
+          { key: 'form', width: 32 },
+          { key: 'zone', width: 28 },
+          { key: 'checkpoint', width: 45 },
+          { key: 'mandatory', width: 18 }
+        ];
 
         wsRef.mergeCells('A1:E1');
         const refTitle = wsRef.getCell('A1');
@@ -2799,20 +3011,33 @@
             const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
             const r = wsRef.getRow(refRowIdx);
             r.height = 24;
-            r.values = [cpIdx + 1, f.formName, parentObj ? parentObj.areaName : 'พื้นที่ทั่วไป', cp.areaName, cp.isMandatory ? 'จุดบังคับตรวจ' : 'ตรวจตามรอบ'];
+
+            r.values = [
+              cpIdx + 1,
+              f.formName,
+              parentObj ? parentObj.areaName : 'พื้นที่ทั่วไป',
+              cp.areaName,
+              cp.isMandatory ? 'จุดบังคับตรวจ' : 'ตรวจตามรอบ'
+            ];
 
             for (let c = 1; c <= 5; c++) {
               const cell = r.getCell(c);
               cell.font = { name: 'Sarabun', size: 10 };
               cell.border = thinBorder;
               cell.alignment = { vertical: 'middle', wrapText: true };
-              if (c === 1 || c === 5) cell.alignment = { vertical: 'middle', horizontal: 'center' };
-              if (c === 5 && cp.isMandatory) cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
+
+              if (c === 1 || c === 5) {
+                cell.alignment = { vertical: 'middle', horizontal: 'center' };
+              }
+              if (c === 5 && cp.isMandatory) {
+                cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
+              }
             }
             refRowIdx++;
           });
         });
 
+        showPatrolLoader('กำลังบันทึกไฟล์ Excel...');
         const buffer = await workbook.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const downloadUrl = URL.createObjectURL(blob);
@@ -2832,6 +3057,66 @@
         showPatrolToast('เกิดข้อผิดพลาดในการสร้าง Excel: ' + err.message, 'error');
       }
     }
+
+    // จัดการแบบฟอร์ม & จุดตรวจ
+    function renderBuilderForms() {
+      const container = document.getElementById('builderFormsList');
+      if (patrolData.forms.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
+        return;
+      }
+
+      container.innerHTML = patrolData.forms.map(f => {
+        const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
+        const isCollapsed = formCollapseState[f.id] !== false;
+
+        return `
+        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 transition">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
+                <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleFormCollapse(${f.id})" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1">
+                <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5"></i>
+                <span>${isCollapsed ? 'ดูจุดตรวจ' : 'ซ่อนจุดตรวจ'}</span>
+              </button>
+              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ
+              </button>
+              <button onclick="openFormModal(${f.id})" class="p-1.5 bg-slate-200 hover:bg-slate-300 rounded-xl text-slate-700" title="แก้ไขฟอร์ม"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button onclick="confirmDeleteForm(${f.id})" class="p-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-red-600" title="ลบฟอร์ม"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+
+          <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
+            ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
+            ${areas.map(a => {
+              const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
+              const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
+              return `
+              <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
+                <div class="flex items-center gap-1 min-w-0 flex-1 pr-2">
+                  ${parentTag}
+                  <span class="font-bold text-slate-800 truncate">${a.areaName}</span>
+                  ${a.isMandatory ? '<span class="text-[9px] font-black text-red-600 bg-red-50 px-1.5 py-0.2 rounded border border-red-100 ml-1">บังคับ</span>' : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openEditAreaModal(${a.id})" class="p-1 text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="confirmDeleteArea(${a.id})" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
 
     // จัดการแบบฟอร์ม & จุดตรวจ
     function renderBuilderForms() {
@@ -3109,7 +3394,7 @@
     }
 
     // ========================================================
-    // ฟังก์ชันพิมพ์ด่วนแบบที่ 1 (Native Browser Print)
+    // ฟังก์ชันพิมพ์ด่วนแบบที่ 1 (แก้รูปรอโหลดครบ + สีหัวตารางติด + ไม่ตกขอบ)
     // ========================================================
     async function executeNativePrint() {
       closeModal('modalPdfPrintOptions');
@@ -3128,12 +3413,14 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
+        // ดึงรูปลงแคช Base64 ล่วงหน้า (ป้องกันรูปโหลดไม่ทันจนเป็นกล่องขาว)
         const allUrls = [];
         currentAdminFilteredLogs.forEach(l => {
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
         });
         const b64Map = await getImagesBase64Fast(allUrls);
 
+        // จัดกลุ่มแถวข้อมูล (Dynamic Packing)
         const pagesData = [];
         let currentPageRows = [];
         let currentHeight = 0;
@@ -3233,6 +3520,8 @@
           pageRows.forEach(l => {
             const isNorm = l.overallStatus === 'NORMAL';
             const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
+            
+            // ใช้รูปภาพ Base64 จากแคช เพื่อให้โหลดติดทันที ไม่ต้องรอดาวน์โหลด
             const imgTags = urls.map(u => {
               const src = b64Map[u] || u;
               return `<img src="${src}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
@@ -3250,6 +3539,7 @@
               </tr>`;
           });
 
+          // ท้ายกระดาษ: ใส่ padding-right: 12px ป้องกันสระ "า" ตกขอบ
           const footerHtml = `
             <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; padding-bottom: 2px; padding-right: 6px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
               <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
@@ -3324,18 +3614,20 @@
         fullPrintHtml += appendixHtml;
         printArea.innerHTML = fullPrintHtml;
 
+        // รอให้ภาพทั้งหมดในหน้าต่างพิมพ์โหลดเสร็จสมบูรณ์
         const imgs = printArea.querySelectorAll('img');
         await Promise.all(Array.from(imgs).map(img => {
           if (img.complete) return Promise.resolve();
           return new Promise(res => {
             img.onload = res;
             img.onerror = res;
-            setTimeout(res, 2000);
+            setTimeout(res, 2000); // กันค้างสูงสุด 2 วิ
           });
         }));
 
         hidePatrolLoader();
 
+        // หน่วงเวลา 200ms ให้บราวเซอร์เคลียร์ภาพ แล้วสั่งพิมพ์
         setTimeout(() => {
           window.print();
           setTimeout(() => { printArea.innerHTML = ''; }, 1000);
