@@ -616,6 +616,90 @@
     </div>
   </div>
 
+  <!-- Modal ป๊อปอัปสรุปผลรายงานส่งตรวจ (เหมาะสำหรับแคปหน้าจอส่งงาน) -->
+<div id="modalPatrolSuccessSummary" class="fixed inset-0 z-[125] hidden flex items-center justify-center p-3 sm:p-4 bg-slate-900/80 backdrop-blur-sm">
+  <div class="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl animate-fadeIn overflow-hidden border border-slate-100 flex flex-col max-h-[92vh]">
+    
+    <!-- ส่วนหัวบัตร -->
+    <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-5 text-center relative shrink-0">
+      <div class="w-12 h-12 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center mx-auto mb-2 shadow-inner ring-4 ring-white/30">
+        <i data-lucide="shield-check" class="w-7 h-7 text-white"></i>
+      </div>
+      <span class="text-[10px] font-black tracking-widest uppercase bg-white/20 px-3 py-1 rounded-full border border-white/30">รายงานผลการตรวจสำเร็จ</span>
+      <h3 class="font-black text-lg leading-tight mt-1.5" id="sumModalFormName">แบบฟอร์มลาดตระเวน</h3>
+      <p class="text-xs text-emerald-100 mt-0.5">ท่าอากาศยานบุรีรัมย์ (BFV)</p>
+    </div>
+
+    <!-- เนื้อหาการ์ดสรุปข้อมูลที่ต้องแคปส่ง -->
+    <div class="p-4 sm:p-5 space-y-3 bg-slate-50/60 overflow-y-auto flex-1 text-xs custom-scrollbar">
+      
+      <!-- ข้อมูลเจ้าหน้าที่ผู้ส่ง -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider block">ผู้ส่งรายงาน</span>
+          <p class="font-black text-sm text-slate-800" id="sumModalOfficerName">-</p>
+          <p class="text-[11px] text-blue-600 font-bold" id="sumModalOfficerPos">-</p>
+        </div>
+        <div class="text-right">
+          <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider block">รหัสพนักงาน</span>
+          <span class="font-black text-xs text-slate-700 font-mono bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 block mt-0.5" id="sumModalOfficerCard">-</span>
+        </div>
+      </div>
+
+      <!-- รอบเวลา และเวลาที่ส่ง -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-0.5">รอบเวลาตรวจ</span>
+          <p class="font-bold text-xs text-slate-800 leading-tight" id="sumModalRound">-</p>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-0.5">เวลาที่บันทึกข้อมูล</span>
+          <p class="font-bold text-xs text-slate-800 font-mono" id="sumModalTime">-</p>
+        </div>
+      </div>
+
+      <!-- ผลการตรวจ -->
+      <div id="sumModalStatusBox" class="p-3.5 rounded-2xl border flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="sumModalStatusIcon" class="w-8 h-8 rounded-xl flex items-center justify-center"></div>
+          <div>
+            <span class="text-[9px] font-black uppercase tracking-wider block opacity-75">ผลการลาดตระเวน</span>
+            <p class="font-black text-sm" id="sumModalStatusText">-</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- รายละเอียดเหตุการณ์ไม่ปกติ (ถ้ามี) -->
+      <div id="sumModalAbnormalDetailBox" class="hidden p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-900 text-xs font-medium">
+        <span class="font-bold text-[10px] text-amber-700 block mb-0.5">สิ่งที่พบผิดปกติ:</span>
+        <p id="sumModalAbnormalDetailText" class="leading-relaxed">-</p>
+      </div>
+
+      <!-- สรุปพื้นที่และจุดตรวจ -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">พื้นที่ / รายละเอียดจุดตรวจ</span>
+        <div id="sumModalAreasText" class="text-xs text-slate-700 font-medium leading-relaxed"></div>
+      </div>
+
+      <!-- รูปภาพหลักฐาน -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">รูปภาพหลักฐาน</span>
+          <span class="text-[10px] font-black text-slate-500" id="sumModalPhotoCount">0 รูป</span>
+        </div>
+        <div id="sumModalPhotoList" class="flex gap-2 overflow-x-auto pb-1"></div>
+      </div>
+    </div>
+
+    <!-- ปุ่มปิด / ยืนยัน -->
+    <div class="p-4 bg-white border-t border-slate-100 flex gap-2 shrink-0">
+      <button onclick="closeSuccessSummaryModal()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-2xl shadow-lg transition flex items-center justify-center gap-2 active:scale-[0.99]">
+        <i data-lucide="check" class="w-4 h-4"></i> รับทราบผลการส่ง / ปิดหน้าจอ
+      </button>
+    </div>
+  </div>
+</div>
+
   <!-- Modal ดูประวัติการแก้ไข Audit Trail (พร้อมเวลาละเอียด) -->
   <div id="modalAuditHistory" class="fixed inset-0 z-[105] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-lg max-h-[85vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
@@ -913,17 +997,29 @@
   setupStaffFilters();
   setupAdminFilters();
 
-  // 1. ตรวจสอบสิทธิ์เบื้องต้นทันทีเพื่อแสดงชื่อ/รูป Header
-  evaluateImmediateAuth();
+  // 1. อ่าน Session จากเครื่องเพื่อนำชื่อและรูปโปรไฟล์มาแสดงที่ Header ทันที
+  initHeaderProfileFromSession();
 
-  // 2. รอโหลดโครงสร้างแบบฟอร์มและจุดตรวจให้เสร็จสมบูรณ์ก่อน (ไม่ชนคิวกัน)
+  // 2. รอโหลดแบบฟอร์ม จุดตรวจ และรอบเวลาให้เสร็จก่อน 100% (โหลดครั้งเดียว ไม่ชนคิว)
   await loadPatrolSystemData();
 
-  // 3. เมื่อแบบฟอร์มพร้อมแล้ว จึงสั่งดึงข้อมูลประจำเดือนของแดชบอร์ดแอดมิน
-  if (!document.getElementById('viewAdminDashboard').classList.contains('hidden')) {
-    fetchAdminMonthData();
-  }
+  // 3. เมื่อแบบฟอร์มพร้อมในตัวเลือกเรียบร้อยแล้ว จึงค่อยเปิดหน้าจอและดึงข้อมูลตามสิทธิ์ (โหลดเพียงครั้งเดียว ไม่ซ้ำซ้อน)
+  evaluateImmediateAuth();
 };
+
+    // ฟังก์ชันช่วยแสดงชื่อ Header ทันทีจากความจำเครื่อง
+function initHeaderProfileFromSession() {
+  const savedStr = localStorage.getItem('bfv_patrol_session');
+  if (savedStr) {
+    try {
+      const session = JSON.parse(savedStr);
+      if (session && session.staff) {
+        currentPatrolStaff = session.staff;
+        updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
+      }
+    } catch(e){}
+  }
+}
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
       document.getElementById('patrolLoaderText').textContent = msg;
@@ -1026,6 +1122,62 @@ function formatPatrolDetailsSummary(detailsJson, fallbackAreas = '', isHtml = tr
       lucide.createIcons();
       setTimeout(() => t.remove(), 3500);
     }
+
+    // ฟังก์ชันแสดงหน้าสรุปการทำรายการสำหรับแคปหน้าจอ
+function showPatrolSuccessSummaryModal(payload, recordId, timestampStr) {
+  const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(payload.formId));
+  const isNorm = payload.overallStatus === 'NORMAL';
+
+  document.getElementById('sumModalFormName').textContent = form ? form.formName : 'แบบฟอร์มตรวจความปลอดภัย';
+  document.getElementById('sumModalOfficerName').textContent = payload.officerName;
+  document.getElementById('sumModalOfficerPos').textContent = payload.officerPosition || '-';
+  document.getElementById('sumModalOfficerCard').textContent = payload.cardId;
+  document.getElementById('sumModalRound').textContent = payload.roundName;
+  document.getElementById('sumModalTime').textContent = timestampStr;
+
+  const statusBox = document.getElementById('sumModalStatusBox');
+  const statusIcon = document.getElementById('sumModalStatusIcon');
+  const statusText = document.getElementById('sumModalStatusText');
+
+  if (isNorm) {
+    statusBox.className = 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800';
+    statusIcon.className = 'w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm';
+    statusIcon.innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i>';
+    statusText.textContent = 'เหตุการณ์ปกติ (100% เรียบร้อย)';
+    document.getElementById('sumModalAbnormalDetailBox').classList.add('hidden');
+  } else {
+    statusBox.className = 'p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900';
+    statusIcon.className = 'w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm';
+    statusIcon.innerHTML = '<i data-lucide="alert-triangle" class="w-5 h-5"></i>';
+    statusText.textContent = 'พบเหตุการณ์ไม่ปกติ';
+    document.getElementById('sumModalAbnormalDetailBox').classList.remove('hidden');
+    document.getElementById('sumModalAbnormalDetailText').textContent = payload.abnormalDetails || '-';
+  }
+
+  // แสดงผลสรุปจุดตรวจ
+  document.getElementById('sumModalAreasText').innerHTML = formatPatrolDetailsSummary(JSON.stringify(payload.details || {}), payload.inspectedAreas, true);
+
+  // แสดงรูปภาพตัวอย่าง
+  const photoContainer = document.getElementById('sumModalPhotoList');
+  photoContainer.innerHTML = '';
+  const photos = selectedFormPhotos || [];
+  document.getElementById('sumModalPhotoCount').textContent = `${photos.length} รูป`;
+
+  photos.forEach((src, idx) => {
+    const img = document.createElement('img');
+    img.src = src;
+    img.className = 'w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 shadow-sm';
+    photoContainer.appendChild(img);
+  });
+
+  openModal('modalPatrolSuccessSummary');
+  lucide.createIcons();
+}
+
+function closeSuccessSummaryModal() {
+  closeModal('modalPatrolSuccessSummary');
+  backToPreviousOrigin();
+}
 
     async function patrolApi(action, data = {}) {
       const res = await fetch(GAS_URL, {
@@ -1946,24 +2098,27 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
       }
 
 // --- กรณีเพิ่มรายงานใหม่ ---
-const tempId = Date.now();
-const newRecord = { 
-  ...payload, 
-  id: tempId, 
-  timestamp: nowStr, 
-  tempImages: [...selectedFormPhotos], // เก็บเป็น Array โดยตรง ป้องกันปัญหา comma ใน Base64
-  imageUrls: selectedFormPhotos.join(';'), 
-  detailsJson: JSON.stringify(details),
-  editCount: 0 
-};
-patrolData.recentLogs.unshift(newRecord);
-currentMonthRawLogs.unshift(newRecord);
+      const tempId = Date.now();
+      const newRecord = { 
+        ...payload, 
+        id: tempId, 
+        timestamp: nowStr, 
+        tempImages: [...selectedFormPhotos], 
+        imageUrls: selectedFormPhotos.join(';'), 
+        detailsJson: JSON.stringify(details),
+        editCount: 0 
+      };
+      patrolData.recentLogs.unshift(newRecord);
+      currentMonthRawLogs.unshift(newRecord);
+
+      // เด้งป๊อปอัปการ์ดสรุปผลให้เจ้าหน้าที่แคปหน้าจอส่งงานทันที
+      showPatrolSuccessSummaryModal(payload, tempId, nowStr);
 
 showPatrolToast('ส่งรายงานแล้ว กำลังซิงค์พื้นหลัง...', 'success');
 backToPreviousOrigin();
 
 backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
-processBackgroundQueue();
+      processBackgroundQueue();
     }
 
     async function processBackgroundQueue() {
@@ -2315,19 +2470,15 @@ processBackgroundQueue();
   }
 }
 
-    function showAdminDashboardDirectly() {
+ function showAdminDashboardDirectly() {
   document.getElementById('viewLogin').classList.add('hidden');
   document.getElementById('viewStaffHome').classList.add('hidden');
   document.getElementById('viewFormFill').classList.add('hidden');
   document.getElementById('viewAdminDashboard').classList.remove('hidden');
   document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่ (ส่งตรวจ)';
   
-  // เรียกดึงข้อมูลเฉพาะเมื่อยังไม่มีข้อมูล
-  if (currentMonthRawLogs.length === 0) {
-    fetchAdminMonthData();
-  } else {
-    applyAdminClientFilters();
-  }
+  // เรียกดึงข้อมูลประจำเดือน (ทำงานครั้งเดียว เพราะแบบฟอร์มพร้อมแล้ว 100%)
+  fetchAdminMonthData();
   lucide.createIcons();
 }
 
