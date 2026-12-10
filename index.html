@@ -5384,9 +5384,10 @@ function refreshHomeData(isSilent = false) {
 function navigateTo(p){
     // 1. ดักจับปุ่มเปิดระบบลาดตระเวนให้อยู่บรรทัดแรกสุด (เปิดแท็บใหม่แล้วจบการทำงานทันที)
     if (p === 'openPatrolSystem') {
-        window.open('report_sec.html', '_blank'); 
-        return;
-    }
+    // แนบ ?adminAuth=1 เพื่อยืนยันว่าเปิดมาจากบัญชีแอดมินของระบบหลัก
+    window.open('report_sec.html?adminAuth=1', '_blank'); 
+    return;
+}
 
     forceShutdownCamera(); 
     
