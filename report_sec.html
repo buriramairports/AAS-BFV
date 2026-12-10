@@ -254,7 +254,8 @@
             <span class="text-[10px] font-bold">เพิ่มรูป</span>
           </div>
         </div>
-        <input type="file" id="inputPatrolPhoto" accept="image/*" capture="environment" class="hidden" onchange="handlePatrolPhotoSelected(event)">
+        <!-- บรรทัดใหม่: ลบ capture ออก เพื่อให้เลือกได้ทั้งกล้องและคลังภาพ -->
+      <input type="file" id="inputPatrolPhoto" accept="image/*" multiple class="hidden" onchange="handlePatrolPhotoSelected(event)">
       </div>
 
       <div id="officerSignBox" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between mb-8">
@@ -1941,28 +1942,40 @@ function toggleCheckpointStatus(cb) {
     }
 
     function handlePatrolPhotoSelected(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (selectedFormPhotos.length >= 5) return showPatrolToast('อัปโหลดได้สูงสุด 5 รูป', 'warning');
+  const files = Array.from(e.target.files);
+  if (!files || files.length === 0) return;
 
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxDim = 900;
-          let w = img.width, h = img.height;
-          if (w > h && w > maxDim) { h *= maxDim / w; w = maxDim; }
-          else if (h > maxDim) { w *= maxDim / h; h = maxDim; }
-          canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          selectedFormPhotos.push(canvas.toDataURL('image/jpeg', 0.8));
-          renderPhotoThumbnails();
-        };
-        img.src = evt.target.result;
+  // ตรวจสอบไม่ให้เกิน 5 รูป
+  if (selectedFormPhotos.length + files.length > 5) {
+    showPatrolToast(`คุณเลือกรูปเกินกำหนด (สามารถแนบรูปได้สูงสุด 5 รูป ปัจจุบันมีแล้ว ${selectedFormPhotos.length} รูป)`, 'warning');
+  }
+
+  const remainingSlots = 5 - selectedFormPhotos.length;
+  const filesToProcess = files.slice(0, remainingSlots);
+
+  filesToProcess.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 900;
+        let w = img.width, h = img.height;
+        if (w > h && w > maxDim) { h *= maxDim / w; w = maxDim; }
+        else if (h > maxDim) { w *= maxDim / h; h = maxDim; }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        selectedFormPhotos.push(canvas.toDataURL('image/jpeg', 0.8));
+        renderPhotoThumbnails();
       };
-      reader.readAsDataURL(file);
-    }
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // ล้างค่าเพื่อให้เลือกซ้ำหรือเลือกเพิ่มใหม่ได้
+  e.target.value = '';
+}
 
     function renderPhotoThumbnails() {
       const container = document.getElementById('photoPreviewContainer');
