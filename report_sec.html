@@ -908,13 +908,17 @@
     let staffPinsPagination = { page: 1, size: 10 };
     let isStaffPinsLoaded = false;
 
-    window.onload = async () => {
-      lucide.createIcons();
-      setupStaffFilters();
-      setupAdminFilters();
-      await loadPatrolSystemData();
-      evaluateImmediateAuth();
-    };
+    window.onload = () => {
+  lucide.createIcons();
+  setupStaffFilters();
+  setupAdminFilters();
+  
+  // ตรวจสอบสิทธิ์จาก Cache ทันทีโดยไม่ต้องรอโหลดข้อมูล ทำให้เปิดเว็บได้ใน 0.1 วินาที
+  evaluateImmediateAuth();
+  
+  // ดึงข้อมูลระบบในเบื้องหลัง
+  loadPatrolSystemData();
+};
 
     function showPatrolLoader(msg = 'กำลังโหลด...') {
       document.getElementById('patrolLoaderText').textContent = msg;
@@ -925,6 +929,88 @@
       document.getElementById('patrolLoader').classList.add('hidden');
       document.getElementById('patrolLoader').classList.remove('flex');
     }
+
+    // ฟังก์ชันช่วยดึงรายการรูปภาพ (แก้ปัญหานับรูป Base64 ผิดพลาด)
+function getLogImages(l) {
+  if (!l) return [];
+  if (l.tempImages && Array.isArray(l.tempImages)) return l.tempImages;
+  if (!l.imageUrls) return [];
+  if (Array.isArray(l.imageUrls)) return l.imageUrls;
+  // ถ้าเป็น Base64 ที่ยังไม่อัปโหลด
+  if (l.imageUrls.includes('data:image')) {
+    return l.imageUrls.match(/data:image\/[^;]+;base64,[^,]+(,[^,]+)*/g) || [];
+  }
+  return l.imageUrls.split(',').filter(Boolean);
+}
+
+// ฟังก์ชันจัดรูปแบบสรุปพื้นที่ตรวจ (ใช้ร่วมกันทั้ง PDF, Excel และหน้าเว็บ)
+function formatPatrolDetailsSummary(detailsJson, fallbackAreas = '', isHtml = true) {
+  if (!detailsJson) return fallbackAreas || '-';
+  try {
+    const dObj = typeof detailsJson === 'string' ? JSON.parse(detailsJson) : detailsJson;
+    const totalPoints = Object.keys(dObj).length;
+    if (totalPoints === 0) return fallbackAreas || '-';
+
+    const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
+    const isAllNormal = abnormalKeys.length === 0;
+
+    // จัดกลุ่มตามโซนแม่
+    const grouped = {};
+    Object.keys(dObj).forEach(k => {
+      let p = '';
+      let c = k;
+      if (k.includes(' > ')) {
+        const pts = k.split(' > ');
+        p = pts[0].trim();
+        c = pts[1].trim();
+      } else {
+        const aObj = patrolData.areas.find(a => a.areaName === k);
+        if (aObj && aObj.parentAreaId) {
+          const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
+          if (parentObj) p = parentObj.areaName.trim();
+        }
+      }
+      const zoneLabel = p ? p : 'พื้นที่ทั่วไป';
+      if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
+      grouped[zoneLabel].push({ name: c, status: dObj[k] });
+    });
+
+    const zoneLines = Object.keys(grouped).map(z => {
+      const zPoints = grouped[z];
+      const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
+      const zAbnormalNames = zAbnormal.map(pt => pt.name).join(', ');
+
+      if (isHtml) {
+        if (zAbnormal.length === 0) {
+          return `<div><span style="color: #0369a1; font-weight: bold;">[${z}]</span> (ทั้งหมด ${zPoints.length} จุด: ปกติ)</div>`;
+        } else {
+          return `<div><span style="color: #0369a1; font-weight: bold;">[${z}]</span> (ทั้งหมด ${zPoints.length} จุด: <span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด คือ ${zAbnormalNames}</span>)</div>`;
+        }
+      } else {
+        // Plain text สำหรับ Excel
+        if (zAbnormal.length === 0) {
+          return `[${z}] (ทั้งหมด ${zPoints.length} จุด: ปกติ)`;
+        } else {
+          return `[${z}] (ทั้งหมด ${zPoints.length} จุด: พบผิดปกติ ${zAbnormal.length} จุด คือ ${zAbnormalNames})`;
+        }
+      }
+    });
+
+    if (isHtml) {
+      const statusHeader = isAllNormal 
+        ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
+        : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
+      return `<div>${statusHeader}<div style="font-size: 10px; color: #334155; line-height: 14px;">${zoneLines.join('')}</div></div>`;
+    } else {
+      const statusHeader = isAllNormal 
+        ? `✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)` 
+        : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด`;
+      return `${statusHeader}\n${zoneLines.join('\n')}`;
+    }
+  } catch (e) {
+    return fallbackAreas || '-';
+  }
+}
 
     function showPatrolToast(msg, type = 'info') {
       const box = document.getElementById('patrolToastBox');
@@ -975,36 +1061,35 @@
       const isAdmin = (aacUser && aacUser.role === 'admin') || sessionStorage.getItem('bfv_admin_logged') === 'true';
 
       if (isAdmin) {
-        sessionStorage.setItem('bfv_admin_logged', 'true');
-        let realCard = null;
-        if (patrolData && patrolData.cards) {
-          realCard = patrolData.cards.find(c => {
-            if (!c) return false;
-            if (c.cardId && aacUser && (String(c.cardId).toUpperCase() === String(aacUser.cardId || aacUser.username).toUpperCase())) return true;
-            if (aacUser && c.firstName && c.lastName && aacUser.firstName && aacUser.lastName) {
-              if (c.firstName.trim().toLowerCase() === aacUser.firstName.trim().toLowerCase() &&
-                  c.lastName.trim().toLowerCase() === aacUser.lastName.trim().toLowerCase()) return true;
-            }
-            return false;
-          });
-        }
+  sessionStorage.setItem('bfv_admin_logged', 'true');
+  
+  // เช็คก่อนว่าในเครื่องเคยจำข้อมูลบัตรและรูปของแอดมินไว้แล้วหรือยัง
+  let savedStaff = null;
+  const savedStr = localStorage.getItem('bfv_patrol_session');
+  if (savedStr) {
+    try { savedStaff = JSON.parse(savedStr).staff; } catch(e){}
+  }
 
-        currentPatrolStaff = {
-          cardId: realCard ? realCard.cardId : (aacUser && (aacUser.cardId || aacUser.username) ? (aacUser.cardId || aacUser.username) : 'ADMIN'),
-          name: realCard ? `${realCard.firstName} ${realCard.lastName}` : (aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ'),
-          position: realCard ? (realCard.position || 'ผู้ดูแลระบบ (Admin)') : 'ผู้ดูแลระบบ (Admin)',
-          organization: realCard ? (realCard.organization || (aacUser ? aacUser.organization : '')) : (aacUser ? aacUser.organization : 'ท่าอากาศยานบุรีรัมย์'),
-          imageUrl: realCard ? (realCard.imageUrl || '') : (aacUser ? (aacUser.imageUrl || '') : ''),
-          isAdminAccount: true
-        };
+  currentPatrolStaff = {
+    cardId: savedStaff && savedStaff.cardId ? savedStaff.cardId : (aacUser && (aacUser.cardId || aacUser.username) ? (aacUser.cardId || aacUser.username) : 'ADMIN'),
+    name: savedStaff && savedStaff.name ? savedStaff.name : (aacUser ? `${aacUser.firstName} ${aacUser.lastName}` : 'ผู้ดูแลระบบ'),
+    position: savedStaff && savedStaff.position ? savedStaff.position : 'ผู้ดูแลระบบ (Admin)',
+    organization: savedStaff && savedStaff.organization ? savedStaff.organization : (aacUser ? aacUser.organization : 'ท่าอากาศยานบุรีรัมย์'),
+    imageUrl: savedStaff && savedStaff.imageUrl ? savedStaff.imageUrl : (aacUser && aacUser.imageUrl ? aacUser.imageUrl : ''),
+    isAdminAccount: true
+  };
 
-        localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
-        updateHeaderProfileUI(currentPatrolStaff.name, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
+  localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
+    staff: currentPatrolStaff, 
+    expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
+  }));
+  
+  updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position, currentPatrolStaff.imageUrl);
 
-        if (splash) splash.classList.add('hidden');
-        showAdminDashboardDirectly();
-        return;
-      }
+  if (splash) splash.classList.add('hidden');
+  showAdminDashboardDirectly();
+  return;
+}
 
       const savedStr = localStorage.getItem('bfv_patrol_session');
       if (savedStr) {
@@ -1243,7 +1328,8 @@
 
       container.innerHTML = pagedLogs.map(l => {
         const isNorm = l.overallStatus === 'NORMAL';
-        const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+      //  const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+        const imgUrls = getLogImages(l);
         const formObj = (patrolData.forms || []).find(f => String(f.id) === String(l.formId));
         const formName = formObj ? formObj.formName : 'แบบฟอร์มตรวจความปลอดภัย';
 
@@ -1730,24 +1816,25 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
         return;
       }
 
-      // --- กรณีเพิ่มรายงานใหม่ ---
-      const tempId = Date.now();
-      const newRecord = { 
-        ...payload, 
-        id: tempId, 
-        timestamp: nowStr, 
-        imageUrls: selectedFormPhotos.join(','),
-        detailsJson: JSON.stringify(details),
-        editCount: 0 
-      };
-      patrolData.recentLogs.unshift(newRecord);
-      currentMonthRawLogs.unshift(newRecord);
+// --- กรณีเพิ่มรายงานใหม่ ---
+const tempId = Date.now();
+const newRecord = { 
+  ...payload, 
+  id: tempId, 
+  timestamp: nowStr, 
+  tempImages: [...selectedFormPhotos], // เก็บเป็น Array โดยตรง ป้องกันปัญหา comma ใน Base64
+  imageUrls: selectedFormPhotos.join(';'), 
+  detailsJson: JSON.stringify(details),
+  editCount: 0 
+};
+patrolData.recentLogs.unshift(newRecord);
+currentMonthRawLogs.unshift(newRecord);
 
-      showPatrolToast('ส่งรายงานแล้ว กำลังซิงค์พื้นหลัง...', 'success');
-      backToPreviousOrigin();
+showPatrolToast('ส่งรายงานแล้ว กำลังซิงค์พื้นหลัง...', 'success');
+backToPreviousOrigin();
 
-      backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
-      processBackgroundQueue();
+backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
+processBackgroundQueue();
     }
 
     async function processBackgroundQueue() {
@@ -1951,7 +2038,8 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
 
       tbody.innerHTML = pagedLogs.map(l => {
         const isNorm = l.overallStatus === 'NORMAL';
-        const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+       // const imgUrls = l.imageUrls ? l.imageUrls.split(',').filter(x => x) : [];
+        const imgUrls = getLogImages(l);
 
         let thumbHtml = '';
         if (imgUrls.length === 1) {
@@ -2063,43 +2151,40 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
     }
 
     async function executeAdminLogin() {
-      const u = document.getElementById('adminLoginUser').value.trim();
-      const p = document.getElementById('adminLoginPass').value.trim();
-      if (!u || !p) return showPatrolToast('กรุณากรอก Username และ Password', 'error');
+  const u = document.getElementById('adminLoginUser').value.trim();
+  const p = document.getElementById('adminLoginPass').value.trim();
+  if (!u || !p) return showPatrolToast('กรุณากรอก Username และ Password', 'error');
 
-      showPatrolLoader('กำลังตรวจสอบสิทธิ์ Admin...');
-      try {
-        const res = await patrolApi('patrolAdminLogin', { username: u, password: p });
-        hidePatrolLoader();
-        sessionStorage.setItem('bfv_admin_logged', 'true');
+  showPatrolLoader('กำลังตรวจสอบสิทธิ์ Admin...');
+  try {
+    const res = await patrolApi('patrolAdminLogin', { username: u, password: p });
+    hidePatrolLoader();
+    sessionStorage.setItem('bfv_admin_logged', 'true');
 
-        let realCard = null;
-        if (patrolData && patrolData.cards) {
-          realCard = patrolData.cards.find(c => 
-            (c.firstName && res.adminName.includes(c.firstName)) ||
-            (c.cardId && (c.cardId === u || c.cardId === res.cardId))
-          );
-        }
+    // นำข้อมูลจริงที่ Server ค้นหาและส่งมาให้มาบันทึกเซสชัน
+    currentPatrolStaff = {
+      cardId: res.cardId || u,
+      name: res.adminName,
+      position: res.position || 'ผู้ดูแลระบบ (Admin)',
+      organization: res.organization || 'ท่าอากาศยานบุรีรัมย์',
+      imageUrl: res.imageUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
+      isAdminAccount: true
+    };
 
-        currentPatrolStaff = {
-          cardId: realCard ? realCard.cardId : 'ADMIN',
-          name: realCard ? `${realCard.firstName} ${realCard.lastName}` : res.adminName,
-          position: realCard ? realCard.position : 'ผู้ดูแลระบบ (Admin)',
-          organization: realCard ? realCard.organization : 'ท่าอากาศยานบุรีรัมย์',
-          imageUrl: realCard ? realCard.imageUrl : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
-          isAdminAccount: true
-        };
+    localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
+      staff: currentPatrolStaff, 
+      expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
+    }));
+    
+    updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position, currentPatrolStaff.imageUrl);
 
-        localStorage.setItem('bfv_patrol_session', JSON.stringify({ staff: currentPatrolStaff, expiresAt: Date.now() + (12 * 60 * 60 * 1000) }));
-        updateHeaderProfileUI(currentPatrolStaff.name, 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
-
-        closeModal('modalAdminLogin');
-        showAdminDashboardDirectly();
-      } catch (e) {
-        hidePatrolLoader();
-        showPatrolToast(e.message, 'error');
-      }
-    }
+    closeModal('modalAdminLogin');
+    showAdminDashboardDirectly();
+  } catch (e) {
+    hidePatrolLoader();
+    showPatrolToast(e.message, 'error');
+  }
+}
 
     function showAdminDashboardDirectly() {
       document.getElementById('viewLogin').classList.add('hidden');
@@ -2552,58 +2637,8 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
         const b64Map = await getImagesBase64Fast(allUrls);
 
         const renderCleanAreaSummary = (l) => {
-          if (!l.detailsJson) return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
-          try {
-            const dObj = JSON.parse(l.detailsJson);
-            const totalPoints = Object.keys(dObj).length;
-            const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
-            const isAllNormal = abnormalKeys.length === 0;
-
-            const grouped = {};
-            Object.keys(dObj).forEach(k => {
-              let p = '';
-              let c = k;
-              if (k.includes(' > ')) {
-                const pts = k.split(' > ');
-                p = pts[0].trim(); c = pts[1].trim();
-              } else {
-                const aObj = patrolData.areas.find(a => a.areaName === k);
-                if (aObj && aObj.parentAreaId) {
-                  const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
-                  if (parentObj) p = parentObj.areaName.trim();
-                }
-              }
-              const zoneLabel = p ? `[${p}]` : '';
-              if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
-              grouped[zoneLabel].push({ name: c, status: dObj[k] });
-            });
-
-            let statusHeader = isAllNormal 
-              ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
-              : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
-
-            const zoneKeys = Object.keys(grouped);
-            let detailLines = '';
-            if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-              detailLines = isAllNormal 
-                ? '<div style="font-size: 10px; color: #475569; line-height: 14px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>' 
-                : `<div style="font-size: 10px; line-height: 14px;">จุดที่พบปัญหา: ${abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ')}</div>`;
-            } else {
-              const zonesSummaryText = zoneKeys.map(z => {
-                const zPoints = grouped[z];
-                const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                return zAbnormal.length === 0 
-                  ? `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)` 
-                  : `<span style="color: #0369a1; font-weight: bold;">${z}</span> (<span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด</span>)`;
-              }).join(' | ');
-              detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
-            }
-
-            return `<div>${statusHeader}${detailLines}</div>`;
-          } catch (e) {
-            return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
-          }
-        };
+  return formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true);
+};
 
         // Dynamic Row Packing
         const pagesData = [];
@@ -2892,57 +2927,8 @@ document.querySelectorAll('.checkpoint-cb').forEach(cb => {
           const isNorm = l.overallStatus === 'NORMAL';
           const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
 
-          let cleanAreaText = l.inspectedAreas || '-';
-          if (l.detailsJson) {
-            try {
-              const dObj = JSON.parse(l.detailsJson);
-              const total = Object.keys(dObj).length;
-              const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
-              const isAllNormal = abnormalKeys.length === 0;
-
-              const grouped = {};
-              Object.keys(dObj).forEach(k => {
-                let p = '';
-                let c = k;
-                if (k.includes(' > ')) {
-                  const pts = k.split(' > ');
-                  p = pts[0].trim();
-                  c = pts[1].trim();
-                } else {
-                  const aObj = patrolData.areas.find(a => a.areaName === k);
-                  if (aObj && aObj.parentAreaId) {
-                    const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
-                    if (parentObj) p = parentObj.areaName.trim();
-                  }
-                }
-                const zoneLabel = p ? `[${p}]` : '';
-                if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
-                grouped[zoneLabel].push({ name: c, status: dObj[k] });
-              });
-
-              let headerStatus = isAllNormal 
-                ? `✓ ตรวจครบตามกำหนด (${total} จุดตรวจ - ปกติทุกจุด)` 
-                : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
-
-              const zoneKeys = Object.keys(grouped);
-              let detailLines = '';
-              if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-                detailLines = isAllNormal 
-                  ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' 
-                  : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
-              } else {
-                detailLines = zoneKeys.map(z => {
-                  const zPoints = grouped[z];
-                  const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                  return zAbnormal.length === 0 
-                    ? `${z} (${zPoints.length} จุด: ปกติ)` 
-                    : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
-                }).join(' | ');
-              }
-
-              cleanAreaText = `${headerStatus}\n${detailLines}`;
-            } catch(e) {}
-          }
+          // เรียกใช้ฟังก์ชันกลาง บรรทัดเดียวจบ (false = คืนค่าเป็นข้อความธรรมดาพร้อม \n สำหรับ Excel)
+          const cleanAreaText = formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, false);
 
           row.height = urls.length > 0 ? 56 : 30;
           const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
@@ -3344,7 +3330,6 @@ async function submitSaveFullForm() {
 
   if (!formName) return showPatrolToast('กรุณากรอกชื่อแบบฟอร์ม', 'error');
 
-  // ตรวจสอบความถูกต้องของข้อมูล
   const cleanStructure = [];
   for (let item of builderItems) {
     const itemName = (item.name || '').trim();
@@ -3368,9 +3353,9 @@ async function submitSaveFullForm() {
     }
   }
 
-  showPatrolLoader('กำลังบันทึกแบบฟอร์มและจุดตรวจทั้งหมด...');
+  showPatrolLoader('กำลังบันทึกแบบฟอร์มและจุดตรวจ...');
   try {
-    await patrolApi('savePatrolFormFull', {
+    const res = await patrolApi('savePatrolFormFull', {
       formId: formId ? parseInt(formId) : undefined,
       formName,
       description,
@@ -3380,8 +3365,21 @@ async function submitSaveFullForm() {
     hidePatrolLoader();
     closeModal('modalFormBuilder');
     showPatrolToast('บันทึกแบบฟอร์มและจุดตรวจสำเร็จ', 'success');
-    await loadPatrolSystemData();
+
+    // อัปเดตข้อมูลในหน่วยความจำทันทีจาก Response
+    if (res.forms && res.areas) {
+      patrolData.forms = res.forms;
+      patrolData.areas = res.areas;
+    } else {
+      await loadPatrolSystemData();
+    }
+
+    // วาด UI ทุกจุดที่เกี่ยวข้องใหม่ทันที
     renderBuilderForms();
+    renderFormSelectors();
+    populateAdminFormSelect();
+    populateStaffFormSelect();
+
   } catch (e) {
     hidePatrolLoader();
     showPatrolToast(e.message, 'error');
@@ -3413,22 +3411,30 @@ async function submitSaveFullForm() {
     }
 
     async function confirmDeleteForm(formId) {
-      const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
-      const ok = await showCustomConfirm('ยืนยันลบแบบฟอร์ม?', `ต้องการลบ "${form.formName}" หรือไม่? จุดตรวจทั้งหมดในฟอร์มนี้จะถูกลบไปด้วย`);
-      if (!ok) return;
+  const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+  const ok = await showCustomConfirm('ยืนยันลบแบบฟอร์ม?', `ต้องการลบ "${form.formName}" หรือไม่? จุดตรวจทั้งหมดในฟอร์มนี้จะถูกลบไปด้วย`);
+  if (!ok) return;
 
-      showPatrolLoader('กำลังลบแบบฟอร์ม...');
-      try {
-        await patrolApi('managePatrolForms', { action: 'delete', form: { id: formId } });
-        hidePatrolLoader();
-        showPatrolToast('ลบแบบฟอร์มเรียบร้อยแล้ว', 'success');
-        await loadPatrolSystemData();
-        renderBuilderForms();
-      } catch (e) {
-        hidePatrolLoader();
-        showPatrolToast(e.message, 'error');
-      }
-    }
+  // Optimistic UI อัปเดตทันทีไม่ต้องรอ
+  patrolData.forms = patrolData.forms.filter(f => parseInt(f.id) !== parseInt(formId));
+  patrolData.areas = patrolData.areas.filter(a => parseInt(a.formId) !== parseInt(formId));
+  renderBuilderForms();
+  renderFormSelectors();
+  populateAdminFormSelect();
+  populateStaffFormSelect();
+
+  showPatrolLoader('กำลังลบแบบฟอร์ม...');
+  try {
+    await patrolApi('managePatrolForms', { action: 'delete', form: { id: formId } });
+    hidePatrolLoader();
+    showPatrolToast('ลบแบบฟอร์มเรียบร้อยแล้ว', 'success');
+  } catch (e) {
+    hidePatrolLoader();
+    showPatrolToast(e.message, 'error');
+    await loadPatrolSystemData();
+    renderBuilderForms();
+  }
+}
 
     function openAddAreaModal(formId) {
       document.getElementById('editAreaId').value = '';
@@ -3488,22 +3494,26 @@ async function submitSaveFullForm() {
     }
 
     async function confirmDeleteArea(areaId) {
-      const area = patrolData.areas.find(a => parseInt(a.id) === parseInt(areaId));
-      const ok = await showCustomConfirm('ยืนยันลบจุดตรวจ?', `ต้องการลบจุดตรวจ "${area.areaName}" ใช่หรือไม่?`);
-      if (!ok) return;
+  const area = patrolData.areas.find(a => parseInt(a.id) === parseInt(areaId));
+  const ok = await showCustomConfirm('ยืนยันลบจุดตรวจ?', `ต้องการลบจุดตรวจ "${area.areaName}" ใช่หรือไม่?`);
+  if (!ok) return;
 
-      showPatrolLoader('กำลังลบจุดตรวจ...');
-      try {
-        await patrolApi('managePatrolAreas', { action: 'delete', area: { id: areaId } });
-        hidePatrolLoader();
-        showPatrolToast('ลบจุดตรวจสำเร็จ', 'success');
-        await loadPatrolSystemData();
-        renderBuilderForms();
-      } catch (e) {
-        hidePatrolLoader();
-        showPatrolToast(e.message, 'error');
-      }
-    }
+  // Optimistic UI ลบออกจากหน้าจอทันที
+  patrolData.areas = patrolData.areas.filter(a => parseInt(a.id) !== parseInt(areaId));
+  renderBuilderForms();
+
+  showPatrolLoader('กำลังลบจุดตรวจ...');
+  try {
+    await patrolApi('managePatrolAreas', { action: 'delete', area: { id: areaId } });
+    hidePatrolLoader();
+    showPatrolToast('ลบจุดตรวจสำเร็จ', 'success');
+  } catch (e) {
+    hidePatrolLoader();
+    showPatrolToast(e.message, 'error');
+    await loadPatrolSystemData();
+    renderBuilderForms();
+  }
+}
 
     function showCustomConfirm(title, message) {
       return new Promise(resolve => {
@@ -3643,52 +3653,8 @@ async function submitSaveFullForm() {
         const totalReportPages = pagesData.length + 1;
 
         const renderCleanAreaSummary = (l) => {
-          if (!l.detailsJson) return `<div style="font-size: 10.5px; line-height: 15px; color: #334155;">${l.inspectedAreas || '-'}</div>`;
-          try {
-            const dObj = JSON.parse(l.detailsJson);
-            const totalPoints = Object.keys(dObj).length;
-            const abnormalKeys = Object.keys(dObj).filter(k => dObj[k] !== 'ปกติ');
-            const isAllNormal = abnormalKeys.length === 0;
-
-            const grouped = {};
-            Object.keys(dObj).forEach(k => {
-              let p = ''; let c = k;
-              if (k.includes(' > ')) { const pts = k.split(' > '); p = pts[0].trim(); c = pts[1].trim(); }
-              else {
-                const aObj = patrolData.areas.find(a => a.areaName === k);
-                if (aObj && aObj.parentAreaId) {
-                  const parentObj = patrolData.areas.find(parent => String(parent.id) === String(aObj.parentAreaId));
-                  if (parentObj) p = parentObj.areaName.trim();
-                }
-              }
-              const zoneLabel = p ? `[${p}]` : '';
-              if (!grouped[zoneLabel]) grouped[zoneLabel] = [];
-              grouped[zoneLabel].push({ name: c, status: dObj[k] });
-            });
-
-            let statusHeader = isAllNormal 
-              ? `<div style="font-size: 10.5px; font-weight: bold; color: #15803d; line-height: 15px; margin-bottom: 2px;">✓ ตรวจครบตามกำหนด (${totalPoints} จุดตรวจ - ปกติทุกจุด)</div>` 
-              : `<div style="font-size: 10.5px; font-weight: bold; color: #b91c1c; line-height: 15px; margin-bottom: 2px;">⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${totalPoints} จุด</div>`;
-
-            const zoneKeys = Object.keys(grouped);
-            let detailLines = '';
-            if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-              detailLines = isAllNormal 
-                ? '<div style="font-size: 10px; color: #475569; line-height: 14px;">พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด</div>' 
-                : `<div style="font-size: 10px; line-height: 14px;">จุดที่พบปัญหา: ${abnormalKeys.map(k => `<span style="color: #b91c1c; font-weight: bold;">• ${k}</span>`).join(' ')}</div>`;
-            } else {
-              const zonesSummaryText = zoneKeys.map(z => {
-                const zPoints = grouped[z];
-                const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                return zAbnormal.length === 0 ? `<span style="color: #0369a1; font-weight: bold;">${z}</span> (${zPoints.length} จุด: ปกติ)` : `<span style="color: #0369a1; font-weight: bold;">${z}</span> (<span style="color: #b91c1c; font-weight: bold;">พบผิดปกติ ${zAbnormal.length} จุด</span>)`;
-              }).join(' | ');
-              detailLines = `<div style="font-size: 10px; color: #334155; line-height: 14px;">${zonesSummaryText}</div>`;
-            }
-            return `<div>${statusHeader}${detailLines}</div>`;
-          } catch (e) {
-            return `<div style="font-size: 10.5px; line-height: 15px;">${l.inspectedAreas || '-'}</div>`;
-          }
-        };
+  return formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true);
+};
 
         let fullPrintHtml = '';
 
