@@ -951,23 +951,52 @@
       return json.data;
     }
 
+    // 1. ส่งข้อมูล aacUser ไปกับ loadPatrolSystemData เพื่อดึงรูปบัตรจริงและรหัสบัตรจริงของแอดมิน
     async function loadPatrolSystemData() {
       try {
-        const data = await patrolApi('getPatrolInitialData');
+        let aacUser = null;
+        const aacUserStr = localStorage.getItem('aac_currentUser');
+        if (aacUserStr) {
+          try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
+        }
+
+        const data = await patrolApi('getPatrolInitialData', { user: aacUser });
         if (data) {
           patrolData = data;
+          
+          // หากเซิร์ฟเวอร์เจอบัตรพนักงานจริงของแอดมิน ให้อัปเดตรหัสบัตร, รูปโปรไฟล์ และตำแหน่งทันที
+          if (data.staffCard && currentPatrolStaff && currentPatrolStaff.isAdminAccount) {
+            currentPatrolStaff.cardId = data.staffCard.cardId;
+            currentPatrolStaff.imageUrl = data.staffCard.imageUrl || currentPatrolStaff.imageUrl;
+            currentPatrolStaff.position = data.staffCard.position || currentPatrolStaff.position;
+            currentPatrolStaff.organization = data.staffCard.organization || currentPatrolStaff.organization;
+            
+            // อัปเดตเซสชันในเครื่อง
+            localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
+              staff: currentPatrolStaff, 
+              expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
+            }));
+            
+            // อัปเดต UI หัวกระดาษและหน้าโปรไฟล์
+            updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'ผู้ดูแลระบบ (Admin)', currentPatrolStaff.imageUrl);
+            
+            const pImg = document.getElementById('staffProfileImg');
+            if (pImg) pImg.src = currentPatrolStaff.imageUrl || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+            const pOrg = document.getElementById('staffProfileOrg');
+            if (pOrg) pOrg.textContent = `${currentPatrolStaff.organization} (${currentPatrolStaff.cardId})`;
+          }
+
           renderFormSelectors();
           populateAdminFormSelect();
           populateStaffFormSelect();
           
-          // ถ้าเป็นหน้าเจ้าหน้าที่อยู่ ให้อัปเดตข้อมูลประวัติล่าสุด
+          // โหลดประวัติการส่งรายงานของเจ้าหน้าที่ขึ้นมาแสดงผลทันที
           if (currentPatrolStaff && !document.getElementById('viewStaffHome').classList.contains('hidden')) {
             filterStaffLogs();
           }
         }
       } catch (e) {
         console.warn('โหลดข้อมูลระบบล่าช้า:', e.message);
-        showPatrolToast('เชื่อมต่อฐานข้อมูลล่าช้า กำลังทำงานด้วยข้อมูลสำรอง...', 'warning');
       }
     }
 
@@ -3205,60 +3234,59 @@ cleanAreaText = `${headerStatus}\n${detailLines}`;
     let builderItems = [];
 
 // เปิด Modal สร้างใหม่ หรือ แก้ไข
-function openFormModal(formId = null) {
-  document.getElementById('editFormId').value = formId || '';
-  builderItems = [];
+// 2. ปรับปรุงการกำหนด ID ของ Builder ให้จุดตรวจใหม่มี id เป็น null (ไม่ใช้ Date.now())
+    function openFormModal(formId = null) {
+      document.getElementById('editFormId').value = formId || '';
+      builderItems = [];
 
-  if (formId) {
-    const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
-    document.getElementById('modalFormTitle').textContent = `แก้ไข: ${form.formName}`;
-    document.getElementById('inputFormName').value = form.formName;
-    document.getElementById('inputFormDesc').value = form.description || '';
+      if (formId) {
+        const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+        document.getElementById('modalFormTitle').textContent = `แก้ไข: ${form.formName}`;
+        document.getElementById('inputFormName').value = form.formName;
+        document.getElementById('inputFormDesc').value = form.description || '';
 
-    // โหลดจุดตรวจเดิมของฟอร์มนี้
-    const formAreas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
-    const parentAreas = formAreas.filter(a => !a.parentAreaId && formAreas.some(c => String(c.parentAreaId) === String(a.id)));
-    const standalone = formAreas.filter(a => !a.parentAreaId && !formAreas.some(c => String(c.parentAreaId) === String(a.id)));
+        const formAreas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
+        const parentAreas = formAreas.filter(a => !a.parentAreaId && formAreas.some(c => String(c.parentAreaId) === String(a.id)));
+        const standalone = formAreas.filter(a => !a.parentAreaId && !formAreas.some(c => String(c.parentAreaId) === String(a.id)));
 
-    // ใส่โซนแม่พร้อมลูก
-    parentAreas.forEach(p => {
-      const children = formAreas.filter(c => String(c.parentAreaId) === String(p.id)).map(c => ({
-        id: c.id,
-        name: c.areaName,
-        isMandatory: isTrue(c.isMandatory)
-      }));
-      builderItems.push({
-        id: p.id,
-        name: p.areaName,
-        isParent: true,
-        isMandatory: isTrue(p.isMandatory),
-        children: children
-      });
-    });
+        // กรณีแก้ไข ให้เก็บ id เดิมที่มีอยู่จริงไว้
+        parentAreas.forEach(p => {
+          const children = formAreas.filter(c => String(c.parentAreaId) === String(p.id)).map(c => ({
+            id: c.id,
+            name: c.areaName,
+            isMandatory: isTrue(c.isMandatory)
+          }));
+          builderItems.push({
+            id: p.id,
+            name: p.areaName,
+            isParent: true,
+            isMandatory: isTrue(p.isMandatory),
+            children: children
+          });
+        });
 
-    // ใส่จุดตรวจเดี่ยว
-    standalone.forEach(s => {
-      builderItems.push({
-        id: s.id,
-        name: s.areaName,
-        isParent: false,
-        isMandatory: isTrue(s.isMandatory),
-        children: []
-      });
-    });
+        standalone.forEach(s => {
+          builderItems.push({
+            id: s.id,
+            name: s.areaName,
+            isParent: false,
+            isMandatory: isTrue(s.isMandatory),
+            children: []
+          });
+        });
 
-  } else {
-    document.getElementById('modalFormTitle').textContent = 'เพิ่มแบบฟอร์มใหม่';
-    document.getElementById('inputFormName').value = '';
-    document.getElementById('inputFormDesc').value = '';
-    // เริ่มต้นให้มี 1 จุด
-    builderItems = [{ id: Date.now(), name: '', isParent: false, isMandatory: true, children: [] }];
-  }
+      } else {
+        document.getElementById('modalFormTitle').textContent = 'เพิ่มแบบฟอร์มใหม่';
+        document.getElementById('inputFormName').value = '';
+        document.getElementById('inputFormDesc').value = '';
+        // กรณีสร้างใหม่ ให้กำหนด id เป็น null
+        builderItems = [{ id: null, name: '', isParent: false, isMandatory: true, children: [] }];
+      }
 
-  renderFormBuilderItems();
-  openModal('modalFormBuilder');
-  lucide.createIcons();
-}
+      renderFormBuilderItems();
+      openModal('modalFormBuilder');
+      lucide.createIcons();
+    }
 
     // วาด UI รายการจุดตรวจใน Modal
 function renderFormBuilderItems() {
@@ -3326,29 +3354,31 @@ function renderFormBuilderItems() {
   lucide.createIcons();
 }
 
-    function addNewBuilderRow() {
-  builderItems.push({ id: Date.now(), name: '', isParent: false, isMandatory: true, children: [] });
-  renderFormBuilderItems();
-}
+function addNewBuilderRow() {
+      // แถวใหม่ให้ id เป็น null
+      builderItems.push({ id: null, name: '', isParent: false, isMandatory: true, children: [] });
+      renderFormBuilderItems();
+    }
 
     function removeBuilderParentRow(idx) {
   builderItems.splice(idx, 1);
   renderFormBuilderItems();
 }
 
-    function toggleBuilderParent(idx, checked) {
-  builderItems[idx].isParent = checked;
-  if (checked && (!builderItems[idx].children || builderItems[idx].children.length === 0)) {
-    builderItems[idx].children = [{ id: Date.now(), name: '', isMandatory: true }];
-  }
-  renderFormBuilderItems();
-}
+  function toggleBuilderParent(idx, checked) {
+      builderItems[idx].isParent = checked;
+      if (checked && (!builderItems[idx].children || builderItems[idx].children.length === 0)) {
+        builderItems[idx].children = [{ id: null, name: '', isMandatory: true }];
+      }
+      renderFormBuilderItems();
+    }
 
-    function addBuilderChildRow(pIdx) {
-  if (!builderItems[pIdx].children) builderItems[pIdx].children = [];
-  builderItems[pIdx].children.push({ id: Date.now(), name: '', isMandatory: true });
-  renderFormBuilderItems();
-}
+  function addBuilderChildRow(pIdx) {
+      if (!builderItems[pIdx].children) builderItems[pIdx].children = [];
+      // จุดตรวจย่อยใหม่ให้ id เป็น null
+      builderItems[pIdx].children.push({ id: null, name: '', isMandatory: true });
+      renderFormBuilderItems();
+    }
 
     function removeBuilderChildRow(pIdx, cIdx) {
   builderItems[pIdx].children.splice(cIdx, 1);
