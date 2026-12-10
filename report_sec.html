@@ -2729,19 +2729,30 @@
       }
     }
 
+    // ========================================================
+    // ฟังก์ชัน Export Excel (แก้ปัญหารูปภาพทับกันด้วย Native Pixel Offset)
+    // ========================================================
     async function exportPatrolExcelReport() {
       if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
         return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
       }
 
-      showPatrolLoader('กำลังสร้างไฟล์ Excel...');
+      showPatrolLoader('กำลังดึงรูปภาพและสร้างไฟล์ Excel...');
 
       try {
-        const formId = document.getElementById('adminFilterForm').value;
+        if (typeof window.ExcelJS === 'undefined') {
+          await new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+            s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+          });
+        }
+
         const month = document.getElementById('adminFilterMonth').value;
         const year = document.getElementById('adminFilterYear').value;
-
-        const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
+        const formId = document.getElementById('adminFilterForm').value;
+        const formObj = (patrolData.forms || []).find(f => String(f.id) === String(formId));
         const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
@@ -2751,25 +2762,36 @@
           if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
         });
 
-        // ดึงรูปภาพผ่านแคชความเร็วสูง
-        const b64Map = await getImagesBase64Fast(allUrls);
+        let b64Map = {};
+        try {
+          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 100) });
+          if (Array.isArray(b64List)) {
+            b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
+          }
+        } catch(err) {
+          console.warn("Base64 Excel Warning:", err);
+        }
 
         const workbook = new ExcelJS.Workbook();
         workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
         workbook.created = new Date();
 
-        const wsReport = workbook.addWorksheet('รายงานการตรวจ', { views: [{ showGridLines: true }] });
+        // SHEET 1: รายงานการตรวจ
+        const wsReport = workbook.addWorksheet('รายงานการตรวจ', {
+          views: [{ showGridLines: true }]
+        });
 
+        // คอลัมน์ G กว้าง 48 เพื่อให้ภาพ 1-5 ภาพขนาด 44x44px วางเรียงได้สบาย
         wsReport.columns = [
-          { key: 'no', width: 8 },
-          { key: 'datetime', width: 22 },
-          { key: 'round', width: 25 },
-          { key: 'areas', width: 45 },
-          { key: 'status', width: 14 },
-          { key: 'abnormal', width: 28 },
-          { key: 'photos', width: 48 }, // คอลัมน์ G กว้าง 48
-          { key: 'officer', width: 26 },
-          { key: 'org', width: 22 }
+          { key: 'no', width: 8 },          // A: ลำดับ
+          { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
+          { key: 'round', width: 25 },       // C: รอบการตรวจ
+          { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
+          { key: 'status', width: 14 },      // E: ผลตรวจ
+          { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
+          { key: 'photos', width: 48 },      // G: รูปหลักฐาน (ช่องวางรูปแนวนอน)
+          { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
+          { key: 'org', width: 22 }          // I: สังกัด/หน่วยงาน
         ];
 
         wsReport.mergeCells('A1:I1');
@@ -2778,9 +2800,13 @@
         titleCell.font = { name: 'Sarabun', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
         titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        worksheetHeight = 38;
         wsReport.getRow(1).height = 38;
 
-        const headers = ['ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ', 'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'];
+        const headers = [
+          'ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ',
+          'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'
+        ];
         const headerRow = wsReport.getRow(2);
         headerRow.values = headers;
         headerRow.height = 28;
@@ -2820,7 +2846,8 @@
                 let c = k;
                 if (k.includes(' > ')) {
                   const pts = k.split(' > ');
-                  p = pts[0].trim(); c = pts[1].trim();
+                  p = pts[0].trim();
+                  c = pts[1].trim();
                 } else {
                   const aObj = patrolData.areas.find(a => a.areaName === k);
                   if (aObj && aObj.parentAreaId) {
@@ -2833,27 +2860,43 @@
                 grouped[zoneLabel].push({ name: c, status: dObj[k] });
               });
 
-              let headerStatus = isAllNormal ? `✓ ตรวจครบตามกำหนด (${total} จุดตรวจ - ปกติทุกจุด)` : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
+              let headerStatus = isAllNormal 
+                ? `✓ ตรวจครบตามกำหนด (${total} จุดตรวจ - ปกติทุกจุด)` 
+                : `⚠ พบสิ่งผิดปกติ ${abnormalKeys.length} จาก ${total} จุด`;
+
               const zoneKeys = Object.keys(grouped);
               let detailLines = '';
               if (zoneKeys.length === 1 && zoneKeys[0] === '') {
-                detailLines = isAllNormal ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
+                detailLines = isAllNormal 
+                  ? 'พื้นที่: เขตการบินและสิ่งอำนวยความสะดวกทั้งหมด' 
+                  : `จุดที่พบปัญหา: ${abnormalKeys.join(', ')}`;
               } else {
                 detailLines = zoneKeys.map(z => {
                   const zPoints = grouped[z];
                   const zAbnormal = zPoints.filter(pt => pt.status !== 'ปกติ');
-                  return zAbnormal.length === 0 ? `${z} (${zPoints.length} จุด: ปกติ)` : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
+                  return zAbnormal.length === 0 
+                    ? `${z} (${zPoints.length} จุด: ปกติ)` 
+                    : `${z} (พบผิดปกติ ${zAbnormal.length} จุด)`;
                 }).join(' | ');
               }
+
               cleanAreaText = `${headerStatus}\n${detailLines}`;
             } catch(e) {}
           }
 
           row.height = urls.length > 0 ? 56 : 30;
+          const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
+
           row.values = [
-            idx + 1, l.timestamp || '-', l.roundName || '-', cleanAreaText,
-            isNorm ? 'ปกติ' : 'ไม่ปกติ', isNorm ? '-' : (l.abnormalDetails || '-'),
-            '', `${l.officerName || '-'}\n(${l.officerPosition || '-'})`, l.officerOrg || '-'
+            idx + 1,
+            l.timestamp || '-',
+            l.roundName || '-',
+            cleanAreaText,
+            isNorm ? 'ปกติ' : 'ไม่ปกติ',
+            isNorm ? '-' : (l.abnormalDetails || '-'),
+            '', 
+            officerDesc,
+            l.officerOrg || '-'
           ];
 
           for (let col = 1; col <= 9; col++) {
@@ -2861,34 +2904,56 @@
             cell.font = { name: 'Sarabun', size: 10 };
             cell.border = thinBorder;
             cell.alignment = { vertical: 'middle', wrapText: true };
-            if ([1, 2, 3, 5].includes(col) || (col === 6 && isNorm)) cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+            if ([1, 2, 3, 5].includes(col)) {
+              cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            }
+
             if (col === 5) {
-              cell.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' } };
-              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' } };
+              cell.font = {
+                name: 'Sarabun',
+                size: 11,
+                bold: true,
+                color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' }
+              };
+              cell.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' }
+              };
             }
           }
 
-          // จัดวางรูปภาพในคอลัมน์ G (Index 6) ด้วยระยะพิกเซลจริง ไม่ทับกันแน่นอน
+          // **จัดวางรูปภาพในคอลัมน์ G (Index 6) ด้วยระยะพิกเซลจริง (EMU) ไม่ทับกันแน่นอน 100%**
           if (urls.length > 0) {
-            const EMU = 9525;
-            const imgWidth = 44;
-            const gap = 8;
-            const leftPadding = 8;
-            const topPadding = 6;
+            const EMU = 9525; // 1 พิกเซล = 9,525 EMUs ใน OpenXML
+            const imgWidth = 44; // ขนาดภาพกว้าง 44px
+            const imgHeight = 44; // ขนาดภาพสูง 44px
+            const gap = 8; // ระยะห่างระหว่างรูป 8px
+            const leftPadding = 8; // ระยะห่างจากขอบซ้ายของเซลล์ 8px
+            const topPadding = 6; // ระยะห่างจากขอบบน 6px
 
             urls.slice(0, 5).forEach((u, imgIdx) => {
               const b64 = b64Map[u];
               if (b64 && b64.includes('base64,')) {
                 try {
                   const cleanB64 = b64.split('base64,')[1];
-                  const imageId = workbook.addImage({ base64: cleanB64, extension: 'jpeg' });
+                  const imageId = workbook.addImage({
+                    base64: cleanB64,
+                    extension: 'jpeg'
+                  });
+
+                  // คำนวณระยะพิกเซลแนวนอน: รูปที่ 0 = 8px, รูปที่ 1 = 60px, รูปที่ 2 = 112px ...
                   const xPixelOffset = leftPadding + (imgIdx * (imgWidth + gap));
 
                   wsReport.addImage(imageId, {
                     tl: {
-                      col: 6, row: rowIdx - 1,
-                      nativeCol: 6, nativeColOff: xPixelOffset * EMU,
-                      nativeRow: rowIdx - 1, nativeRowOff: topPadding * EMU
+                      col: 6, // ตรึงอยู่ที่คอลัมน์ G เท่านั้น
+                      row: rowIdx - 1,
+                      nativeCol: 6,
+                      nativeColOff: xPixelOffset * EMU, // ขยับพิกัดแนวนอนด้วยพิกเซลจริง
+                      nativeRow: rowIdx - 1,
+                      nativeRowOff: topPadding * EMU
                     },
                     ext: { width: imgWidth, height: imgHeight },
                     editAs: 'oneCell'
@@ -2901,9 +2966,18 @@
           }
         });
 
-        // SHEET 2: ตารางอ้างอิงจุดตรวจ
-        const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', { views: [{ showGridLines: true }] });
-        wsRef.columns = [{ key: 'no', width: 8 }, { key: 'form', width: 32 }, { key: 'zone', width: 28 }, { key: 'checkpoint', width: 45 }, { key: 'mandatory', width: 18 }];
+        // SHEET 2: ตารางอ้างอิงจุดตรวจ (ภาคผนวก)
+        const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', {
+          views: [{ showGridLines: true }]
+        });
+
+        wsRef.columns = [
+          { key: 'no', width: 8 },
+          { key: 'form', width: 32 },
+          { key: 'zone', width: 28 },
+          { key: 'checkpoint', width: 45 },
+          { key: 'mandatory', width: 18 }
+        ];
 
         wsRef.mergeCells('A1:E1');
         const refTitle = wsRef.getCell('A1');
@@ -2937,20 +3011,33 @@
             const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
             const r = wsRef.getRow(refRowIdx);
             r.height = 24;
-            r.values = [cpIdx + 1, f.formName, parentObj ? parentObj.areaName : 'พื้นที่ทั่วไป', cp.areaName, cp.isMandatory ? 'จุดบังคับตรวจ' : 'ตรวจตามรอบ'];
+
+            r.values = [
+              cpIdx + 1,
+              f.formName,
+              parentObj ? parentObj.areaName : 'พื้นที่ทั่วไป',
+              cp.areaName,
+              cp.isMandatory ? 'จุดบังคับตรวจ' : 'ตรวจตามรอบ'
+            ];
 
             for (let c = 1; c <= 5; c++) {
               const cell = r.getCell(c);
               cell.font = { name: 'Sarabun', size: 10 };
               cell.border = thinBorder;
               cell.alignment = { vertical: 'middle', wrapText: true };
-              if (c === 1 || c === 5) cell.alignment = { vertical: 'middle', horizontal: 'center' };
-              if (c === 5 && cp.isMandatory) cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
+
+              if (c === 1 || c === 5) {
+                cell.alignment = { vertical: 'middle', horizontal: 'center' };
+              }
+              if (c === 5 && cp.isMandatory) {
+                cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
+              }
             }
             refRowIdx++;
           });
         });
 
+        showPatrolLoader('กำลังบันทึกไฟล์ Excel...');
         const buffer = await workbook.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const downloadUrl = URL.createObjectURL(blob);
@@ -2970,6 +3057,66 @@
         showPatrolToast('เกิดข้อผิดพลาดในการสร้าง Excel: ' + err.message, 'error');
       }
     }
+
+    // จัดการแบบฟอร์ม & จุดตรวจ
+    function renderBuilderForms() {
+      const container = document.getElementById('builderFormsList');
+      if (patrolData.forms.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
+        return;
+      }
+
+      container.innerHTML = patrolData.forms.map(f => {
+        const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
+        const isCollapsed = formCollapseState[f.id] !== false;
+
+        return `
+        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 transition">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
+                <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleFormCollapse(${f.id})" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1">
+                <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5"></i>
+                <span>${isCollapsed ? 'ดูจุดตรวจ' : 'ซ่อนจุดตรวจ'}</span>
+              </button>
+              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ
+              </button>
+              <button onclick="openFormModal(${f.id})" class="p-1.5 bg-slate-200 hover:bg-slate-300 rounded-xl text-slate-700" title="แก้ไขฟอร์ม"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button onclick="confirmDeleteForm(${f.id})" class="p-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-red-600" title="ลบฟอร์ม"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+
+          <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
+            ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
+            ${areas.map(a => {
+              const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
+              const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
+              return `
+              <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
+                <div class="flex items-center gap-1 min-w-0 flex-1 pr-2">
+                  ${parentTag}
+                  <span class="font-bold text-slate-800 truncate">${a.areaName}</span>
+                  ${a.isMandatory ? '<span class="text-[9px] font-black text-red-600 bg-red-50 px-1.5 py-0.2 rounded border border-red-100 ml-1">บังคับ</span>' : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openEditAreaModal(${a.id})" class="p-1 text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="confirmDeleteArea(${a.id})" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
 
     // จัดการแบบฟอร์ม & จุดตรวจ
     function renderBuilderForms() {
