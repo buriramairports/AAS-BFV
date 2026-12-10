@@ -29,15 +29,26 @@
         display: block !important; 
         background: #ffffff !important;
         width: 100% !important;
+        /* บังคับพิมพ์สีพื้นหลังและสีกราฟิก 100% ไม่ให้หัวตารางกลายเป็นสีขาว */
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
       }
       @page { 
         size: A4 landscape; 
-        margin: 6mm 8mm; 
+        margin: 8mm 10mm 8mm 10mm; /* เว้นระยะขอบซ้าย-ขวา 10mm สระไม่ตกขอบแน่นอน */
       }
       .native-print-page {
         page-break-after: always !important;
         break-after: page !important;
         box-sizing: border-box;
+        width: 100% !important;
+      }
+      /* บังคับสีพื้นหลังของหัวตาราง */
+      .native-print-page thead tr {
+        background-color: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
     }
   </style>
@@ -641,7 +652,7 @@
           </div>
           <div>
             <h4 class="font-black text-sm text-slate-800 group-hover:text-rose-700">แบบที่ 1: พิมพ์ผ่านเบราว์เซอร์ (ด่วน)</h4>
-            <p class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">เปิดหน้าต่างพิมพ์ทันทีใน 0.3 วินาที ตัวหนังสือคมชัดสูง สั่งพิมพ์หรือกดเซฟเป็น PDF ได้</p>
+            <p class="text-[10px] text-slate-500 mt-0.5 leading-relaxed">เปิดหน้าต่างพิมพ์ทันที สั่งพิมพ์หรือกดเซฟเป็น PDF ได้</p>
           </div>
         </button>
 
@@ -3134,11 +3145,11 @@
     }
 
     // ========================================================
-    // เรียกทำงานแบบที่ 1: พิมพ์ด่วนผ่านเบราว์เซอร์ (เร็วสุดๆ 0.3 วินาที คมชัด 100%)
+    // ฟังก์ชันพิมพ์ด่วนแบบที่ 1 (แก้รูปรอโหลดครบ + สีหัวตารางติด + ไม่ตกขอบ)
     // ========================================================
     async function executeNativePrint() {
       closeModal('modalPdfPrintOptions');
-      showPatrolLoader('กำลังจัดเตรียมหน้ากระดาษสำหรับพิมพ์...');
+      showPatrolLoader('กำลังดึงรูปภาพและเตรียมหน้ากระดาษ...');
 
       const printArea = document.getElementById('patrolNativePrintArea');
       printArea.innerHTML = '';
@@ -3153,7 +3164,14 @@
         const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
         const yearThai = parseInt(year) + 543;
 
-        // จัดกลุ่มแถวข้อมูล (ใช้ Dynamic Packing เหมือน PDF)
+        // ดึงรูปลงแคช Base64 ล่วงหน้า (ป้องกันรูปโหลดไม่ทันจนเป็นกล่องขาว)
+        const allUrls = [];
+        currentAdminFilteredLogs.forEach(l => {
+          if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
+        });
+        const b64Map = await getImagesBase64Fast(allUrls);
+
+        // จัดกลุ่มแถวข้อมูล (Dynamic Packing)
         const pagesData = [];
         let currentPageRows = [];
         let currentHeight = 0;
@@ -3253,40 +3271,46 @@
           pageRows.forEach(l => {
             const isNorm = l.overallStatus === 'NORMAL';
             const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
-            const imgTags = urls.map(u => `<img src="${u}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`).join(' ');
+            
+            // ใช้รูปภาพ Base64 จากแคช เพื่อให้โหลดติดทันที ไม่ต้องรอดาวน์โหลด
+            const imgTags = urls.map(u => {
+              const src = b64Map[u] || u;
+              return `<img src="${src}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
+            }).join(' ');
 
             rowsHtml += `
               <tr style="border-bottom: 1px solid #e2e8f0; height: 56px;">
-                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 0px 4px 10px 4px; line-height: 14px;">${l.timestamp}</td>
-                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 0px 4px 10px 4px; line-height: 15px; color: #1e293b;">${l.roundName}</td>
-                <td style="text-align: left; vertical-align: middle; padding: 0px 8px 10px 8px;">${renderCleanAreaSummary(l)}</td>
-                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 0px 2px 10px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-                <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 10px; padding: 0px 4px 10px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-                <td style="text-align: center; vertical-align: middle; padding: 4px 2px 8px 2px;"><div style="display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap;">${imgTags || '-'}</div></td>
-                <td style="text-align: left; vertical-align: middle; padding: 0px 4px 10px 4px; line-height: 15px;"><b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span></td>
+                <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 2px 4px 6px 4px; line-height: 14px;">${l.timestamp}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 2px 4px 6px 4px; line-height: 15px; color: #1e293b;">${l.roundName}</td>
+                <td style="text-align: left; vertical-align: middle; padding: 2px 8px 6px 8px;">${renderCleanAreaSummary(l)}</td>
+                <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; padding: 2px 2px 6px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
+                <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 10px; padding: 2px 4px 6px 4px; line-height: 14px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+                <td style="text-align: center; vertical-align: middle; padding: 4px 2px;"><div style="display: flex; gap: 4px; justify-content: center; align-items: center; flex-wrap: wrap;">${imgTags || '-'}</div></td>
+                <td style="text-align: left; vertical-align: middle; padding: 2px 4px 6px 4px; line-height: 15px;"><b style="font-size: 11px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 10px;">${l.officerPosition || '-'}</span></td>
               </tr>`;
           });
 
+          // ท้ายกระดาษ: ใส่ padding-right: 12px ป้องกันสระ "า" ตกขอบ
           const footerHtml = `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; padding-right: 12px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
               <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
-              <span style="font-weight: bold; color: #0f172a;">หน้า ${pageNum} จากทั้งหมด ${totalReportPages} หน้า</span>
+              <span style="font-weight: bold; color: #0f172a; white-space: nowrap;">หน้า ${pageNum} จากทั้งหมด ${totalReportPages} หน้า</span>
             </div>`;
 
           fullPrintHtml += `
-            <div class="native-print-page" style="width: 100%; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 10px; font-family: 'Sarabun', sans-serif;">
+            <div class="native-print-page" style="width: 100%; min-height: 98vh; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 8px; font-family: 'Sarabun', sans-serif;">
               <div>
                 ${headerHtml}
                 <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px;" border="1" cellpadding="0" cellspacing="0">
-                  <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
-                    <tr style="height: 38px;">
-                      <th style="width: 11%; padding: 0px 2px 8px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
-                      <th style="width: 15%; padding: 0px 2px 8px 2px; vertical-align: middle;">รอบการตรวจ</th>
-                      <th style="width: 32%; padding: 0px 6px 8px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                      <th style="width: 8%; padding: 0px 2px 8px 2px; vertical-align: middle;">ผลตรวจ</th>
-                      <th style="width: 13%; padding: 0px 4px 8px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
-                      <th style="width: 9%; padding: 0px 2px 8px 2px; vertical-align: middle;">รูปหลักฐาน</th>
-                      <th style="width: 12%; padding: 0px 4px 8px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
+                  <thead style="background-color: #f1f5f9 !important; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;">
+                    <tr style="height: 36px; background-color: #f1f5f9 !important;">
+                      <th style="width: 11%; padding: 4px 2px 6px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">วัน-เวลาบันทึก</th>
+                      <th style="width: 15%; padding: 4px 2px 6px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">รอบการตรวจ</th>
+                      <th style="width: 32%; padding: 4px 6px 6px 6px; vertical-align: middle; background-color: #f1f5f9 !important;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                      <th style="width: 8%; padding: 4px 2px 6px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">ผลตรวจ</th>
+                      <th style="width: 13%; padding: 4px 4px 6px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">รายละเอียดไม่ปกติ</th>
+                      <th style="width: 9%; padding: 4px 2px 6px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">รูปหลักฐาน</th>
+                      <th style="width: 12%; padding: 4px 4px 6px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">ผู้ตรวจ / ตำแหน่ง</th>
                     </tr>
                   </thead>
                   <tbody>${rowsHtml}</tbody>
@@ -3312,7 +3336,7 @@
           }).join('');
 
           return `
-            <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 2px 12px; box-sizing: border-box; width: 100%;">
+            <div style="background-color: #f8fafc !important; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 6px 12px; box-sizing: border-box; width: 100%; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;">
               <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 4px; margin-bottom: 6px;">
                 <h4 style="margin: 0; font-size: 11.5px; font-weight: bold; color: #0369a1; line-height: 16px;">${f.formName}</h4>
                 <span style="font-size: 9px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
@@ -3322,7 +3346,7 @@
         }).join('');
 
         const appendixHtml = `
-          <div class="native-print-page" style="width: 100%; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 10px; font-family: 'Sarabun', sans-serif;">
+          <div class="native-print-page" style="width: 100%; min-height: 98vh; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 8px; font-family: 'Sarabun', sans-serif;">
             <div>
               <div style="text-align: center; margin-bottom: 14px; border-bottom: 2px solid #0284c7; padding-bottom: 8px;">
                 <h3 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 22px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
@@ -3332,23 +3356,33 @@
                 ${referenceCardsHtml}
               </div>
             </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; padding-right: 12px; border-top: 1px solid #cbd5e1; font-size: 10px; color: #64748b; margin-top: auto; box-sizing: border-box;">
               <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
-              <span style="font-weight: bold; color: #0f172a;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
+              <span style="font-weight: bold; color: #0f172a; white-space: nowrap;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
             </div>
           </div>`;
 
         fullPrintHtml += appendixHtml;
         printArea.innerHTML = fullPrintHtml;
 
+        // รอให้ภาพทั้งหมดในหน้าต่างพิมพ์โหลดเสร็จสมบูรณ์
+        const imgs = printArea.querySelectorAll('img');
+        await Promise.all(Array.from(imgs).map(img => {
+          if (img.complete) return Promise.resolve();
+          return new Promise(res => {
+            img.onload = res;
+            img.onerror = res;
+            setTimeout(res, 2000); // กันค้างสูงสุด 2 วิ
+          });
+        }));
+
         hidePatrolLoader();
 
-        // สั่งเปิดหน้าต่าง Print ของเบราว์เซอร์ทันที
+        // หน่วงเวลา 200ms ให้บราวเซอร์เคลียร์ภาพ แล้วสั่งพิมพ์
         setTimeout(() => {
           window.print();
-          // ล้างพื้นที่พิมพ์หลังปิดหน้าต่างพิมพ์แล้ว
           setTimeout(() => { printArea.innerHTML = ''; }, 1000);
-        }, 300);
+        }, 200);
 
       } catch (err) {
         hidePatrolLoader();
