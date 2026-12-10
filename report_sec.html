@@ -728,28 +728,67 @@
     </div>
   </div>
 
-  <!-- Modal เพิ่ม/แก้ไขแบบฟอร์ม -->
-  <div id="modalFormBuilder" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-    <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl animate-fadeIn space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-        <h3 id="modalFormTitle" class="font-black text-slate-800 text-base">เพิ่มแบบฟอร์มใหม่</h3>
-        <button onclick="closeModal('modalFormBuilder')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+  <!-- Modal ปรับปรุงใหม่: จัดการแบบฟอร์มและจุดตรวจ All-in-One -->
+<div id="modalFormBuilder" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm">
+  <div class="bg-white w-full max-w-2xl max-h-[92vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
+    <!-- Header -->
+    <div class="p-4 sm:p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+          <i data-lucide="layout-template" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="modalFormTitle" class="font-black text-slate-800 text-base leading-tight">จัดการแบบฟอร์ม</h3>
+          <p class="text-xs text-slate-400">กำหนดชื่อแบบฟอร์ม โซน และรายการจุดตรวจในหน้าเดียว</p>
+        </div>
       </div>
+      <button onclick="closeModal('modalFormBuilder')" class="p-1.5 text-slate-400 hover:bg-slate-200 rounded-xl transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 custom-scrollbar text-xs">
       <input type="hidden" id="editFormId">
-      <div>
-        <label class="block text-xs font-bold text-slate-500 mb-1">ชื่อแบบฟอร์ม <span class="text-red-500">*</span></label>
-        <input type="text" id="inputFormName" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 focus:bg-white outline-none">
+
+      <!-- ข้อมูลแบบฟอร์ม -->
+      <div class="grid grid-cols-1 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-black text-slate-700 mb-1">ชื่อแบบฟอร์ม <span class="text-red-500">*</span></label>
+          <input type="text" id="inputFormName" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="เช่น แบบฟอร์มตรวจอาคารผู้โดยสาร">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">รายละเอียด / คำอธิบาย</label>
+          <input type="text" id="inputFormDesc" class="w-full p-2 rounded-xl border border-slate-200 text-xs bg-white outline-none" placeholder="เช่น อาคาร 1 และ 2 ทุกชั้น">
+        </div>
       </div>
+
+      <!-- รายการจุดตรวจ -->
       <div>
-        <label class="block text-xs font-bold text-slate-500 mb-1">รายละเอียด/คำอธิบาย</label>
-        <textarea id="inputFormDesc" rows="2" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white outline-none"></textarea>
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeModal('modalFormBuilder')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-600">ยกเลิก</button>
-        <button onclick="submitSaveForm()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow">บันทึกแบบฟอร์ม</button>
+        <div class="flex justify-between items-center mb-2">
+          <label class="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="list-checks" class="w-4 h-4 text-blue-600"></i> รายการจุดตรวจ / โซน
+          </label>
+          <button type="button" onclick="addNewBuilderRow()" class="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 rounded-xl font-bold flex items-center gap-1 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ / โซน
+          </button>
+        </div>
+
+        <div id="builderItemsContainer" class="space-y-2.5">
+          <!-- รายการจะถูก Render ด้วย JavaScript -->
+        </div>
       </div>
     </div>
+
+    <!-- Footer -->
+    <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2 shrink-0">
+      <button onclick="closeModal('modalFormBuilder')" class="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl font-bold text-slate-600 transition">ยกเลิก</button>
+      <button onclick="submitSaveFullForm()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black shadow transition flex items-center gap-1.5">
+        <i data-lucide="save" class="w-4 h-4"></i> บันทึกแบบฟอร์มทั้งหมด
+      </button>
+    </div>
   </div>
+</div>
 
   <!-- Modal เพิ่ม/แก้ไขจุดตรวจ -->
   <div id="modalAreaBuilder" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -1394,75 +1433,102 @@
     }
 
     function renderCheckpointsUI(existingLog = null) {
-      const container = document.getElementById('checkpointsList');
-      const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(activeFormId));
-      const hasParentZones = areas.some(a => !a.parentAreaId && areas.some(c => String(c.parentAreaId) === String(a.id)));
+  const container = document.getElementById('checkpointsList');
+  const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(activeFormId));
+  
+  // 1. แยกโซนแม่ที่มีลูก
+  const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => String(child.parentAreaId) === String(a.id)));
+  // 2. แยกจุดตรวจทั่วไปเดี่ยวๆ (ไม่มีโซนแม่ และไม่ได้เป็นโซนแม่ของใคร)
+  const standaloneAreas = areas.filter(a => !a.parentAreaId && !areas.some(child => String(child.parentAreaId) === String(a.id)));
 
-      let savedDetails = {};
-      if (existingLog && existingLog.detailsJson) {
-        try { savedDetails = JSON.parse(existingLog.detailsJson); } catch(e){}
-      }
+  let savedDetails = {};
+  if (existingLog && existingLog.detailsJson) {
+    try { savedDetails = JSON.parse(existingLog.detailsJson); } catch(e){}
+  }
 
-      if (hasParentZones) {
-        const activeParents = areas.filter(a => selectedZones.includes(String(a.id)));
-        if (activeParents.length === 0) {
-          container.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 p-4 rounded-2xl border border-amber-200 text-center font-bold">กรุณาคลิกเลือกโซนที่ต้องการตรวจด้านบน</p>';
-          return;
-        }
+  let html = '';
 
-        container.innerHTML = activeParents.map((parent, pIdx) => {
-          const childAreas = areas.filter(a => String(a.parentAreaId) === String(parent.id));
-          const colorClass = pIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
+  // 1) ส่วนแสดงผลจุดตรวจทั่วไป (ถ้ามีในฟอร์ม จะแสดงให้เห็นเสมอ ไม่ตกหล่น)
+  if (standaloneAreas.length > 0) {
+    const standaloneHtml = standaloneAreas.map((area, idx) => {
+      const isChecked = savedDetails[area.areaName] !== undefined ? (savedDetails[area.areaName] === 'ปกติ') : true;
+      return `
+      <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-sm">
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-xs text-slate-800 leading-tight">${idx + 1}. ${area.areaName}</p>
+          ${isTrue(area.isMandatory) ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
+        </div>
+        <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
+          <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${area.areaName}">
+          <span class="text-xs font-bold text-emerald-700">ปกติ</span>
+        </label>
+      </div>`;
+    }).join('');
 
-          const itemsHtml = childAreas.map((child, cIdx) => {
-            const fullKey = `${parent.areaName} > ${child.areaName}`;
-            let val = 'ปกติ';
-            if (savedDetails[fullKey] !== undefined) val = savedDetails[fullKey];
-            else if (savedDetails[child.areaName] !== undefined) val = savedDetails[child.areaName];
-            const isChecked = val === 'ปกติ';
+    html += `
+      <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 space-y-2.5 mb-3">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+          <span class="font-black text-xs text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="map-pin" class="w-4 h-4 text-slate-600"></i> จุดตรวจทั่วไป / พื้นที่หลัก
+          </span>
+          <span class="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">${standaloneAreas.length} จุดตรวจ</span>
+        </div>
+        <div class="space-y-2">${standaloneHtml}</div>
+      </div>
+    `;
+  }
 
-            return `
-            <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-sm">
-              <div class="min-w-0 flex-1">
-                <p class="font-bold text-xs text-slate-800 leading-tight">${cIdx + 1}. ${child.areaName}</p>
-                ${child.isMandatory ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
-              </div>
-              <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${child.areaName}" data-parent="${parent.areaName}">
-                <span class="text-xs font-bold text-emerald-700">ปกติ</span>
-              </label>
-            </div>`;
-          }).join('');
-
-          return `
-          <div class="${colorClass} border-2 rounded-2xl p-3.5 space-y-2.5">
-            <div class="flex justify-between items-center border-b border-slate-200/60 pb-2">
-              <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
-                <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${parent.areaName}
-              </span>
-              <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${childAreas.length} จุดตรวจ</span>
-            </div>
-            <div class="space-y-2">${itemsHtml}</div>
-          </div>`;
-        }).join('');
-      } else {
-        container.innerHTML = areas.map((area, idx) => {
-          const isChecked = savedDetails[area.areaName] !== undefined ? (savedDetails[area.areaName] === 'ปกติ') : true;
-          return `
-          <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
-            <div class="min-w-0 flex-1">
-              <p class="font-bold text-xs text-slate-800 leading-tight">${idx + 1}. ${area.areaName}</p>
-              ${area.isMandatory ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
-            </div>
-            <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${area.areaName}">
-              <span class="text-xs font-bold text-emerald-700">ปกติ</span>
-            </label>
-          </div>`;
-        }).join('');
-      }
-      lucide.createIcons();
+  // 2) ส่วนแสดงผลจุดตรวจตามโซนแม่ที่เลือก
+  if (parentZones.length > 0) {
+    const activeParents = parentZones.filter(a => selectedZones.includes(String(a.id)));
+    
+    if (activeParents.length === 0 && standaloneAreas.length === 0) {
+      container.innerHTML = '<p class="text-xs text-amber-700 bg-amber-50 p-4 rounded-2xl border border-amber-200 text-center font-bold">กรุณาคลิกเลือกโซนที่ต้องการตรวจด้านบน</p>';
+      return;
     }
+
+    const zonesHtml = activeParents.map((parent, pIdx) => {
+      const childAreas = areas.filter(a => String(a.parentAreaId) === String(parent.id));
+      const colorClass = pIdx % 2 === 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-indigo-50/60 border-indigo-200';
+
+      const itemsHtml = childAreas.map((child, cIdx) => {
+        const fullKey = `${parent.areaName} > ${child.areaName}`;
+        let val = 'ปกติ';
+        if (savedDetails[fullKey] !== undefined) val = savedDetails[fullKey];
+        else if (savedDetails[child.areaName] !== undefined) val = savedDetails[child.areaName];
+        const isChecked = val === 'ปกติ';
+
+        return `
+        <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-sm">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-xs text-slate-800 leading-tight">${cIdx + 1}. ${child.areaName}</p>
+            ${isTrue(child.isMandatory) ? '<span class="text-[9px] font-black text-red-600 uppercase">บังคับตรวจ</span>' : ''}
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer shrink-0">
+            <input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 text-emerald-600 rounded checkpoint-cb" data-area="${child.areaName}" data-parent="${parent.areaName}">
+            <span class="text-xs font-bold text-emerald-700">ปกติ</span>
+          </label>
+        </div>`;
+      }).join('');
+
+      return `
+      <div class="${colorClass} border-2 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex justify-between items-center border-b border-slate-200/60 pb-2">
+          <span class="font-black text-xs text-blue-900 flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i> ${parent.areaName}
+          </span>
+          <span class="text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">${childAreas.length} จุดตรวจ</span>
+        </div>
+        <div class="space-y-2">${itemsHtml}</div>
+      </div>`;
+    }).join('');
+
+    html += zonesHtml;
+  }
+
+  container.innerHTML = html;
+  lucide.createIcons();
+}
 
     // ฟังก์ชันย้อนกลับไปยังหน้าที่มา (ไม่ยิง API ซ้ำ เพื่อคงข้อมูลที่เพิ่งอัปเดตไว้)
     function backToPreviousOrigin() {
@@ -1571,14 +1637,18 @@
 
       const inspectedNames = [];
       const details = {};
-      document.querySelectorAll('.checkpoint-cb').forEach(cb => {
-        const pName = cb.dataset.parent ? `${cb.dataset.parent} > ` : '';
-        const fullArea = `${pName}${cb.dataset.area}`;
-        details[fullArea] = cb.checked ? 'ปกติ' : 'ผิดปกติ';
-        if (!inspectedNames.includes(cb.dataset.parent || cb.dataset.area)) {
-          inspectedNames.push(cb.dataset.parent || cb.dataset.area);
-        }
-      });
+      // ใน submitPatrolReport บรรทัดที่วนลูป .checkpoint-cb:
+document.querySelectorAll('.checkpoint-cb').forEach(cb => {
+  const pName = cb.dataset.parent ? `${cb.dataset.parent} > ` : '';
+  const fullArea = `${pName}${cb.dataset.area}`;
+  details[fullArea] = cb.checked ? 'ปกติ' : 'ผิดปกติ';
+  
+  // นำชื่อพื้นที่/โซน เข้า inspectedNames
+  const areaLabel = cb.dataset.parent || cb.dataset.area;
+  if (!inspectedNames.includes(areaLabel)) {
+    inspectedNames.push(areaLabel);
+  }
+});
 
       const isEdit = !!editingLogItem;
       const payload = {
@@ -2071,7 +2141,9 @@
       }
     }
 
-    // โหลดข้อมูล PIN จาก Server
+    // ========================================================
+    // 3. จัดการ PIN เจ้าหน้าที่สำหรับแอดมิน
+    // ========================================================
     async function loadAdminStaffPins(forceRefresh = false) {
       showPatrolLoader('กำลังโหลดฐานข้อมูล PIN เจ้าหน้าที่...');
       try {
@@ -2105,20 +2177,8 @@
       ySel.value = cy;
     }
 
-    // ========================================================
-    // 3. จัดการ PIN เจ้าหน้าที่สำหรับแอดมิน
-    // ========================================================
-    async function loadAdminStaffPins() {
-      showPatrolLoader('กำลังดึงข้อมูล PIN เจ้าหน้าที่...');
-      try {
-        adminStaffPinsList = await patrolApi('getPatrolStaffPinList');
-        hidePatrolLoader();
-        filterStaffPinList();
-      } catch (e) {
-        hidePatrolLoader();
-        showPatrolToast(e.message, 'error');
-      }
-    }
+    
+    
 
     // ========================================================
     // ระบบกรองและแสดงผลตาราง PIN (แก้ปัญหาไม่แสดงข้อมูล + รองรับ 5,400+ คน)
@@ -3118,84 +3178,215 @@
     }
 
 
-    // จัดการแบบฟอร์ม & จุดตรวจ
-    function renderBuilderForms() {
-      const container = document.getElementById('builderFormsList');
-      if (patrolData.forms.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
-        return;
-      }
-
-      container.innerHTML = patrolData.forms.map(f => {
-        const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
-        const isCollapsed = formCollapseState[f.id] !== false;
-
-        return `
-        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 transition">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
-                <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="toggleFormCollapse(${f.id})" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1">
-                <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5"></i>
-                <span>${isCollapsed ? 'ดูจุดตรวจ' : 'ซ่อนจุดตรวจ'}</span>
-              </button>
-              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ
-              </button>
-              <button onclick="openFormModal(${f.id})" class="p-1.5 bg-slate-200 hover:bg-slate-300 rounded-xl text-slate-700" title="แก้ไขฟอร์ม"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-              <button onclick="confirmDeleteForm(${f.id})" class="p-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-red-600" title="ลบฟอร์ม"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>
-
-          <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
-            ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
-            ${areas.map(a => {
-              const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
-              const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
-              return `
-              <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
-                <div class="flex items-center gap-1 min-w-0 flex-1 pr-2">
-                  ${parentTag}
-                  <span class="font-bold text-slate-800 truncate">${a.areaName}</span>
-                  ${a.isMandatory ? '<span class="text-[9px] font-black text-red-600 bg-red-50 px-1.5 py-0.2 rounded border border-red-100 ml-1">บังคับ</span>' : ''}
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button onclick="openEditAreaModal(${a.id})" class="p-1 text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                  <button onclick="confirmDeleteArea(${a.id})" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                </div>
-              </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-      }).join('');
-      lucide.createIcons();
-    }
-
     function toggleFormCollapse(formId) {
       formCollapseState[formId] = !formCollapseState[formId];
       renderBuilderForms();
     }
 
-    function openFormModal(formId = null) {
-      document.getElementById('editFormId').value = formId || '';
-      if (formId) {
-        const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
-        document.getElementById('modalFormTitle').textContent = 'แก้ไขแบบฟอร์ม';
-        document.getElementById('inputFormName').value = form.formName;
-        document.getElementById('inputFormDesc').value = form.description || '';
-      } else {
-        document.getElementById('modalFormTitle').textContent = 'เพิ่มแบบฟอร์มใหม่';
-        document.getElementById('inputFormName').value = '';
-        document.getElementById('inputFormDesc').value = '';
-      }
-      openModal('modalFormBuilder');
+    let builderItems = [];
+
+// เปิด Modal สร้างใหม่ หรือ แก้ไข
+function openFormModal(formId = null) {
+  document.getElementById('editFormId').value = formId || '';
+  builderItems = [];
+
+  if (formId) {
+    const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+    document.getElementById('modalFormTitle').textContent = `แก้ไข: ${form.formName}`;
+    document.getElementById('inputFormName').value = form.formName;
+    document.getElementById('inputFormDesc').value = form.description || '';
+
+    // โหลดจุดตรวจเดิมของฟอร์มนี้
+    const formAreas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
+    const parentAreas = formAreas.filter(a => !a.parentAreaId && formAreas.some(c => String(c.parentAreaId) === String(a.id)));
+    const standalone = formAreas.filter(a => !a.parentAreaId && !formAreas.some(c => String(c.parentAreaId) === String(a.id)));
+
+    // ใส่โซนแม่พร้อมลูก
+    parentAreas.forEach(p => {
+      const children = formAreas.filter(c => String(c.parentAreaId) === String(p.id)).map(c => ({
+        id: c.id,
+        name: c.areaName,
+        isMandatory: isTrue(c.isMandatory)
+      }));
+      builderItems.push({
+        id: p.id,
+        name: p.areaName,
+        isParent: true,
+        isMandatory: isTrue(p.isMandatory),
+        children: children
+      });
+    });
+
+    // ใส่จุดตรวจเดี่ยว
+    standalone.forEach(s => {
+      builderItems.push({
+        id: s.id,
+        name: s.areaName,
+        isParent: false,
+        isMandatory: isTrue(s.isMandatory),
+        children: []
+      });
+    });
+
+  } else {
+    document.getElementById('modalFormTitle').textContent = 'เพิ่มแบบฟอร์มใหม่';
+    document.getElementById('inputFormName').value = '';
+    document.getElementById('inputFormDesc').value = '';
+    // เริ่มต้นให้มี 1 จุด
+    builderItems = [{ id: Date.now(), name: '', isParent: false, isMandatory: true, children: [] }];
+  }
+
+  renderFormBuilderItems();
+  openModal('modalFormBuilder');
+  lucide.createIcons();
+}
+
+    // วาด UI รายการจุดตรวจใน Modal
+function renderFormBuilderItems() {
+  const container = document.getElementById('builderItemsContainer');
+  if (builderItems.length === 0) {
+    container.innerHTML = '<p class="text-slate-400 py-4 text-center font-bold">ยังไม่มีจุดตรวจ กรุณากดปุ่ม "+ เพิ่มจุดตรวจ / โซน"</p>';
+    return;
+  }
+
+  container.innerHTML = builderItems.map((item, pIdx) => `
+    <div class="p-3 bg-white border ${item.isParent ? 'border-blue-300 ring-2 ring-blue-50' : 'border-slate-200'} rounded-2xl shadow-sm space-y-2.5">
+      <div class="flex items-center gap-2">
+        <span class="font-black text-slate-400 w-5 text-center shrink-0">${pIdx + 1}</span>
+        
+        <input type="text" value="${item.name}" oninput="builderItems[${pIdx}].name=this.value" 
+          placeholder="${item.isParent ? 'ชื่อโซนแม่ (เช่น อาคาร 1)' : 'ชื่อจุดตรวจ (เช่น ลานจอดรถ)'}" 
+          class="flex-1 p-2 rounded-xl border border-slate-200 font-bold text-xs ${item.isParent ? 'text-blue-900 bg-blue-50/40' : 'text-slate-800 bg-slate-50'} outline-none focus:bg-white">
+
+        <!-- ติ๊กกำหนดโซนแม่ -->
+        <label class="flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-blue-50 border border-slate-200 p-2 rounded-xl shrink-0">
+          <input type="checkbox" ${item.isParent ? 'checked' : ''} onchange="toggleBuilderParent(${pIdx}, this.checked)" class="w-3.5 h-3.5 text-blue-600 rounded">
+          <span class="text-[10px] font-black ${item.isParent ? 'text-blue-700' : 'text-slate-500'}">โซนแม่</span>
+        </label>
+
+        <!-- ติ๊กบังคับตรวจ -->
+        <label class="flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 p-2 rounded-xl shrink-0">
+          <input type="checkbox" ${item.isMandatory ? 'checked' : ''} onchange="builderItems[${pIdx}].isMandatory=this.checked" class="w-3.5 h-3.5 text-red-600 rounded">
+          <span class="text-[10px] font-bold text-slate-600">บังคับ</span>
+        </label>
+
+        <button type="button" onclick="removeBuilderParentRow(${pIdx})" class="p-2 text-slate-400 hover:text-red-500 transition shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- ส่วนลูกของโซนแม่ (จะแสดงเมื่อติ๊กโซนแม่) -->
+      ${item.isParent ? `
+        <div class="ml-7 pl-3 border-l-2 border-blue-300 space-y-2 pt-1">
+          <div class="flex justify-between items-center text-[11px] text-blue-800 font-bold mb-1">
+            <span>จุดตรวจย่อยภายใน: <b>${item.name || '(โซนแม่)'}</b></span>
+            <button type="button" onclick="addBuilderChildRow(${pIdx})" class="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-800 rounded-lg text-[10px] font-bold flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3 h-3"></i> เพิ่มจุดย่อย
+            </button>
+          </div>
+
+          ${(item.children || []).map((child, cIdx) => `
+            <div class="flex items-center gap-2">
+              <span class="text-slate-300 text-[10px] font-bold">${pIdx + 1}.${cIdx + 1}</span>
+              <input type="text" value="${child.name}" oninput="builderItems[${pIdx}].children[${cIdx}].name=this.value" 
+                placeholder="ชื่อจุดตรวจย่อย (เช่น โถงผู้โดยสาร, ห้องน้ำ)" 
+                class="flex-1 p-1.5 rounded-lg border border-slate-200 text-xs bg-slate-50 font-medium outline-none focus:bg-white">
+              <label class="flex items-center gap-1 cursor-pointer bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg shrink-0">
+                <input type="checkbox" ${child.isMandatory ? 'checked' : ''} onchange="builderItems[${pIdx}].children[${cIdx}].isMandatory=this.checked" class="w-3 h-3 text-red-600 rounded">
+                <span class="text-[9px] font-bold text-slate-500">บังคับ</span>
+              </label>
+              <button type="button" onclick="removeBuilderChildRow(${pIdx}, ${cIdx})" class="p-1 text-slate-400 hover:text-red-500 transition">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `).join('');
+  lucide.createIcons();
+}
+
+    function addNewBuilderRow() {
+  builderItems.push({ id: Date.now(), name: '', isParent: false, isMandatory: true, children: [] });
+  renderFormBuilderItems();
+}
+
+    function removeBuilderParentRow(idx) {
+  builderItems.splice(idx, 1);
+  renderFormBuilderItems();
+}
+
+    function toggleBuilderParent(idx, checked) {
+  builderItems[idx].isParent = checked;
+  if (checked && (!builderItems[idx].children || builderItems[idx].children.length === 0)) {
+    builderItems[idx].children = [{ id: Date.now(), name: '', isMandatory: true }];
+  }
+  renderFormBuilderItems();
+}
+
+    function addBuilderChildRow(pIdx) {
+  if (!builderItems[pIdx].children) builderItems[pIdx].children = [];
+  builderItems[pIdx].children.push({ id: Date.now(), name: '', isMandatory: true });
+  renderFormBuilderItems();
+}
+
+    function removeBuilderChildRow(pIdx, cIdx) {
+  builderItems[pIdx].children.splice(cIdx, 1);
+  renderFormBuilderItems();
+}
+
+    // ส่งบันทึกแบบก้อนเดียว
+async function submitSaveFullForm() {
+  const formId = document.getElementById('editFormId').value;
+  const formName = document.getElementById('inputFormName').value.trim();
+  const description = document.getElementById('inputFormDesc').value.trim();
+
+  if (!formName) return showPatrolToast('กรุณากรอกชื่อแบบฟอร์ม', 'error');
+
+  // ตรวจสอบความถูกต้องของข้อมูล
+  const cleanStructure = [];
+  for (let item of builderItems) {
+    const itemName = (item.name || '').trim();
+    if (!itemName) continue;
+
+    if (item.isParent) {
+      const validChildren = (item.children || []).filter(c => (c.name || '').trim().length > 0);
+      cleanStructure.push({
+        name: itemName,
+        isParent: true,
+        isMandatory: !!item.isMandatory,
+        children: validChildren.map(c => ({ name: c.name.trim(), isMandatory: !!c.isMandatory }))
+      });
+    } else {
+      cleanStructure.push({
+        name: itemName,
+        isParent: false,
+        isMandatory: !!item.isMandatory,
+        children: []
+      });
     }
+  }
+
+  showPatrolLoader('กำลังบันทึกแบบฟอร์มและจุดตรวจทั้งหมด...');
+  try {
+    await patrolApi('savePatrolFormFull', {
+      formId: formId ? parseInt(formId) : undefined,
+      formName,
+      description,
+      structure: cleanStructure
+    });
+
+    hidePatrolLoader();
+    closeModal('modalFormBuilder');
+    showPatrolToast('บันทึกแบบฟอร์มและจุดตรวจสำเร็จ', 'success');
+    await loadPatrolSystemData();
+    renderBuilderForms();
+  } catch (e) {
+    hidePatrolLoader();
+    showPatrolToast(e.message, 'error');
+  }
+}
 
     async function submitSaveForm() {
       const id = document.getElementById('editFormId').value;
