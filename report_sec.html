@@ -846,6 +846,18 @@
           <label class="block text-xs font-bold text-slate-500 mb-1">รายละเอียด / คำอธิบาย</label>
           <input type="text" id="inputFormDesc" class="w-full p-2 rounded-xl border border-slate-200 text-xs bg-white outline-none" placeholder="เช่น อาคาร 1 และ 2 ทุกชั้น">
         </div>
+        <!-- เพิ่มช่องสถานะเปิด/ปิดใช้งาน -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">สถานะการใช้งาน</label>
+          <div class="flex gap-4 p-2 bg-white rounded-xl border border-slate-200">
+            <label class="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-emerald-700">
+              <input type="radio" name="inputFormStatus" value="active" checked class="w-4 h-4 text-emerald-600"> เปิดใช้งาน (Active)
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-slate-600">
+              <input type="radio" name="inputFormStatus" value="inactive" class="w-4 h-4 text-slate-600"> ปิดใช้งาน (Inactive)
+            </label>
+          </div>
+        </div>
       </div>
 
       <!-- รายการจุดตรวจ -->
@@ -1569,24 +1581,39 @@ async function evaluateImmediateAuth() {
       filterStaffLogs();
     }
 
-    function renderFormSelectors() {
-      const container = document.getElementById('formsContainer');
-      container.innerHTML = patrolData.forms.map(f => `
-        <div onclick="openPatrolForm(${f.id})" class="p-4 bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm transition cursor-pointer flex items-center justify-between group active:scale-[0.99]">
-          <div class="flex items-center gap-3.5">
-            <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
-              <i data-lucide="clipboard-check" class="w-6 h-6"></i>
-            </div>
-            <div>
-              <h5 class="font-black text-sm text-slate-800 leading-tight">${f.formName}</h5>
-              <p class="text-xs text-slate-400 mt-0.5">${f.description || ''}</p>
-            </div>
-          </div>
-          <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 group-hover:text-blue-600 transition shrink-0"></i>
+  function renderFormSelectors() {
+  const container = document.getElementById('formsContainer');
+  
+  // กรองเฉพาะแบบฟอร์มที่เปิดใช้งาน (status === 'active')
+  const activeForms = (patrolData.forms || []).filter(f => f.status === 'active' || f.status === 'TRUE' || f.status === true);
+
+  if (activeForms.length === 0) {
+    container.innerHTML = `
+      <div class="p-8 text-center bg-white rounded-3xl border border-slate-200 text-slate-400">
+        <i data-lucide="clipboard-x" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+        <p class="font-bold text-sm text-slate-700">ไม่มีแบบฟอร์มที่เปิดใช้งานในขณะนี้</p>
+        <p class="text-xs text-slate-400 mt-1">กรุณาติดต่อผู้ดูแลระบบเพื่อเปิดใช้งานแบบฟอร์มการตรวจ</p>
+      </div>`;
+    lucide.createIcons();
+    return;
+  }
+
+  container.innerHTML = activeForms.map(f => `
+    <div onclick="openPatrolForm(${f.id})" class="p-4 bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm transition cursor-pointer flex items-center justify-between group active:scale-[0.99]">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
+          <i data-lucide="clipboard-check" class="w-6 h-6"></i>
         </div>
-      `).join('');
-      lucide.createIcons();
-    }
+        <div>
+          <h5 class="font-black text-sm text-slate-800 leading-tight">${f.formName}</h5>
+          <p class="text-xs text-slate-400 mt-0.5">${f.description || ''}</p>
+        </div>
+      </div>
+      <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 group-hover:text-blue-600 transition shrink-0"></i>
+    </div>
+  `).join('');
+  lucide.createIcons();
+}
 
     function openFullEditForm(logId, origin = 'staff') {
       const log = (currentAdminFilteredLogs && currentAdminFilteredLogs.find(l => parseInt(l.id) === parseInt(logId))) || 
@@ -2557,10 +2584,15 @@ function handleAdminDashboardAccess() {
     }
 
     function populateAdminFormSelect() {
-      const fSel = document.getElementById('adminFilterForm');
-      if (!fSel) return;
-      fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + patrolData.forms.map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
-    }
+  const fSel = document.getElementById('adminFilterForm');
+  if (!fSel) return;
+  
+  // แอดมินจะเห็นครบทุกฟอร์ม แต่ฟอร์มที่ปิดอยู่จะมีวงเล็บเตือนชัดเจน
+  fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + (patrolData.forms || []).map(f => {
+    const isInactive = (f.status === 'inactive' || f.status === 'FALSE' || f.status === false);
+    return `<option value="${f.id}">${f.formName}${isInactive ? ' (ปิดใช้งาน)' : ''}</option>`;
+  }).join('');
+}
 
     function setupAdminFilters() {
       const mSel = document.getElementById('adminFilterMonth');
@@ -3419,63 +3451,103 @@ function handleAdminDashboardAccess() {
 
     // จัดการแบบฟอร์ม & จุดตรวจ
     function renderBuilderForms() {
-      const container = document.getElementById('builderFormsList');
-      if (patrolData.forms.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
-        return;
-      }
+  const container = document.getElementById('builderFormsList');
+  if (!patrolData.forms || patrolData.forms.length === 0) {
+    container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
+    return;
+  }
 
-      container.innerHTML = patrolData.forms.map(f => {
-        const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
-        const isCollapsed = formCollapseState[f.id] !== false;
+  container.innerHTML = patrolData.forms.map(f => {
+    const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
+    const isCollapsed = formCollapseState[f.id] !== false;
+    const isActive = (f.status === 'active' || f.status === 'TRUE' || f.status === true);
 
-        return `
-        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-4 sm:p-5 space-y-3 transition">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
-                <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="toggleFormCollapse(${f.id})" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1">
-                <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5"></i>
-                <span>${isCollapsed ? 'ดูจุดตรวจ' : 'ซ่อนจุดตรวจ'}</span>
-              </button>
-              <button onclick="openAddAreaModal(${f.id})" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มจุดตรวจ
-              </button>
-              <button onclick="openFormModal(${f.id})" class="p-1.5 bg-slate-200 hover:bg-slate-300 rounded-xl text-slate-700" title="แก้ไขฟอร์ม"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-              <button onclick="confirmDeleteForm(${f.id})" class="p-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-red-600" title="ลบฟอร์ม"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
+    return `
+    <div class="bg-slate-50 border ${isActive ? 'border-slate-200' : 'border-slate-300 opacity-80'} rounded-3xl p-4 sm:p-5 space-y-3 transition">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
+            <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
+            
+            <!-- ป้ายแสดงสถานะ เปิด/ปิด -->
+            <span class="text-[9px] font-black px-2 py-0.5 rounded-full border ${isActive ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-slate-200 text-slate-600 border-slate-300'}">
+              ${isActive ? 'เปิดใช้งาน (Active)' : 'ปิดใช้งาน (Inactive)'}
+            </span>
           </div>
+          <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
+        </div>
 
-          <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
-            ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
-            ${areas.map(a => {
-              const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
-              const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
-              return `
-              <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
-                <div class="flex items-center gap-1 min-w-0 flex-1 pr-2">
-                  ${parentTag}
-                  <span class="font-bold text-slate-800 truncate">${a.areaName}</span>
-                  ${a.isMandatory ? '<span class="text-[9px] font-black text-red-600 bg-red-50 px-1.5 py-0.2 rounded border border-red-100 ml-1">บังคับ</span>' : ''}
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button onclick="openEditAreaModal(${a.id})" class="p-1 text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                  <button onclick="confirmDeleteArea(${a.id})" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                </div>
-              </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-      }).join('');
-      lucide.createIcons();
-    }
+        <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <!-- ปุ่มสลับสถานะเปิด/ปิดแบบ 1 คลิก -->
+          <button onclick="toggleFormStatusQuick(${f.id}, '${isActive ? 'inactive' : 'active'}')" 
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 border border-slate-300'}"
+            title="${isActive ? 'คลิกเพื่อปิดใช้งาน' : 'คลิกเพื่อเปิดใช้งาน'}">
+            <i data-lucide="${isActive ? 'toggle-right' : 'toggle-left'}" class="w-4 h-4 text-${isActive ? 'emerald-600' : 'slate-500'}"></i>
+            <span>${isActive ? 'เปิดอยู่' : 'ปิดอยู่'}</span>
+          </button>
 
+          <button onclick="toggleFormCollapse(${f.id})" class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1">
+            <i data-lucide="${isCollapsed ? 'chevron-down' : 'chevron-up'}" class="w-3.5 h-3.5"></i>
+            <span>${isCollapsed ? 'ดูจุดตรวจ' : 'ซ่อนจุดตรวจ'}</span>
+          </button>
+          
+          <button onclick="openFormModal(${f.id})" class="p-1.5 bg-slate-200 hover:bg-slate-300 rounded-xl text-slate-700 transition" title="แก้ไขฟอร์มและจุดตรวจ">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          </button>
+          
+          <button onclick="confirmDeleteForm(${f.id})" class="p-1.5 bg-red-100 hover:bg-red-200 rounded-xl text-red-600 transition" title="ลบฟอร์ม">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
+        ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
+        ${areas.map(a => {
+          const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
+          const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
+          return `
+          <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
+            <div class="flex items-center gap-1 min-w-0 flex-1 pr-2">
+              ${parentTag}
+              <span class="font-bold text-slate-800 truncate">${a.areaName}</span>
+              ${isTrue(a.isMandatory) ? '<span class="text-[9px] font-black text-red-600 bg-red-50 px-1.5 py-0.2 rounded border border-red-100 ml-1">บังคับ</span>' : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openEditAreaModal(${a.id})" class="p-1 text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button onclick="confirmDeleteArea(${a.id})" class="p-1 text-slate-400 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('');
+  lucide.createIcons();
+}
+
+    // ฟังก์ชันสลับสถานะเปิด/ปิดแบบฟอร์ม 1 คลิก (อัปเดตหน้าจอทันทีแบบ Optimistic UI)
+async function toggleFormStatusQuick(formId, newStatus) {
+  const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+  if (!form) return;
+
+  // Optimistic UI สลับสถานะในหน้าจอทันทีใน 0 วินาที
+  form.status = newStatus;
+  renderBuilderForms();
+  renderFormSelectors();
+  populateAdminFormSelect();
+  populateStaffFormSelect();
+
+  try {
+    const res = await patrolApi('togglePatrolFormStatus', { id: formId, status: newStatus });
+    if (res.forms) patrolData.forms = res.forms;
+    showPatrolToast(`เปลี่ยนสถานะ "${form.formName}" เป็น${newStatus === 'active' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}แล้ว`, 'success');
+  } catch(e) {
+    showPatrolToast('เกิดข้อผิดพลาดในการเปลี่ยนสถานะ: ' + e.message, 'error');
+    await loadPatrolSystemData();
+    renderBuilderForms();
+  }
+}
 
     function toggleFormCollapse(formId) {
       formCollapseState[formId] = !formCollapseState[formId];
@@ -3494,6 +3566,10 @@ function openFormModal(formId = null) {
     document.getElementById('modalFormTitle').textContent = `แก้ไข: ${form.formName}`;
     document.getElementById('inputFormName').value = form.formName;
     document.getElementById('inputFormDesc').value = form.description || '';
+
+    const curStatus = (form.status === 'inactive' || form.status === false) ? 'inactive' : 'active';
+  const rad = document.querySelector(`input[name="inputFormStatus"][value="${curStatus}"]`);
+  if (rad) rad.checked = true;
 
     // โหลดจุดตรวจเดิมของฟอร์มนี้
     const formAreas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
@@ -3531,6 +3607,9 @@ function openFormModal(formId = null) {
     document.getElementById('modalFormTitle').textContent = 'เพิ่มแบบฟอร์มใหม่';
     document.getElementById('inputFormName').value = '';
     document.getElementById('inputFormDesc').value = '';
+
+    const rad = document.querySelector('input[name="inputFormStatus"][value="active"]');
+    if (rad) rad.checked = true;
     // เริ่มต้นให้มี 1 จุด
     builderItems = [{ id: Date.now(), name: '', isParent: false, isMandatory: true, children: [] }];
   }
@@ -3640,9 +3719,14 @@ async function submitSaveFullForm() {
   const formId = document.getElementById('editFormId').value;
   const formName = document.getElementById('inputFormName').value.trim();
   const description = document.getElementById('inputFormDesc').value.trim();
+  
+  // 1. ดึงค่าสถานะจาก Radio (เปิดใช้งาน / ปิดใช้งาน)
+  const formStatus = document.querySelector('input[name="inputFormStatus"]:checked')?.value || 'active';
 
+  // 2. ตรวจสอบชื่อแบบฟอร์ม
   if (!formName) return showPatrolToast('กรุณากรอกชื่อแบบฟอร์ม', 'error');
 
+  // 3. จัดเตรียมโครงสร้างจุดตรวจ (cleanStructure)
   const cleanStructure = [];
   for (let item of builderItems) {
     const itemName = (item.name || '').trim();
@@ -3667,11 +3751,14 @@ async function submitSaveFullForm() {
   }
 
   showPatrolLoader('กำลังบันทึกแบบฟอร์มและจุดตรวจ...');
+  
+  // 4. ส่งข้อมูลไปยัง Backend เพียงรอบเดียวพร้อมสถานะ status
   try {
     const res = await patrolApi('savePatrolFormFull', {
       formId: formId ? parseInt(formId) : undefined,
       formName,
       description,
+      status: formStatus, // ส่งค่าสถานะไปยัง Backend ตรงนี้
       structure: cleanStructure
     });
 
