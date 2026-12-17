@@ -1459,26 +1459,80 @@ async function evaluateImmediateAuth() {
       filterStaffLogs();
     }
 
-    function filterStaffLogs() {
-      if (!currentPatrolStaff) return;
-      const m = document.getElementById('staffFilterMonth').value;
-      const y = document.getElementById('staffFilterYear').value;
-      const f = document.getElementById('staffFilterForm')?.value;
+    // ฟังก์ชันสกัดปีและเดือนออกจาก timestamp ได้ทุกรูปแบบ (ป้องกันปัญหาวันที่เพี้ยน)
+function parseLogYearMonth(timestampStr) {
+  if (!timestampStr) return { year: '', month: '' };
+  const str = String(timestampStr).trim();
 
-      const myLogs = (patrolData.recentLogs || []).filter(l => {
-        if (String(l.cardId).toUpperCase() !== String(currentPatrolStaff.cardId).toUpperCase()) return false;
-        if (f && String(l.formId) !== String(f)) return false;
-        if (l.timestamp) {
-          const lYear = l.timestamp.substring(0, 4);
-          const lMonth = l.timestamp.substring(5, 7);
-          if (y && lYear !== String(y)) return false;
-          if (m && lMonth !== String(m).padStart(2, '0')) return false;
-        }
-        return true;
-      });
+  // 1. รูปแบบ YYYY-MM-DD หรือ YYYY/MM/DD
+  const matchIso = str.match(/^(\d{4})[-\/](\d{1,2})/);
+  if (matchIso) {
+    let yr = parseInt(matchIso[1]);
+    if (yr > 2400) yr -= 543;
+    return { year: String(yr), month: String(parseInt(matchIso[2])).padStart(2, '0') };
+  }
 
-      renderStaffRecentLogsList(myLogs);
+  // 2. รูปแบบ DD/MM/YYYY หรือ DD-MM-YYYY
+  const matchDmy = str.match(/\d{1,2}[-\/](\d{1,2})[-\/](\d{4})/);
+  if (matchDmy) {
+    let yr = parseInt(matchDmy[2]);
+    if (yr > 2400) yr -= 543;
+    return { year: String(yr), month: String(parseInt(matchDmy[1])).padStart(2, '0') };
+  }
+
+  // 3. แปลงผ่าน Date Object
+  const d = new Date(str.replace(/-/g, '/'));
+  if (!isNaN(d.getTime())) {
+    let yr = d.getFullYear();
+    if (yr > 2400) yr -= 543;
+    return { year: String(yr), month: String(d.getMonth() + 1).padStart(2, '0') };
+  }
+
+  return { year: '', month: '' };
+}
+    
+   function filterStaffLogs() {
+  if (!currentPatrolStaff) return;
+  const m = document.getElementById('staffFilterMonth')?.value || '';
+  const y = document.getElementById('staffFilterYear')?.value || '';
+  const f = document.getElementById('staffFilterForm')?.value || '';
+
+  // ทำความสะอาดรหัสพนักงานและชื่อของผู้ใช้ปัจจุบัน
+  const cleanCurrentCard = String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase();
+  const currentStaffName = (currentPatrolStaff.name || '').trim().toLowerCase();
+
+  const myLogs = (patrolData.recentLogs || []).filter(l => {
+    // 1. ตรวจสอบรหัสบัตร หรือ ชื่อ-นามสกุล (จับคู่ได้แม้รหัสในชีตจะมีขีด/เว้นวรรค)
+    const logCard = String(l.cardId || '').replace(/^'/, '').trim().toUpperCase();
+    const logName = (l.officerName || '').trim().toLowerCase();
+
+    const isCardMatch = logCard && cleanCurrentCard && (logCard === cleanCurrentCard);
+    const isNameMatch = logName && currentStaffName && (logName === currentStaffName || currentStaffName.includes(logName) || logName.includes(currentStaffName));
+
+    // ถ้าไม่ตรงทั้งรหัสบัตรและชื่อ ให้ข้าม
+    if (!isCardMatch && !isNameMatch) return false;
+
+    // 2. กรองตามแบบฟอร์มที่เลือก
+    if (f && String(l.formId) !== String(f)) return false;
+
+    // 3. กรองตามเดือนและปี
+    if (l.timestamp) {
+      const parsed = parseLogYearMonth(l.timestamp);
+      if (y) {
+        let cleanY = parseInt(y);
+        if (cleanY > 2400) cleanY -= 543;
+        if (parsed.year && parsed.year !== String(cleanY)) return false;
+      }
+      if (m) {
+        const cleanM = String(parseInt(m)).padStart(2, '0');
+        if (parsed.month && parsed.month !== cleanM) return false;
+      }
     }
+    return true;
+  });
+
+  renderStaffRecentLogsList(myLogs);
+}
 
     // ========================================================
     // 1. ปรับปรุงการ์ดประวัติเจ้าหน้าที่ (สถานะเด่น มุมขวาบน ไม่ตกขอบ)
