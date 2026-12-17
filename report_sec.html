@@ -1491,47 +1491,34 @@ function parseLogYearMonth(timestampStr) {
   return { year: '', month: '' };
 }
     
-   function filterStaffLogs() {
+   // ==========================================
+// filterStaffLogs (ส่งรหัสไปดึงเฉพาะของเจ้าหน้าที่โดยตรง ไม่มีวันตกหล่น)
+// ==========================================
+async function filterStaffLogs() {
   if (!currentPatrolStaff) return;
+
   const m = document.getElementById('staffFilterMonth')?.value || '';
   const y = document.getElementById('staffFilterYear')?.value || '';
   const f = document.getElementById('staffFilterForm')?.value || '';
 
-  // ทำความสะอาดรหัสพนักงานและชื่อของผู้ใช้ปัจจุบัน
   const cleanCurrentCard = String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase();
-  const currentStaffName = (currentPatrolStaff.name || '').trim().toLowerCase();
+  const currentStaffName = (currentPatrolStaff.name || '').trim();
 
-  const myLogs = (patrolData.recentLogs || []).filter(l => {
-    // 1. ตรวจสอบรหัสบัตร หรือ ชื่อ-นามสกุล (จับคู่ได้แม้รหัสในชีตจะมีขีด/เว้นวรรค)
-    const logCard = String(l.cardId || '').replace(/^'/, '').trim().toUpperCase();
-    const logName = (l.officerName || '').trim().toLowerCase();
+  try {
+    // ส่งรหัสและชื่อไปขอเฉพาะรายการของเจ้าหน้าที่คนนี้จาก Server โดยตรง
+    const myLogs = await patrolApi('getPatrolFilteredLogs', { 
+      month: m, 
+      year: y, 
+      formId: f,
+      cardId: cleanCurrentCard,
+      officerName: currentStaffName
+    });
 
-    const isCardMatch = logCard && cleanCurrentCard && (logCard === cleanCurrentCard);
-    const isNameMatch = logName && currentStaffName && (logName === currentStaffName || currentStaffName.includes(logName) || logName.includes(currentStaffName));
-
-    // ถ้าไม่ตรงทั้งรหัสบัตรและชื่อ ให้ข้าม
-    if (!isCardMatch && !isNameMatch) return false;
-
-    // 2. กรองตามแบบฟอร์มที่เลือก
-    if (f && String(l.formId) !== String(f)) return false;
-
-    // 3. กรองตามเดือนและปี
-    if (l.timestamp) {
-      const parsed = parseLogYearMonth(l.timestamp);
-      if (y) {
-        let cleanY = parseInt(y);
-        if (cleanY > 2400) cleanY -= 543;
-        if (parsed.year && parsed.year !== String(cleanY)) return false;
-      }
-      if (m) {
-        const cleanM = String(parseInt(m)).padStart(2, '0');
-        if (parsed.month && parsed.month !== cleanM) return false;
-      }
-    }
-    return true;
-  });
-
-  renderStaffRecentLogsList(myLogs);
+    renderStaffRecentLogsList(Array.isArray(myLogs) ? myLogs : []);
+  } catch(e) {
+    console.error("Filter staff logs error:", e);
+    renderStaffRecentLogsList([]);
+  }
 }
 
     // ========================================================
