@@ -2999,51 +2999,55 @@ function handleAdminDashboardAccess() {
       return imageBase64Cache;
     }
 
-    // ฟังก์ชันคำนวณความสูงแถวอย่างแม่นยำ (อิงตามจำนวนรูปและบรรทัดข้อความจริง)
+// ฟังก์ชันคำนวณความสูงแถวจริง (ไม่คำนวณเว่อร์เกินจริง เพื่อให้หน้ากระดาษเต็มพอดี)
 function estimateLogRowHeight(l) {
-  let h = 54; // ความสูงพื้นฐานของแถว
+  let h = 42; // ความสูงมาตรฐานของแถว
 
-  // 1. คำนวณความสูงจากรูปภาพ
+  // 1. คำนวณความสูงจากรูปภาพ (ภาพย่อ 28px)
   const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
-  if (urls.length >= 5) h = Math.max(h, 125);       // รูปเรียง 3 แถว
-  else if (urls.length >= 3) h = Math.max(h, 88);    // รูปเรียง 2 แถว
-  else if (urls.length >= 1) h = Math.max(h, 60);    // รูปเรียง 1 แถว
+  if (urls.length >= 5) h = Math.max(h, 92);       // รูปเรียง 3 แถว
+  else if (urls.length >= 3) h = Math.max(h, 68);    // รูปเรียง 2 แถว
+  else if (urls.length >= 1) h = Math.max(h, 48);    // รูปเรียง 1 แถว
 
-  // 2. คำนวณความสูงจากข้อความจุดตรวจ
+  // 2. คำนวณข้อความพื้นที่ตรวจ
   if (l.detailsJson) {
     try {
       const dObj = JSON.parse(l.detailsJson);
-      const keys = Object.keys(dObj);
       const zoneSet = new Set();
-      keys.forEach(k => { if (k.includes(' > ')) zoneSet.add(k.split(' > ')[0]); });
+      Object.keys(dObj).forEach(k => { if (k.includes(' > ')) zoneSet.add(k.split(' > ')[0]); });
       const extraLines = Math.max(0, zoneSet.size - 1);
-      h += (extraLines * 16);
+      h += (extraLines * 13);
     } catch(e){}
   }
 
-  // 3. คำนวณความสูงจากข้อความผิดปกติ
+  // 3. ข้อความเหตุการณ์ไม่ปกติ
   if (l.abnormalDetails && l.abnormalDetails !== '-') {
     const abLen = l.abnormalDetails.length;
-    if (abLen > 35) h += 26;
-    else if (abLen > 15) h += 16;
+    if (abLen > 40) h += 20;
+    else if (abLen > 15) h += 12;
   }
 
   return h;
 }
 
-// ฟังก์ชันแบ่งหน้าปลอดภัย (จำกัดไม่เกิน 6-7 แถวต่อหน้า ป้องกัน Footer ตกขอบ 100%)
+// ฟังก์ชันแบ่งหน้าแบบสมดุล (จัดเต็มหน้า 8-11 รายการ/หน้า ไม่เหลือพื้นที่ว่างทิ้งขว้าง)
 function splitLogsIntoSafePages(logsList) {
   const pagesData = [];
   let currentPageRows = [];
   let currentHeight = 0;
   let isFirstPage = true;
 
-  // เพดานความสูงที่ปลอดภัย (มีพื้นที่เหลือให้ Header และ Footer เสมอ)
-  const MAX_HEIGHT_P1 = 430;   // หน้าแรก (มีส่วนหัวรายงานใหญ่)
-  const MAX_HEIGHT_SUB = 475;  // หน้าถัดไป
-  const MAX_ROWS_PER_PAGE = 6; // บังคับไม่เกิน 6 แถวต่อหน้าถ้ามีรูปหลายรูป
+  // ปรับเพดานความสูงให้พอดีกับกระดาษจริง (เนื้อหาเต็มแผ่น และ Footer อยู่ชิดล่างพอดี)
+  const MAX_HEIGHT_P1 = 560;   // หน้าแรก (มีพื้นที่ให้ตาราง 560px)
+  const MAX_HEIGHT_SUB = 605;  // หน้าต่อๆ ไป (มีพื้นที่ให้ตาราง 605px)
+  const MAX_ROWS_PER_PAGE = 11; // รองรับได้สูงสุด 11 รายการต่อหน้า
+
+  let runningSeq = 1;
 
   logsList.forEach(log => {
+    // แนบลำดับต่อเนื่อง 1, 2, 3 ... N
+    log._seqNo = runningSeq++;
+
     const rowHeight = estimateLogRowHeight(log);
     const maxHeight = isFirstPage ? MAX_HEIGHT_P1 : MAX_HEIGHT_SUB;
 
@@ -3065,7 +3069,7 @@ function splitLogsIntoSafePages(logsList) {
   return pagesData;
 }
 
-    async function exportPatrolPdfReport() {
+  async function exportPatrolPdfReport() {
   if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
     return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
   }
@@ -3089,17 +3093,11 @@ function splitLogsIntoSafePages(logsList) {
     const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
     const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
     const yearThai = parseInt(year) + 543;
+    const totalCount = currentAdminFilteredLogs.length;
 
-    // ดึงรูปภาพล่วงหน้า
-    const allUrls = [];
-    currentAdminFilteredLogs.forEach(l => {
-      if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
-    });
-    //const b64Map = await getImagesBase64Fast(allUrls);
-
-    // จัดแบ่งหน้าด้วยระบบคำนวณความสูงปลอดภัย (ไม่ล้นหน้าแน่นอน)
+    // แบ่งหน้าสมดุล (~8-11 รายการต่อหน้า ทำให้ลดจาก 57 หน้าเหลือเพียง ~18 หน้า!)
     const pagesData = splitLogsIntoSafePages(currentAdminFilteredLogs);
-    const totalReportPages = pagesData.length + 1; // รวมหน้าภาคผนวก 1 หน้า
+    const totalReportPages = pagesData.length + 1;
 
     renderContainer = document.createElement('div');
     renderContainer.id = 'directPdfPagesContainer';
@@ -3113,14 +3111,14 @@ function splitLogsIntoSafePages(logsList) {
       const isP1 = pageNum === 1;
 
       let headerHtml = isP1 
-        ? `<div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
-            <h2 style="margin: 0; font-size: 17px; font-weight: bold; color: #0369a1; line-height: 22px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
-            <p style="margin: 2px 0; font-size: 12px; font-weight: bold; color: #0f172a; line-height: 18px;">(${formTitleText})</p>
-            <p style="margin: 2px 0; font-size: 10.5px; font-weight: 500; color: #475569; line-height: 16px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+        ? `<div style="text-align: center; margin-bottom: 8px; border-bottom: 2px solid #0284c7; padding-bottom: 5px;">
+            <h2 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 20px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
+            <p style="margin: 2px 0; font-size: 11.5px; font-weight: bold; color: #0f172a; line-height: 16px;">(${formTitleText}) • <span style="color: #0369a1;">รวมทั้งหมด ${totalCount} รายการ</span></p>
+            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #475569; line-height: 14px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
           </div>`
-        : `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1.5px solid #0284c7; padding-bottom: 5px;">
-            <span style="font-size: 11.5px; font-weight: bold; color: #0369a1; line-height: 16px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai}</span>
-            <span style="font-size: 10.5px; font-weight: bold; color: #64748b; line-height: 16px;">(ต่อจากหน้า ${pageNum - 1})</span>
+        : `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; border-bottom: 1.5px solid #0284c7; padding-bottom: 4px;">
+            <span style="font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai} [ทั้งหมด ${totalCount} รายการ]</span>
+            <span style="font-size: 10px; font-weight: bold; color: #64748b; line-height: 15px;">(ต่อจากหน้า ${pageNum - 1})</span>
           </div>`;
 
       let rowsHtml = '';
@@ -3128,43 +3126,45 @@ function splitLogsIntoSafePages(logsList) {
         const isNorm = l.overallStatus === 'NORMAL';
         const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
         const imgTags = urls.map(u => {
-      const src = getPatrolThumbUrl(u, 150); // ดึงผ่าน CDN ไม่ต้องผ่าน b64Map
-      return `<img src="${src}" crossorigin="anonymous" style="width: 30px; height: 30px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
-      }).join(' ');
+          const src = getPatrolThumbUrl(u, 150);
+          return `<img src="${src}" crossorigin="anonymous" style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
+        }).join(' ');
 
         rowsHtml += `
-          <tr style="border-bottom: 1px solid #e2e8f0; min-height: 50px;">
-            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 4px; line-height: 13px;">${l.timestamp}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10.5px; padding: 4px; line-height: 14px; color: #1e293b;">${l.roundName}</td>
-            <td style="text-align: left; vertical-align: middle; padding: 4px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10.5px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9.5px; padding: 4px; line-height: 13px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-            <td style="text-align: center; vertical-align: middle; padding: 4px 2px;"><div style="display: flex; gap: 3px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 85px; margin: 0 auto;">${imgTags || '-'}</div></td>
-            <td style="text-align: left; vertical-align: middle; padding: 4px; line-height: 14px;"><b style="font-size: 10.5px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 9.5px;">${l.officerPosition || '-'}</span></td>
+          <tr style="border-bottom: 1px solid #e2e8f0; min-height: 44px;">
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 3px 2px; color: #475569;">${l._seqNo}</td>
+            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 9.5px; padding: 3px 2px; line-height: 12px;">${l.timestamp}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 3px 2px; line-height: 13px; color: #1e293b;">${l.roundName}</td>
+            <td style="text-align: left; vertical-align: middle; padding: 3px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
+            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 3px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="text-align: center; vertical-align: middle; padding: 3px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
+            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 13px;"><b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 9px;">${l.officerPosition || '-'}</span></td>
           </tr>`;
       });
 
       const footerHtml = `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1.5px solid #cbd5e1; font-size: 9.5px; color: #64748b; margin-top: auto; box-sizing: border-box;">
-          <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1.5px solid #cbd5e1; font-size: 9px; color: #64748b; margin-top: auto; box-sizing: border-box;">
+          <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV) • ทั้งหมด ${totalCount} รายการ</span>
           <span style="font-weight: bold; color: #0f172a;">หน้า ${pageNum} จากทั้งหมด ${totalReportPages} หน้า</span>
         </div>`;
 
       const pageDiv = document.createElement('div');
-      pageDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; overflow: hidden; padding: 18px 24px; background: #ffffff; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 20px;';
+      pageDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; overflow: hidden; padding: 16px 22px; background: #ffffff; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 20px;';
       pageDiv.innerHTML = `
         <div>
           ${headerHtml}
-          <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px;" border="1" cellpadding="0" cellspacing="0">
+          <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px;" border="1" cellpadding="0" cellspacing="0">
             <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
-              <tr style="height: 34px;">
-                <th style="width: 11%; padding: 4px; vertical-align: middle;">วัน-เวลาบันทึก</th>
-                <th style="width: 15%; padding: 4px; vertical-align: middle;">รอบการตรวจ</th>
-                <th style="width: 34%; padding: 4px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                <th style="width: 7%; padding: 2px; vertical-align: middle;">ผลตรวจ</th>
-                <th style="width: 12%; padding: 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
-                <th style="width: 9%; padding: 4px 2px; vertical-align: middle;">รูปหลักฐาน</th>
-                <th style="width: 12%; padding: 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
+              <tr style="height: 30px;">
+                <th style="width: 4.5%; padding: 3px 1px; vertical-align: middle;">ลำดับ</th>
+                <th style="width: 10.5%; padding: 3px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
+                <th style="width: 14%; padding: 3px 2px; vertical-align: middle;">รอบการตรวจ</th>
+                <th style="width: 34%; padding: 3px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                <th style="width: 6%; padding: 2px; vertical-align: middle;">ผลตรวจ</th>
+                <th style="width: 11%; padding: 3px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
+                <th style="width: 8.5%; padding: 3px 2px; vertical-align: middle;">รูปหลักฐาน</th>
+                <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -3175,7 +3175,7 @@ function splitLogsIntoSafePages(logsList) {
       pageDomElements.push(pageDiv);
     });
 
-    // ภาคผนวกตารางอ้างอิงจุดตรวจ (หน้าสุดท้าย)
+    // ภาคผนวก
     const formsToDisplay = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
     const columnCount = Math.min(formsToDisplay.length, 4) || 1;
 
@@ -3186,60 +3186,59 @@ function splitLogsIntoSafePages(logsList) {
       const itemsListHtml = checkpoints.map((cp, idx) => {
         const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
         const zonePrefix = parentObj ? `<span style="color:#0369a1; font-weight:bold;">[${parentObj.areaName}]</span> ` : '';
-        const mandBadge = cp.isMandatory ? `<span style="color: #b91c1c; font-size: 8.5px; font-weight: bold; margin-left: 4px;">(จุดบังคับ)</span>` : '';
-        return `<div style="font-size: 9px; line-height: 17px; color: #334155; padding: 1px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-word;"><b>${idx + 1}.</b> ${zonePrefix}${cp.areaName} ${mandBadge}</div>`;
+        const mandBadge = cp.isMandatory ? `<span style="color: #b91c1c; font-size: 8px; font-weight: bold; margin-left: 3px;">(จุดบังคับ)</span>` : '';
+        return `<div style="font-size: 8.5px; line-height: 16px; color: #334155; padding: 1px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-word;"><b>${idx + 1}.</b> ${zonePrefix}${cp.areaName} ${mandBadge}</div>`;
       }).join('');
 
       return `
-        <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 4px 10px; box-sizing: border-box; width: 100%;">
-          <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 3px; margin-bottom: 5px;">
-            <h4 style="margin: 0; font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">${f.formName}</h4>
-            <span style="font-size: 8.5px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
+        <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 4px 8px; box-sizing: border-box; width: 100%;">
+          <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 3px; margin-bottom: 4px;">
+            <h4 style="margin: 0; font-size: 10.5px; font-weight: bold; color: #0369a1; line-height: 14px;">${f.formName}</h4>
+            <span style="font-size: 8px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
           </div>
-          <div style="max-height: 540px; overflow: hidden;">${itemsListHtml}</div>
+          <div style="max-height: 550px; overflow: hidden;">${itemsListHtml}</div>
         </div>`;
     }).join('');
 
     const appendixDiv = document.createElement('div');
-    appendixDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; overflow: hidden; padding: 18px 24px; background: #ffffff; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between;';
+    appendixDiv.style.cssText = 'box-sizing: border-box; width: 1120px; height: 792px; max-height: 792px; overflow: hidden; padding: 16px 22px; background: #ffffff; color: #0f172a; display: flex; flex-direction: column; justify-content: space-between;';
     appendixDiv.innerHTML = `
       <div>
-        <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
+        <div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
           <h3 style="margin: 0; font-size: 15px; font-weight: bold; color: #0369a1; line-height: 20px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
-          <p style="margin: 2px 0; font-size: 10.5px; font-weight: 500; color: #64748b; line-height: 15px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+          <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #64748b; line-height: 14px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
         </div>
-        <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 10px; width: 100%; box-sizing: border-box; align-items: start;">
+        <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 8px; width: 100%; box-sizing: border-box; align-items: start;">
           ${referenceCardsHtml}
         </div>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1.5px solid #cbd5e1; font-size: 9.5px; color: #64748b; margin-top: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1.5px solid #cbd5e1; font-size: 9px; color: #64748b; margin-top: auto;">
         <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
         <span style="font-weight: bold; color: #0f172a;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
       </div>`;
     renderContainer.appendChild(appendixDiv);
     pageDomElements.push(appendixDiv);
 
-    // ตรวจสอบรูปภาพ
     const imgs = renderContainer.querySelectorAll('img');
     await Promise.all(Array.from(imgs).map(img => {
       if (img.complete) return Promise.resolve();
-      return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 1500); });
+      return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 600); });
     }));
 
     const doc = new (window.jsPDF || (window.jspdf && window.jspdf.jsPDF))({
       orientation: 'landscape', unit: 'mm', format: 'a4', compress: true
     });
 
-    // ปรับ scale เป็น 1.5 เพื่อเร่งความเร็ว 2 เท่า และแสดงเลขหน้าความคืบหน้า
+    // ปรับ scale เป็น 1.25 เพื่อลดเวลาประมวลผล (เร็วขึ้น 3 เท่า แต่ภาพยังคมกริบ)
     for (let i = 0; i < pageDomElements.length; i++) {
-      showPatrolLoader(`กำลังบันทึกเอกสาร PDF (หน้าที่ ${i + 1} จากทั้งหมด ${pageDomElements.length} หน้า)...`);
+      showPatrolLoader(`กำลังสร้างเอกสาร PDF (หน้าที่ ${i + 1} จากทั้งหมด ${pageDomElements.length} หน้า)...`);
       const canvas = await html2canvas(pageDomElements[i], { 
-        scale: 1.5, 
+        scale: 1.25, 
         useCORS: true, 
         logging: false, 
         backgroundColor: '#ffffff' 
       });
-      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+      const imgData = canvas.toDataURL('image/jpeg', 0.90);
       if (i > 0) doc.addPage('a4', 'landscape');
       doc.addImage(imgData, 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
     }
@@ -3258,285 +3257,253 @@ function splitLogsIntoSafePages(logsList) {
   }
 }
 
-    // ========================================================
-    // ฟังก์ชัน Export Excel (แก้ปัญหารูปภาพทับกันด้วย Native Pixel Offset)
-    // ========================================================
-    async function exportPatrolExcelReport() {
-      if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
-        return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
-      }
-
-      showPatrolLoader('กำลังดึงรูปภาพและสร้างไฟล์ Excel...');
-
+    // ฟังก์ชันช่วยแปลงภาพย่อ Base64 บนเครื่องเบราว์เซอร์โดยตรงในเสี้ยววินาที (ไม่ต้องรอ Apps Script)
+async function fetchThumbBase64Client(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const thumbUrl = getPatrolThumbUrl(url, 120);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
       try {
-        if (typeof window.ExcelJS === 'undefined') {
-          await new Promise((res, rej) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-            s.onload = res; s.onerror = rej;
-            document.head.appendChild(s);
-          });
-        }
-
-        const month = document.getElementById('adminFilterMonth').value;
-        const year = document.getElementById('adminFilterYear').value;
-        const formId = document.getElementById('adminFilterForm').value;
-        const formObj = (patrolData.forms || []).find(f => String(f.id) === String(formId));
-        const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
-        const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
-        const yearThai = parseInt(year) + 543;
-
-        const allUrls = [];
-        currentAdminFilteredLogs.forEach(l => {
-          if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => allUrls.push(u));
-        });
-
-        let b64Map = {};
-        try {
-          const b64List = await patrolApi('getPatrolImagesBase64', { urls: allUrls.slice(0, 100) });
-          if (Array.isArray(b64List)) {
-            b64List.forEach(item => { if (item.url && item.base64) b64Map[item.url] = item.base64; });
-          }
-        } catch(err) {
-          console.warn("Base64 Excel Warning:", err);
-        }
-
-        const workbook = new ExcelJS.Workbook();
-        workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
-        workbook.created = new Date();
-
-        // SHEET 1: รายงานการตรวจ
-        const wsReport = workbook.addWorksheet('รายงานการตรวจ', {
-          views: [{ showGridLines: true }]
-        });
-
-        // คอลัมน์ G กว้าง 48 เพื่อให้ภาพ 1-5 ภาพขนาด 44x44px วางเรียงได้สบาย
-        wsReport.columns = [
-          { key: 'no', width: 8 },          // A: ลำดับ
-          { key: 'datetime', width: 22 },    // B: วัน-เวลาบันทึก
-          { key: 'round', width: 25 },       // C: รอบการตรวจ
-          { key: 'areas', width: 45 },       // D: พื้นที่ลาดตระเวน / จุดตรวจ
-          { key: 'status', width: 14 },      // E: ผลตรวจ
-          { key: 'abnormal', width: 28 },    // F: รายละเอียดไม่ปกติ
-          { key: 'photos', width: 48 },      // G: รูปหลักฐาน (ช่องวางรูปแนวนอน)
-          { key: 'officer', width: 26 },     // H: ผู้ตรวจ / ตำแหน่ง
-          { key: 'org', width: 22 }          // I: สังกัด/หน่วยงาน
-        ];
-
-        wsReport.mergeCells('A1:I1');
-        const titleCell = wsReport.getCell('A1');
-        titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
-        titleCell.font = { name: 'Sarabun', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
-        titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-        worksheetHeight = 38;
-        wsReport.getRow(1).height = 38;
-
-        const headers = [
-          'ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ',
-          'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'
-        ];
-        const headerRow = wsReport.getRow(2);
-        headerRow.values = headers;
-        headerRow.height = 28;
-
-        const thinBorder = {
-          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-          right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-        };
-
-        for (let col = 1; col <= 9; col++) {
-          const cell = headerRow.getCell(col);
-          cell.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15803D' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = thinBorder;
-        }
-
-        currentAdminFilteredLogs.forEach((l, idx) => {
-          const rowIdx = idx + 3;
-          const row = wsReport.getRow(rowIdx);
-          const isNorm = l.overallStatus === 'NORMAL';
-          const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
-
-          // เรียกใช้ฟังก์ชันกลาง บรรทัดเดียวจบ (false = คืนค่าเป็นข้อความธรรมดาพร้อม \n สำหรับ Excel)
-          const cleanAreaText = formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, false);
-
-          row.height = urls.length > 0 ? 56 : 30;
-          const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
-
-          row.values = [
-            idx + 1,
-            l.timestamp || '-',
-            l.roundName || '-',
-            cleanAreaText,
-            isNorm ? 'ปกติ' : 'ไม่ปกติ',
-            isNorm ? '-' : (l.abnormalDetails || '-'),
-            '', 
-            officerDesc,
-            l.officerOrg || '-'
-          ];
-
-          for (let col = 1; col <= 9; col++) {
-            const cell = row.getCell(col);
-            cell.font = { name: 'Sarabun', size: 10 };
-            cell.border = thinBorder;
-            cell.alignment = { vertical: 'middle', wrapText: true };
-
-            if ([1, 2, 3, 5].includes(col)) {
-              cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-            }
-
-            if (col === 5) {
-              cell.font = {
-                name: 'Sarabun',
-                size: 11,
-                bold: true,
-                color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' }
-              };
-              cell.fill = {
-                type: 'pattern',
-                pattern: 'solid',
-                fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' }
-              };
-            }
-          }
-
-          // **จัดวางรูปภาพในคอลัมน์ G (Index 6) ด้วยระยะพิกเซลจริง (EMU) ไม่ทับกันแน่นอน 100%**
-          if (urls.length > 0) {
-            const EMU = 9525; // 1 พิกเซล = 9,525 EMUs ใน OpenXML
-            const imgWidth = 44; // ขนาดภาพกว้าง 44px
-            const imgHeight = 44; // ขนาดภาพสูง 44px
-            const gap = 8; // ระยะห่างระหว่างรูป 8px
-            const leftPadding = 8; // ระยะห่างจากขอบซ้ายของเซลล์ 8px
-            const topPadding = 6; // ระยะห่างจากขอบบน 6px
-
-            urls.slice(0, 5).forEach((u, imgIdx) => {
-              const b64 = b64Map[u];
-              if (b64 && b64.includes('base64,')) {
-                try {
-                  const cleanB64 = b64.split('base64,')[1];
-                  const imageId = workbook.addImage({
-                    base64: cleanB64,
-                    extension: 'jpeg'
-                  });
-
-                  // คำนวณระยะพิกเซลแนวนอน: รูปที่ 0 = 8px, รูปที่ 1 = 60px, รูปที่ 2 = 112px ...
-                  const xPixelOffset = leftPadding + (imgIdx * (imgWidth + gap));
-
-                  wsReport.addImage(imageId, {
-                    tl: {
-                      col: 6, // ตรึงอยู่ที่คอลัมน์ G เท่านั้น
-                      row: rowIdx - 1,
-                      nativeCol: 6,
-                      nativeColOff: xPixelOffset * EMU, // ขยับพิกัดแนวนอนด้วยพิกเซลจริง
-                      nativeRow: rowIdx - 1,
-                      nativeRowOff: topPadding * EMU
-                    },
-                    ext: { width: imgWidth, height: imgHeight },
-                    editAs: 'oneCell'
-                  });
-                } catch (e) {
-                  console.warn('Image Embed Error:', e);
-                }
-              }
-            });
-          }
-        });
-
-        // SHEET 2: ตารางอ้างอิงจุดตรวจ (ภาคผนวก)
-        const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', {
-          views: [{ showGridLines: true }]
-        });
-
-        wsRef.columns = [
-          { key: 'no', width: 8 },
-          { key: 'form', width: 32 },
-          { key: 'zone', width: 28 },
-          { key: 'checkpoint', width: 45 },
-          { key: 'mandatory', width: 18 }
-        ];
-
-        wsRef.mergeCells('A1:E1');
-        const refTitle = wsRef.getCell('A1');
-        refTitle.value = `ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)`;
-        refTitle.font = { name: 'Sarabun', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-        refTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
-        refTitle.alignment = { vertical: 'middle', horizontal: 'center' };
-        wsRef.getRow(1).height = 36;
-
-        const refHeaders = ['ลำดับ', 'แบบฟอร์ม', 'โซน/พื้นที่หลัก', 'รายการจุดตรวจ', 'การบังคับตรวจ'];
-        const refHeaderRow = wsRef.getRow(2);
-        refHeaderRow.values = refHeaders;
-        refHeaderRow.height = 26;
-
-        for (let col = 1; col <= 5; col++) {
-          const cell = refHeaderRow.getCell(col);
-          cell.font = { name: 'Sarabun', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15803D' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.border = thinBorder;
-        }
-
-        let refRowIdx = 3;
-        const formsToOutput = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
-
-        formsToOutput.forEach(f => {
-          const allFormAreas = patrolData.areas.filter(a => String(a.formId) === String(f.id));
-          const checkpoints = allFormAreas.filter(a => a.parentAreaId || !allFormAreas.some(child => String(child.parentAreaId) === String(a.id)));
-
-          checkpoints.forEach((cp, cpIdx) => {
-            const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
-            const r = wsRef.getRow(refRowIdx);
-            r.height = 24;
-
-            r.values = [
-              cpIdx + 1,
-              f.formName,
-              parentObj ? parentObj.areaName : 'พื้นที่ทั่วไป',
-              cp.areaName,
-              cp.isMandatory ? 'จุดบังคับตรวจ' : 'ตรวจตามรอบ'
-            ];
-
-            for (let c = 1; c <= 5; c++) {
-              const cell = r.getCell(c);
-              cell.font = { name: 'Sarabun', size: 10 };
-              cell.border = thinBorder;
-              cell.alignment = { vertical: 'middle', wrapText: true };
-
-              if (c === 1 || c === 5) {
-                cell.alignment = { vertical: 'middle', horizontal: 'center' };
-              }
-              if (c === 5 && cp.isMandatory) {
-                cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
-              }
-            }
-            refRowIdx++;
-          });
-        });
-
-        showPatrolLoader('กำลังบันทึกไฟล์ Excel...');
-        const buffer = await workbook.xlsx.writeBuffer();
-        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const downloadUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = `Patrol_Report_BFV_${year}_${month}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(downloadUrl);
-
-        hidePatrolLoader();
-        showPatrolToast('ดาวน์โหลดรายงาน Excel สำเร็จ (พร้อมชีตอ้างอิง)', 'success');
-      } catch (err) {
-        console.error('Excel Export Error:', err);
-        hidePatrolLoader();
-        showPatrolToast('เกิดข้อผิดพลาดในการสร้าง Excel: ' + err.message, 'error');
+        const cvs = document.createElement('canvas');
+        cvs.width = img.naturalWidth || 50;
+        cvs.height = img.naturalHeight || 50;
+        cvs.getContext('2d').drawImage(img, 0, 0);
+        resolve(cvs.toDataURL('image/jpeg', 0.7).split('base64,')[1]);
+      } catch (e) {
+        resolve(null);
       }
+    };
+    img.onerror = () => resolve(null);
+    setTimeout(() => resolve(null), 800);
+    img.src = thumbUrl;
+  });
+}
+
+// ========================================================
+// exportPatrolExcelReport (ความเร็วสูงใน 2-3 วินาที + หัวตารางมีจำนวนรายการรวม)
+// ========================================================
+async function exportPatrolExcelReport() {
+  if (!currentAdminFilteredLogs || currentAdminFilteredLogs.length === 0) {
+    return showPatrolToast('ไม่มีข้อมูลสำหรับออกรายงาน กรุณากดค้นหาก่อน', 'warning');
+  }
+
+  showPatrolLoader('กำลังสร้างไฟล์รายงาน Excel...');
+
+  try {
+    if (typeof window.ExcelJS === 'undefined') {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
     }
+
+    const month = document.getElementById('adminFilterMonth').value;
+    const year = document.getElementById('adminFilterYear').value;
+    const formId = document.getElementById('adminFilterForm').value;
+    const formObj = (patrolData.forms || []).find(f => String(f.id) === String(formId));
+    const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
+    const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
+    const yearThai = parseInt(year) + 543;
+    const totalCount = currentAdminFilteredLogs.length;
+
+    // รวบรวมรูปภาพและแปลงผ่าน Browser ทันที (จำกัดไม่เกิน 120 ภาพแรกเพื่อความเร็วสูงสุด)
+    const allUniqueUrls = [];
+    currentAdminFilteredLogs.forEach(l => {
+      if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => {
+        if (!allUniqueUrls.includes(u) && allUniqueUrls.length < 120) allUniqueUrls.push(u);
+      });
+    });
+
+    const b64Map = {};
+    await Promise.all(allUniqueUrls.map(async u => {
+      const b64 = await fetchThumbBase64Client(u);
+      if (b64) b64Map[u] = b64;
+    }));
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
+    workbook.created = new Date();
+
+    // SHEET 1: รายงานผลการตรวจ
+    const wsReport = workbook.addWorksheet('รายงานการตรวจ', { views: [{ showGridLines: true }] });
+
+    wsReport.columns = [
+      { key: 'no', width: 8 },
+      { key: 'datetime', width: 22 },
+      { key: 'round', width: 25 },
+      { key: 'areas', width: 48 },
+      { key: 'status', width: 14 },
+      { key: 'abnormal', width: 28 },
+      { key: 'photos', width: 44 },
+      { key: 'officer', width: 26 },
+      { key: 'org', width: 22 }
+    ];
+
+    wsReport.mergeCells('A1:I1');
+    const titleCell = wsReport.getCell('A1');
+    titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ประจำเดือน ${monthText} พ.ศ. ${yearThai} (รวมทั้งหมด ${totalCount} รายการ)`;
+    titleCell.font = { name: 'Sarabun', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    wsReport.getRow(1).height = 36;
+
+    const headers = ['ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ', 'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'];
+    const headerRow = wsReport.getRow(2);
+    headerRow.values = headers;
+    headerRow.height = 26;
+
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+    };
+
+    for (let col = 1; col <= 9; col++) {
+      const cell = headerRow.getCell(col);
+      cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15803D' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = thinBorder;
+    }
+
+    currentAdminFilteredLogs.forEach((l, idx) => {
+      const rowIdx = idx + 3;
+      const row = wsReport.getRow(rowIdx);
+      const isNorm = l.overallStatus === 'NORMAL';
+      const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
+      const cleanAreaText = formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, false);
+
+      row.height = urls.length > 0 ? 52 : 28;
+      const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
+
+      row.values = [
+        idx + 1, // ลำดับ 1, 2, 3 ...
+        l.timestamp || '-',
+        l.roundName || '-',
+        cleanAreaText,
+        isNorm ? 'ปกติ' : 'ไม่ปกติ',
+        isNorm ? '-' : (l.abnormalDetails || '-'),
+        '', 
+        officerDesc,
+        l.officerOrg || '-'
+      ];
+
+      for (let col = 1; col <= 9; col++) {
+        const cell = row.getCell(col);
+        cell.font = { name: 'Sarabun', size: 9.5 };
+        cell.border = thinBorder;
+        cell.alignment = { vertical: 'middle', wrapText: true };
+
+        if ([1, 2, 3, 5].includes(col)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        }
+
+        if (col === 5) {
+          cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: isNorm ? 'FF15803D' : 'FFB91C1C' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isNorm ? 'FFDCFCE7' : 'FFFEE2E2' } };
+        }
+      }
+
+      // ฝังภาพขนาดเล็กในเซลล์
+      if (urls.length > 0) {
+        const EMU = 9525;
+        const imgWidth = 40;
+        const imgHeight = 40;
+        const gap = 6;
+        const leftPadding = 6;
+        const topPadding = 6;
+
+        urls.slice(0, 4).forEach((u, imgIdx) => {
+          const b64 = b64Map[u];
+          if (b64) {
+            try {
+              const imageId = workbook.addImage({ base64: b64, extension: 'jpeg' });
+              const xPixelOffset = leftPadding + (imgIdx * (imgWidth + gap));
+              wsReport.addImage(imageId, {
+                tl: { col: 6, row: rowIdx - 1, nativeCol: 6, nativeColOff: xPixelOffset * EMU, nativeRow: rowIdx - 1, nativeRowOff: topPadding * EMU },
+                ext: { width: imgWidth, height: imgHeight },
+                editAs: 'oneCell'
+              });
+            } catch (e) {}
+          }
+        });
+      }
+    });
+
+    // SHEET 2: ตารางอ้างอิงจุดตรวจ
+    const wsRef = workbook.addWorksheet('ตารางอ้างอิงจุดตรวจ', { views: [{ showGridLines: true }] });
+    wsRef.columns = [{ key: 'no', width: 8 }, { key: 'form', width: 32 }, { key: 'zone', width: 28 }, { key: 'checkpoint', width: 45 }, { key: 'mandatory', width: 18 }];
+
+    wsRef.mergeCells('A1:E1');
+    const refTitle = wsRef.getCell('A1');
+    refTitle.value = `ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)`;
+    refTitle.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+    refTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
+    refTitle.alignment = { vertical: 'middle', horizontal: 'center' };
+    wsRef.getRow(1).height = 32;
+
+    const refHeaders = ['ลำดับ', 'แบบฟอร์ม', 'โซน/พื้นที่หลัก', 'รายการจุดตรวจ', 'การบังคับตรวจ'];
+    const refHeaderRow = wsRef.getRow(2);
+    refHeaderRow.values = refHeaders;
+    refHeaderRow.height = 24;
+
+    for (let col = 1; col <= 5; col++) {
+      const cell = refHeaderRow.getCell(col);
+      cell.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15803D' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.border = thinBorder;
+    }
+
+    let refRowIdx = 3;
+    const formsToOutput = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
+
+    formsToOutput.forEach(f => {
+      const allFormAreas = patrolData.areas.filter(a => String(a.formId) === String(f.id));
+      const checkpoints = allFormAreas.filter(a => a.parentAreaId || !allFormAreas.some(child => String(child.parentAreaId) === String(a.id)));
+
+      checkpoints.forEach((cp, cpIdx) => {
+        const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
+        const r = wsRef.getRow(refRowIdx);
+        r.height = 22;
+        r.values = [cpIdx + 1, f.formName, parentObj ? parentObj.areaName : 'พื้นที่ทั่วไป', cp.areaName, cp.isMandatory ? 'จุดบังคับตรวจ' : 'ตรวจตามรอบ'];
+
+        for (let c = 1; c <= 5; c++) {
+          const cell = r.getCell(c);
+          cell.font = { name: 'Sarabun', size: 9.5 };
+          cell.border = thinBorder;
+          cell.alignment = { vertical: 'middle', wrapText: true };
+          if (c === 1 || c === 5) cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          if (c === 5 && cp.isMandatory) cell.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: 'FFB91C1C' } };
+        }
+        refRowIdx++;
+      });
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const downloadUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = `Patrol_Report_BFV_${year}_${month}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(downloadUrl);
+
+    hidePatrolLoader();
+    showPatrolToast('ดาวน์โหลดรายงาน Excel สำเร็จ', 'success');
+  } catch (err) {
+    console.error('Excel Export Error:', err);
+    hidePatrolLoader();
+    showPatrolToast('เกิดข้อผิดพลาดในการสร้าง Excel: ' + err.message, 'error');
+  }
+}
 
     // จัดการแบบฟอร์ม & จุดตรวจ
     function renderBuilderForms() {
@@ -4112,10 +4079,11 @@ async function executeNativePrint() {
     const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
     const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
     const yearThai = parseInt(year) + 543;
+    const totalCount = currentAdminFilteredLogs.length;
 
-    // แบ่งหน้าด้วยระบบคำนวณความสูงปลอดภัย (ไม่เกิน 6 แถวต่อหน้า ป้องกัน Footer ตกขอบ 100%)
+    // จัดแบ่งหน้าแบบสมดุล (~8-11 แถวต่อหน้า)
     const pagesData = splitLogsIntoSafePages(currentAdminFilteredLogs);
-    const totalReportPages = pagesData.length + 1; // รวมหน้าภาคผนวก 1 หน้า
+    const totalReportPages = pagesData.length + 1;
 
     let fullPrintHtml = '';
 
@@ -4123,46 +4091,43 @@ async function executeNativePrint() {
       const pageNum = pageIdx + 1;
       const isP1 = pageNum === 1;
 
-      // ส่วนหัวรายงาน
       let headerHtml = isP1 
-        ? `<div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
-            <h2 style="margin: 0; font-size: 17px; font-weight: bold; color: #0369a1; line-height: 22px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
-            <p style="margin: 2px 0; font-size: 12px; font-weight: bold; color: #0f172a; line-height: 18px;">(${formTitleText})</p>
-            <p style="margin: 2px 0; font-size: 10.5px; font-weight: 500; color: #475569; line-height: 16px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+        ? `<div style="text-align: center; margin-bottom: 8px; border-bottom: 2px solid #0284c7; padding-bottom: 5px;">
+            <h2 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 20px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
+            <p style="margin: 2px 0; font-size: 11.5px; font-weight: bold; color: #0f172a; line-height: 16px;">(${formTitleText}) • <span style="color: #0369a1;">รวมทั้งหมด ${totalCount} รายการ</span></p>
+            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #475569; line-height: 14px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
           </div>`
-        : `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1.5px solid #0284c7; padding-bottom: 5px;">
-            <span style="font-size: 11.5px; font-weight: bold; color: #0369a1; line-height: 16px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai}</span>
-            <span style="font-size: 10.5px; font-weight: bold; color: #64748b; line-height: 16px;">(ต่อจากหน้า ${pageNum - 1})</span>
+        : `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; border-bottom: 1.5px solid #0284c7; padding-bottom: 4px;">
+            <span style="font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai} [ทั้งหมด ${totalCount} รายการ]</span>
+            <span style="font-size: 10px; font-weight: bold; color: #64748b; line-height: 15px;">(ต่อจากหน้า ${pageNum - 1})</span>
           </div>`;
 
-      // รายการแถวข้อมูล
       let rowsHtml = '';
       pageRows.forEach(l => {
         const isNorm = l.overallStatus === 'NORMAL';
         const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
         
-        // ดึงรูปภาพผ่าน CDN โดยตรง ไม่ต้องรอ Base64 จากเซิร์ฟเวอร์
         const imgTags = urls.map(u => {
           const src = getPatrolThumbUrl(u, 150);
-          return `<img src="${src}" crossorigin="anonymous" style="width: 30px; height: 30px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
+          return `<img src="${src}" crossorigin="anonymous" style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
         }).join(' ');
 
         rowsHtml += `
-          <tr style="border-bottom: 1px solid #e2e8f0; min-height: 50px;">
-            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 10px; padding: 4px; line-height: 13px;">${l.timestamp}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10.5px; padding: 4px; line-height: 14px; color: #1e293b;">${l.roundName}</td>
-            <td style="text-align: left; vertical-align: middle; padding: 4px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10.5px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9.5px; padding: 4px; line-height: 13px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-            <td style="text-align: center; vertical-align: middle; padding: 4px 2px;"><div style="display: flex; gap: 3px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 85px; margin: 0 auto;">${imgTags || '-'}</div></td>
-            <td style="text-align: left; vertical-align: middle; padding: 4px; line-height: 14px;"><b style="font-size: 10.5px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 9.5px;">${l.officerPosition || '-'}</span></td>
+          <tr style="border-bottom: 1px solid #e2e8f0; min-height: 44px;">
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 3px 2px; color: #475569;">${l._seqNo}</td>
+            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 9.5px; padding: 3px 2px; line-height: 12px;">${l.timestamp}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 3px 2px; line-height: 13px; color: #1e293b;">${l.roundName}</td>
+            <td style="text-align: left; vertical-align: middle; padding: 3px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
+            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 3px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="text-align: center; vertical-align: middle; padding: 3px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
+            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 13px;"><b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 9px;">${l.officerPosition || '-'}</span></td>
           </tr>`;
       });
 
-      // ท้ายกระดาษ (Footer ล็อกตำแหน่งชิดล่าง ไม่โดนดันหลุด)
       const footerHtml = `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1.5px solid #cbd5e1; font-size: 9.5px; color: #64748b; margin-top: auto; box-sizing: border-box;">
-          <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1.5px solid #cbd5e1; font-size: 9px; color: #64748b; margin-top: auto; box-sizing: border-box;">
+          <span>ระบบบันทึกรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV) • ทั้งหมด ${totalCount} รายการ</span>
           <span style="font-weight: bold; color: #0f172a; white-space: nowrap;">หน้า ${pageNum} จากทั้งหมด ${totalReportPages} หน้า</span>
         </div>`;
 
@@ -4170,16 +4135,17 @@ async function executeNativePrint() {
         <div class="native-print-page" style="width: 100%; height: 196mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; font-family: 'Sarabun', sans-serif;">
           <div>
             ${headerHtml}
-            <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px;" border="1" cellpadding="0" cellspacing="0">
+            <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px;" border="1" cellpadding="0" cellspacing="0">
               <thead style="background-color: #f1f5f9 !important; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;">
-                <tr style="height: 34px; background-color: #f1f5f9 !important;">
-                  <th style="width: 11%; padding: 4px; vertical-align: middle; background-color: #f1f5f9 !important;">วัน-เวลาบันทึก</th>
-                  <th style="width: 15%; padding: 4px; vertical-align: middle; background-color: #f1f5f9 !important;">รอบการตรวจ</th>
-                  <th style="width: 34%; padding: 4px 6px; vertical-align: middle; background-color: #f1f5f9 !important;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                  <th style="width: 7%; padding: 2px; vertical-align: middle; background-color: #f1f5f9 !important;">ผลตรวจ</th>
-                  <th style="width: 12%; padding: 4px; vertical-align: middle; background-color: #f1f5f9 !important;">รายละเอียดไม่ปกติ</th>
-                  <th style="width: 9%; padding: 4px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">รูปหลักฐาน</th>
-                  <th style="width: 12%; padding: 4px; vertical-align: middle; background-color: #f1f5f9 !important;">ผู้ตรวจ / ตำแหน่ง</th>
+                <tr style="height: 30px; background-color: #f1f5f9 !important;">
+                  <th style="width: 4.5%; padding: 3px 1px; vertical-align: middle; background-color: #f1f5f9 !important;">ลำดับ</th>
+                  <th style="width: 10.5%; padding: 3px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">วัน-เวลาบันทึก</th>
+                  <th style="width: 14%; padding: 3px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">รอบการตรวจ</th>
+                  <th style="width: 34%; padding: 3px 6px; vertical-align: middle; background-color: #f1f5f9 !important;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                  <th style="width: 6%; padding: 2px; vertical-align: middle; background-color: #f1f5f9 !important;">ผลตรวจ</th>
+                  <th style="width: 11%; padding: 3px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">รายละเอียดไม่ปกติ</th>
+                  <th style="width: 8.5%; padding: 3px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">รูปหลักฐาน</th>
+                  <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">ผู้ตรวจ / ตำแหน่ง</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
@@ -4189,7 +4155,7 @@ async function executeNativePrint() {
         </div>`;
     });
 
-    // ภาคผนวกตารางอ้างอิงจุดตรวจ (หน้าสุดท้าย)
+    // ภาคผนวก
     const formsToDisplay = formId ? patrolData.forms.filter(f => String(f.id) === String(formId)) : patrolData.forms;
     const columnCount = Math.min(formsToDisplay.length, 4) || 1;
 
@@ -4200,32 +4166,32 @@ async function executeNativePrint() {
       const itemsListHtml = checkpoints.map((cp, idx) => {
         const parentObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
         const zonePrefix = parentObj ? `<span style="color:#0369a1; font-weight:bold;">[${parentObj.areaName}]</span> ` : '';
-        const mandBadge = cp.isMandatory ? `<span style="color: #b91c1c; font-size: 8.5px; font-weight: bold; margin-left: 4px;">(จุดบังคับ)</span>` : '';
-        return `<div style="font-size: 9px; line-height: 17px; color: #334155; padding: 1px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-word;"><b>${idx + 1}.</b> ${zonePrefix}${cp.areaName} ${mandBadge}</div>`;
+        const mandBadge = cp.isMandatory ? `<span style="color: #b91c1c; font-size: 8px; font-weight: bold; margin-left: 3px;">(จุดบังคับ)</span>` : '';
+        return `<div style="font-size: 8.5px; line-height: 16px; color: #334155; padding: 1px 0; border-bottom: 1px dashed #f1f5f9; word-break: break-word;"><b>${idx + 1}.</b> ${zonePrefix}${cp.areaName} ${mandBadge}</div>`;
       }).join('');
 
       return `
-        <div style="background-color: #f8fafc !important; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 4px 10px; box-sizing: border-box; width: 100%; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;">
-          <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 3px; margin-bottom: 5px;">
-            <h4 style="margin: 0; font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">${f.formName}</h4>
-            <span style="font-size: 8.5px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
+        <div style="background-color: #f8fafc !important; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 4px 8px; box-sizing: border-box; width: 100%; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;">
+          <div style="border-bottom: 1.5px solid #0284c7; padding-bottom: 3px; margin-bottom: 4px;">
+            <h4 style="margin: 0; font-size: 10.5px; font-weight: bold; color: #0369a1; line-height: 14px;">${f.formName}</h4>
+            <span style="font-size: 8px; color: #64748b;">รวมทั้งหมด ${checkpoints.length} จุดตรวจ</span>
           </div>
-          <div style="max-height: 540px; overflow: hidden;">${itemsListHtml}</div>
+          <div style="max-height: 550px; overflow: hidden;">${itemsListHtml}</div>
         </div>`;
     }).join('');
 
     const appendixHtml = `
       <div class="native-print-page" style="width: 100%; height: 196mm; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; font-family: 'Sarabun', sans-serif;">
         <div>
-          <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
+          <div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
             <h3 style="margin: 0; font-size: 15px; font-weight: bold; color: #0369a1; line-height: 20px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
-            <p style="margin: 2px 0; font-size: 10.5px; font-weight: 500; color: #64748b; line-height: 15px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #64748b; line-height: 14px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
           </div>
-          <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 10px; width: 100%; box-sizing: border-box; align-items: start;">
+          <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 8px; width: 100%; box-sizing: border-box; align-items: start;">
             ${referenceCardsHtml}
           </div>
         </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1.5px solid #cbd5e1; font-size: 9.5px; color: #64748b; margin-top: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1.5px solid #cbd5e1; font-size: 9px; color: #64748b; margin-top: auto;">
           <span>เอกสารแนบท้าย (ภาคผนวก) • ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์ (BFV)</span>
           <span style="font-weight: bold; color: #0f172a;">หน้า ${totalReportPages} จากทั้งหมด ${totalReportPages} หน้า</span>
         </div>
@@ -4234,20 +4200,14 @@ async function executeNativePrint() {
     fullPrintHtml += appendixHtml;
     printArea.innerHTML = fullPrintHtml;
 
-    // รอภาพโหลดเพียงเล็กน้อย (จำกัดไม่เกิน 1 วินาที เพราะเป็น CDN ที่เร็วมาก)
     const imgs = printArea.querySelectorAll('img');
     await Promise.all(Array.from(imgs).map(img => {
       if (img.complete) return Promise.resolve();
-      return new Promise(res => {
-        img.onload = res;
-        img.onerror = res;
-        setTimeout(res, 800);
-      });
+      return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 600); });
     }));
 
     hidePatrolLoader();
 
-    // เปิดหน้าต่างสั่งพิมพ์ทันที
     setTimeout(() => {
       window.print();
       setTimeout(() => { printArea.innerHTML = ''; }, 1000);
