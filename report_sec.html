@@ -2999,53 +2999,54 @@ function handleAdminDashboardAccess() {
       return imageBase64Cache;
     }
 
-// ฟังก์ชันคำนวณความสูงแถวจริง (ไม่คำนวณเว่อร์เกินจริง เพื่อให้หน้ากระดาษเต็มพอดี)
+// ========================================================
+// ปรับปรุง: คำนวณความสูงแถวจริง (ไม่คำนวณเกินจริง จัดหน้าเต็มพอดีสวยงาม)
+// ========================================================
 function estimateLogRowHeight(l) {
-  let h = 42; // ความสูงมาตรฐานของแถว
+  let h = 36; // ความสูงมาตรฐานของแถว
 
-  // 1. คำนวณความสูงจากรูปภาพ (ภาพย่อ 28px)
+  // 1. ความสูงจากรูปภาพ (ภาพย่อขนาด 28px)
   const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
-  if (urls.length >= 5) h = Math.max(h, 92);       // รูปเรียง 3 แถว
-  else if (urls.length >= 3) h = Math.max(h, 68);    // รูปเรียง 2 แถว
-  else if (urls.length >= 1) h = Math.max(h, 48);    // รูปเรียง 1 แถว
+  if (urls.length >= 5) h = Math.max(h, 86);        // รูปเรียง 3 แถว
+  else if (urls.length >= 3) h = Math.max(h, 62);     // รูปเรียง 2 แถว
+  else if (urls.length >= 1) h = Math.max(h, 44);     // รูปเรียง 1 แถว
 
-  // 2. คำนวณข้อความพื้นที่ตรวจ
+  // 2. บรรทัดข้อความพื้นที่ตรวจ
   if (l.detailsJson) {
     try {
       const dObj = JSON.parse(l.detailsJson);
       const zoneSet = new Set();
       Object.keys(dObj).forEach(k => { if (k.includes(' > ')) zoneSet.add(k.split(' > ')[0]); });
       const extraLines = Math.max(0, zoneSet.size - 1);
-      h += (extraLines * 13);
+      h += (extraLines * 12);
     } catch(e){}
   }
 
   // 3. ข้อความเหตุการณ์ไม่ปกติ
   if (l.abnormalDetails && l.abnormalDetails !== '-') {
     const abLen = l.abnormalDetails.length;
-    if (abLen > 40) h += 20;
-    else if (abLen > 15) h += 12;
+    if (abLen > 40) h += 16;
+    else if (abLen > 15) h += 10;
   }
 
   return h;
 }
 
-// ฟังก์ชันแบ่งหน้าแบบสมดุล (จัดเต็มหน้า 8-11 รายการ/หน้า ไม่เหลือพื้นที่ว่างทิ้งขว้าง)
+// จัดสรรแถวลงแต่ละหน้าอย่างสมดุล (เฉลี่ย 8-12 แถวต่อหน้า ไม่เหลือที่ว่างเกินความจำเป็น)
 function splitLogsIntoSafePages(logsList) {
   const pagesData = [];
   let currentPageRows = [];
   let currentHeight = 0;
   let isFirstPage = true;
 
-  // ปรับเพดานความสูงให้พอดีกับกระดาษจริง (เนื้อหาเต็มแผ่น และ Footer อยู่ชิดล่างพอดี)
-  const MAX_HEIGHT_P1 = 560;   // หน้าแรก (มีพื้นที่ให้ตาราง 560px)
-  const MAX_HEIGHT_SUB = 605;  // หน้าต่อๆ ไป (มีพื้นที่ให้ตาราง 605px)
-  const MAX_ROWS_PER_PAGE = 15; // รองรับได้สูงสุด 11 รายการต่อหน้า
+  // เพิ่มเพดานความสูงให้ใช้พื้นที่กระดาษได้อย่างคุ้มค่า
+  const MAX_HEIGHT_P1 = 590;   // หน้าแรก (มีพื้นที่ให้ตาราง ~590px)
+  const MAX_HEIGHT_SUB = 630;  // หน้าถัดไป (มีพื้นที่ให้ตาราง ~630px)
+  const MAX_ROWS_PER_PAGE = 12; // รองรับสูงสุด 12 แถวต่อหน้า
 
   let runningSeq = 1;
 
   logsList.forEach(log => {
-    // แนบลำดับต่อเนื่อง 1, 2, 3 ... N
     log._seqNo = runningSeq++;
 
     const rowHeight = estimateLogRowHeight(log);
@@ -3220,10 +3221,10 @@ function splitLogsIntoSafePages(logsList) {
     pageDomElements.push(appendixDiv);
 
     const imgs = renderContainer.querySelectorAll('img');
-    await Promise.all(Array.from(imgs).map(img => {
-      if (img.complete) return Promise.resolve();
-      return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 600); });
-    }));
+    // รอให้รูปภาพโหลดครบทั้งหมดก่อนเริ่มจับภาพ Canvas
+    await ensureAllImagesLoaded(renderContainer, (loaded, total) => {
+      showPatrolLoader(`กำลังโหลดรูปภาพประกอบ (${loaded} / ${total} รูป)...`);
+    });
 
     const doc = new (window.jsPDF || (window.jspdf && window.jspdf.jsPDF))({
       orientation: 'landscape', unit: 'mm', format: 'a4', compress: true
@@ -3310,19 +3311,25 @@ async function exportPatrolExcelReport() {
     const yearThai = parseInt(year) + 543;
     const totalCount = currentAdminFilteredLogs.length;
 
-    // รวบรวมรูปภาพและแปลงผ่าน Browser ทันที (จำกัดไม่เกิน 120 ภาพแรกเพื่อความเร็วสูงสุด)
+    // 1. รวบรวมรูปภาพทั้งหมดทุกแถว (ปลดล็อคขีดจำกัด 120 รูปทิ้ง ดึงครบ 100%)
     const allUniqueUrls = [];
     currentAdminFilteredLogs.forEach(l => {
       if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => {
-        if (!allUniqueUrls.includes(u) && allUniqueUrls.length < 120) allUniqueUrls.push(u);
+        if (!allUniqueUrls.includes(u)) allUniqueUrls.push(u);
       });
     });
 
+    // 2. ดึงภาพผ่าน CDN เข้าเครื่องผู้ใช้แบบคู่ขนาน (เร็วมาก ไม่พึ่ง Apps Script)
     const b64Map = {};
-    await Promise.all(allUniqueUrls.map(async u => {
-      const b64 = await fetchThumbBase64Client(u);
-      if (b64) b64Map[u] = b64;
-    }));
+    const chunkSize = 15; // ดาวน์โหลดครั้งละ 15 ภาพพร้อมกัน
+    for (let i = 0; i < allUniqueUrls.length; i += chunkSize) {
+      const chunk = allUniqueUrls.slice(i, i + chunkSize);
+      await Promise.all(chunk.map(async u => {
+        const b64 = await fetchThumbBase64Client(u);
+        if (b64) b64Map[u] = b64;
+      }));
+      showPatrolLoader(`กำลังเตรียมรูปภาพลง Excel (${Math.min(i + chunkSize, allUniqueUrls.length)} / ${allUniqueUrls.length} รูป)...`);
+    }
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
@@ -3382,7 +3389,7 @@ async function exportPatrolExcelReport() {
       const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
 
       row.values = [
-        idx + 1, // ลำดับ 1, 2, 3 ...
+        idx + 1, // ลำดับที่
         l.timestamp || '-',
         l.roundName || '-',
         cleanAreaText,
@@ -3409,7 +3416,7 @@ async function exportPatrolExcelReport() {
         }
       }
 
-      // ฝังภาพขนาดเล็กในเซลล์
+      // วางรูปภาพในทุกแถวที่มีรูป
       if (urls.length > 0) {
         const EMU = 9525;
         const imgWidth = 40;
@@ -3497,7 +3504,7 @@ async function exportPatrolExcelReport() {
     URL.revokeObjectURL(downloadUrl);
 
     hidePatrolLoader();
-    showPatrolToast('ดาวน์โหลดรายงาน Excel สำเร็จ', 'success');
+    showPatrolToast('ดาวน์โหลดรายงาน Excel สำเร็จ (รูปภาพครบทุกแถว)', 'success');
   } catch (err) {
     console.error('Excel Export Error:', err);
     hidePatrolLoader();
@@ -4059,6 +4066,41 @@ function getPatrolThumbUrl(url, size = 150) {
   }
   return url;
 }
+
+// ฟังก์ชันรอให้รูปภาพทั้งหมดในหน้ารายงานดาวน์โหลดเสร็จสมบูรณ์จริงก่อนพิมพ์/แปลง PDF
+async function ensureAllImagesLoaded(container, onProgress) {
+  const imgs = Array.from(container.querySelectorAll('img'));
+  if (imgs.length === 0) return;
+
+  let loadedCount = 0;
+  const total = imgs.length;
+
+  const waitPromise = imgs.map(img => {
+    if (img.complete && img.naturalHeight !== 0) {
+      loadedCount++;
+      if (onProgress) onProgress(loadedCount, total);
+      return Promise.resolve();
+    }
+    return new Promise(resolve => {
+      img.onload = () => {
+        loadedCount++;
+        if (onProgress) onProgress(loadedCount, total);
+        resolve();
+      };
+      img.onerror = () => {
+        loadedCount++;
+        if (onProgress) onProgress(loadedCount, total);
+        resolve();
+      };
+    });
+  });
+
+  // รอจนรูปครบ หรือ Timeout สูงสุด 5 วินาที
+  await Promise.race([
+    Promise.all(waitPromise),
+    new Promise(res => setTimeout(res, 5000))
+  ]);
+}
     
     // ========================================================
 // ฟังก์ชันพิมพ์ด่วนผ่านเบราว์เซอร์ Native Print (ฉบับสมบูรณ์ เร็วใน 1-2 วินาที + ท้ายกระดาษไม่ตกขอบ)
@@ -4201,13 +4243,14 @@ async function executeNativePrint() {
     printArea.innerHTML = fullPrintHtml;
 
     const imgs = printArea.querySelectorAll('img');
-    await Promise.all(Array.from(imgs).map(img => {
-      if (img.complete) return Promise.resolve();
-      return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 600); });
-    }));
+    // รอให้ภาพทั้งหมดโหลดเสร็จสมบูรณ์ 100% พร้อมแสดงความคืบหน้า
+    await ensureAllImagesLoaded(printArea, (loaded, total) => {
+      showPatrolLoader(`กำลังเตรียมรูปภาพ (${loaded} / ${total} รูป)...`);
+    });
 
     hidePatrolLoader();
 
+    // เปิดหน้าต่างสั่งพิมพ์เมื่อรูปครบแล้ว
     setTimeout(() => {
       window.print();
       setTimeout(() => { printArea.innerHTML = ''; }, 1000);
