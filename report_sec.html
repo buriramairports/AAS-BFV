@@ -1207,6 +1207,7 @@ function closeSuccessSummaryModal() {
         renderFormSelectors();
         populateAdminFormSelect();
         populateStaffFormSelect();
+        populatePatrolYearFilters(); // <-- เพิ่มบรรทัดนี้
       } catch (e) {
         showPatrolToast('ไม่สามารถดึงข้อมูลระบบได้: ' + e.message, 'error');
       }
@@ -2261,9 +2262,15 @@ backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
 
       showPatrolLoader('กำลังลบข้อมูลและรูปภาพใน Drive...');
       try {
-        await patrolApi('deletePatrolReport', { id });
+        const res = await patrolApi('deletePatrolReport', { id });
         hidePatrolLoader();
         showPatrolToast('ลบรายงานเรียบร้อยแล้ว', 'success');
+
+        // อัปเดตตัวเลือกปีทันที (เผื่อลบรายการสุดท้ายของปีเก่านั้นออก)
+        if (res && res.availableYears) {
+          patrolData.availableYears = res.availableYears;
+          populatePatrolYearFilters();
+        }
       } catch (e) {
         hidePatrolLoader();
         showPatrolToast(e.message, 'error');
@@ -2634,6 +2641,28 @@ function handleAdminDashboardAccess() {
       }
     }
 
+    // ฟังก์ชันสร้างตัวเลือกปี พ.ศ. ตามข้อมูลจริงที่มีในฐานข้อมูล
+function populatePatrolYearFilters() {
+  const cy = new Date().getFullYear();
+  const years = (patrolData && Array.isArray(patrolData.availableYears) && patrolData.availableYears.length > 0)
+    ? patrolData.availableYears
+    : [cy];
+
+  ['staffFilterYear', 'adminFilterYear'].forEach(selId => {
+    const ySel = document.getElementById(selId);
+    if (!ySel) return;
+    const prevVal = parseInt(ySel.value);
+    ySel.innerHTML = years.map(y => `<option value="${y}">${y + 543}</option>`).join('');
+    
+    // ถ้าปีที่เคยเลือกไว้ยังมีข้อมูลอยู่ ให้คงค่านั้นไว้ แต่ถ้าถูกลบหมดแล้วให้สลับกลับมาที่ปีปัจจุบัน
+    if (prevVal && years.includes(prevVal)) {
+      ySel.value = prevVal;
+    } else {
+      ySel.value = years.includes(cy) ? cy : years[years.length - 1];
+    }
+  });
+}
+    
     function populateAdminFormSelect() {
   const fSel = document.getElementById('adminFilterForm');
   if (!fSel) return;
@@ -2933,23 +2962,28 @@ function handleAdminDashboardAccess() {
     // ฟังก์ชันลบข้อมูลรายเดือน
     // ========================================================
     function openPurgeMonthModal() {
-      const mSel = document.getElementById('purgeSelectMonth');
-      const ySel = document.getElementById('purgeSelectYear');
-      const fSel = document.getElementById('purgeSelectForm');
+  const mSel = document.getElementById('purgeSelectMonth');
+  const ySel = document.getElementById('purgeSelectYear');
+  const fSel = document.getElementById('purgeSelectForm');
 
-      const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-      mSel.innerHTML = thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
-      mSel.value = document.getElementById('adminFilterMonth').value || (new Date().getMonth() + 1);
+  const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  mSel.innerHTML = thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
+  mSel.value = document.getElementById('adminFilterMonth').value || (new Date().getMonth() + 1);
 
-      const cy = new Date().getFullYear();
-      ySel.innerHTML = [cy - 2, cy - 1, cy, cy + 1].map(y => `<option value="${y}">${y + 543}</option>`).join('');
-      ySel.value = document.getElementById('adminFilterYear').value || cy;
+  const cy = new Date().getFullYear();
+  const years = (patrolData && Array.isArray(patrolData.availableYears) && patrolData.availableYears.length > 0)
+    ? patrolData.availableYears
+    : [cy];
 
-      fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + patrolData.forms.map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
-      fSel.value = document.getElementById('adminFilterForm').value || '';
+  ySel.innerHTML = years.map(y => `<option value="${y}">${y + 543}</option>`).join('');
+  const adminY = parseInt(document.getElementById('adminFilterYear').value);
+  ySel.value = years.includes(adminY) ? adminY : (years.includes(cy) ? cy : years[years.length - 1]);
 
-      openModal('modalPurgeMonth');
-    }
+  fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + patrolData.forms.map(f => `<option value="${f.id}">${f.formName}</option>`).join('');
+  fSel.value = document.getElementById('adminFilterForm').value || '';
+
+  openModal('modalPurgeMonth');
+}
 
     async function executePurgeMonthLogs() {
       const month = document.getElementById('purgeSelectMonth').value;
