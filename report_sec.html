@@ -3694,14 +3694,14 @@ function splitLogsIntoSafePages(logsList) {
 
         rowsHtml += `
           <tr style="border-bottom: 1px solid #e2e8f0; min-height: 44px;">
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 3px 2px; color: #475569;">${l._seqNo}</td>
-            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 9.5px; padding: 3px 2px; line-height: 12px;">${l.timestamp}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 3px 2px; line-height: 13px; color: #1e293b;">${l.roundName}</td>
-            <td style="text-align: left; vertical-align: middle; padding: 3px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px; color: #475569;">${l._seqNo}</td>
+            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 9.5px; padding: 1px 2px; line-height: 12px;">${l.timestamp}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px; line-height: 13px; color: #1e293b;">${l.roundName}</td>
+            <td style="text-align: left; vertical-align: middle; padding: 1px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
             <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 3px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-            <td style="text-align: center; vertical-align: middle; padding: 3px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
-            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 12.5px;">
+            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 1px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="text-align: center; vertical-align: middle; padding: 1px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
+            <td style="text-align: left; vertical-align: middle; padding: 1px 4px; line-height: 12.5px;">
               <b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b>
               <span style="color: #0369a1; font-size: 8.5px; font-family: monospace; font-weight: bold; display: block;">รหัส: ${String(l.cardId || '-').replace(/^'/, '').trim()}</span>
               <span style="color: #64748b; font-size: 8.5px;">${l.officerPosition || '-'}</span>
