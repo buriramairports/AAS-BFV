@@ -418,7 +418,7 @@
                   <th class="p-3 w-24 text-center">ผลการตรวจ</th>
                   <th class="p-3 w-44 text-center">รายละเอียดไม่ปกติ</th>
                   <th class="p-3 w-28 text-center">รูปหลักฐาน</th>
-                  <th class="p-3 w-40">ผู้รายงาน / ตำแหน่ง</th>
+                  <th class="p-3 w-40">ผู้รายงาน / รหัส / ตำแหน่ง</th>
                   <th class="p-3 w-28 text-center">จัดการ</th>
                 </tr>
               </thead>
@@ -727,15 +727,16 @@
         </div>
       </div>
 
-      <!-- ผลการตรวจ -->
-      <div id="sumModalStatusBox" class="p-3.5 rounded-2xl border flex items-center justify-between">
+      <!-- ผลการตรวจ + ข้อมูลส่งล่าช้า (ถ้ามี) -->
+      <div id="sumModalStatusBox" class="p-3.5 rounded-2xl border flex flex-col gap-2">
         <div class="flex items-center gap-2.5">
-          <div id="sumModalStatusIcon" class="w-8 h-8 rounded-xl flex items-center justify-center"></div>
+          <div id="sumModalStatusIcon" class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"></div>
           <div>
             <span class="text-[9px] font-black uppercase tracking-wider block opacity-75">ผลการลาดตระเวน</span>
             <p class="font-black text-sm" id="sumModalStatusText">-</p>
           </div>
         </div>
+        <div id="sumModalLateInfo" class="hidden pt-2 border-t border-black/10 text-[11px] font-bold text-rose-700 leading-relaxed"></div>
       </div>
 
       <!-- รายละเอียดเหตุการณ์ไม่ปกติ (ถ้ามี) -->
@@ -1428,6 +1429,27 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr) {
     statusText.textContent = 'พบเหตุการณ์ไม่ปกติ';
     document.getElementById('sumModalAbnormalDetailBox').classList.remove('hidden');
     document.getElementById('sumModalAbnormalDetailText').textContent = payload.abnormalDetails || '-';
+  }
+
+  // แสดงข้อมูลการส่งรายงานล่าช้า (ถ้ามี) ในกรอบผลการลาดตระเวน
+  const lateInfoEl = document.getElementById('sumModalLateInfo');
+  if (lateInfoEl) {
+    if (isTrue(payload.isLate)) {
+      const m = parseInt(payload.lateMinutes) || 0;
+      const hrs = Math.floor(m / 60);
+      const mins = m % 60;
+      let durText = '';
+      if (hrs > 0 && mins > 0) durText = `${hrs} ชั่วโมง ${mins} นาที`;
+      else if (hrs > 0) durText = `${hrs} ชั่วโมง`;
+      else if (mins > 0) durText = `${mins} นาที`;
+
+      const reasonText = payload.lateReason ? `เนื่องจาก ${payload.lateReason}` : '';
+      lateInfoEl.innerHTML = `<i data-lucide="clock-alert" class="w-3.5 h-3.5 inline mr-1 -mt-0.5 text-rose-600"></i>ส่งรายงานล่าช้า ${durText} ${reasonText}`.trim();
+      lateInfoEl.classList.remove('hidden');
+    } else {
+      lateInfoEl.classList.add('hidden');
+      lateInfoEl.innerHTML = '';
+    }
   }
 
   // แสดงผลสรุปจุดตรวจ
@@ -2804,6 +2826,7 @@ function openLateReasonModal(logId) {
           </td>
           <td class="p-3">
             <p class="font-bold text-slate-800 truncate leading-tight">${l.officerName}</p>
+            <p class="text-[10px] text-blue-600 font-mono font-bold leading-tight mt-0.5">รหัส: ${String(l.cardId || '-').replace(/^'/, '').trim()}</p>
             <p class="text-[10px] text-slate-400 font-medium truncate">${l.officerPosition || '-'}</p>
           </td>
           <td class="p-3 text-center whitespace-nowrap">
@@ -3541,7 +3564,7 @@ function populatePatrolYearFilters() {
 // ปรับปรุง: คำนวณความสูงแถวจริง (ไม่คำนวณเกินจริง จัดหน้าเต็มพอดีสวยงาม)
 // ========================================================
 function estimateLogRowHeight(l) {
-  let h = 36; // ความสูงมาตรฐานของแถว
+  let h = 42; // ความสูงมาตรฐานของแถว
 
   // 1. ความสูงจากรูปภาพ (ภาพย่อขนาด 28px)
   const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
@@ -3678,7 +3701,11 @@ function splitLogsIntoSafePages(logsList) {
             <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
             <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 3px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
             <td style="text-align: center; vertical-align: middle; padding: 3px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
-            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 13px;"><b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 9px;">${l.officerPosition || '-'}</span></td>
+            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 12.5px;">
+              <b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b>
+              <span style="color: #0369a1; font-size: 8.5px; font-family: monospace; font-weight: bold; display: block;">รหัส: ${String(l.cardId || '-').replace(/^'/, '').trim()}</span>
+              <span style="color: #64748b; font-size: 8.5px;">${l.officerPosition || '-'}</span>
+            </td>
           </tr>`;
       });
 
@@ -3703,7 +3730,7 @@ function splitLogsIntoSafePages(logsList) {
                 <th style="width: 6%; padding: 2px; vertical-align: middle;">ผลตรวจ</th>
                 <th style="width: 11%; padding: 3px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
                 <th style="width: 8.5%; padding: 3px 2px; vertical-align: middle;">รูปหลักฐาน</th>
-                <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle;">ผู้ตรวจ / ตำแหน่ง</th>
+                <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle;">ผู้ตรวจ / รหัส / ตำแหน่ง</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -3896,7 +3923,7 @@ async function exportPatrolExcelReport() {
     titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
     wsReport.getRow(1).height = 36;
 
-    const headers = ['ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ', 'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / ตำแหน่ง', 'สังกัด/หน่วยงาน'];
+    const headers = ['ลำดับ', 'วัน-เวลาบันทึก', 'รอบการตรวจ', 'พื้นที่ลาดตระเวน / จุดตรวจ', 'ผลตรวจ', 'รายละเอียดไม่ปกติ', 'รูปหลักฐาน', 'ผู้ตรวจ / รหัส / ตำแหน่ง', 'สังกัด/หน่วยงาน'];
     const headerRow = wsReport.getRow(2);
     headerRow.values = headers;
     headerRow.height = 26;
@@ -3923,8 +3950,12 @@ async function exportPatrolExcelReport() {
       const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
       const cleanAreaText = formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, false);
 
-      row.height = urls.length > 0 ? 52 : 28;
-      const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
+      //row.height = urls.length > 0 ? 52 : 28;
+      //const officerDesc = `${l.officerName || '-'}\n(${l.officerPosition || '-'})`;
+
+      const cleanCardId = String(l.cardId || '-').replace(/^'/, '').trim();
+      row.height = urls.length > 0 ? 54 : 42; // เพิ่มความสูงแถวที่ไม่มีรูปเป็น 42 เพื่อไม่ให้บังบรรทัดที่ 3
+      const officerDesc = `${l.officerName || '-'}\nรหัส: ${cleanCardId}\n(${l.officerPosition || '-'})`;
 
       row.values = [
         idx + 1, // ลำดับที่
@@ -4701,7 +4732,11 @@ async function executeNativePrint() {
             <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
             <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 3px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
             <td style="text-align: center; vertical-align: middle; padding: 3px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
-            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 13px;"><b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b><span style="color: #64748b; font-size: 9px;">${l.officerPosition || '-'}</span></td>
+            <td style="text-align: left; vertical-align: middle; padding: 3px 4px; line-height: 12.5px;">
+              <b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b>
+              <span style="color: #0369a1; font-size: 8.5px; font-family: monospace; font-weight: bold; display: block;">รหัส: ${String(l.cardId || '-').replace(/^'/, '').trim()}</span>
+              <span style="color: #64748b; font-size: 8.5px;">${l.officerPosition || '-'}</span>
+            </td>
           </tr>`;
       });
 
@@ -4725,7 +4760,7 @@ async function executeNativePrint() {
                   <th style="width: 6%; padding: 2px; vertical-align: middle; background-color: #f1f5f9 !important;">ผลตรวจ</th>
                   <th style="width: 11%; padding: 3px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">รายละเอียดไม่ปกติ</th>
                   <th style="width: 8.5%; padding: 3px 2px; vertical-align: middle; background-color: #f1f5f9 !important;">รูปหลักฐาน</th>
-                  <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">ผู้ตรวจ / ตำแหน่ง</th>
+                  <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle; background-color: #f1f5f9 !important;">ผู้ตรวจ / รหัส / ตำแหน่ง</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
