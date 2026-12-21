@@ -1198,75 +1198,164 @@ function formatDurationMinutes(mins) {
   return `${rem} นาที`;
 }
 
-// ตรวจสอบว่ารอบที่เลือกอยู่ส่งล่าช้าหรือไม่ (เฉพาะตอนสร้างรายการใหม่)
-function checkSelectedRoundLateStatus() {
-  const box = document.getElementById('boxLateReportReason');
-  const infoLbl = document.getElementById('lblLateDeadlineInfo');
-  if (!box) return;
-
-  // ถ้าเป็นการแก้ไขรายงานเดิม ให้ยึดสถานะล่าช้าเดิมจากประวัติ ไม่คำนวณใหม่ทับ
-  if (editingLogItem) {
-    const wasLate = isTrue(editingLogItem.isLate);
-    currentRoundLateCheck = { isLate: wasLate, lateMinutes: parseInt(editingLogItem.lateMinutes) || 0, deadlineStr: '' };
-    if (wasLate) {
-      box.classList.remove('hidden');
-      infoLbl.textContent = `รายงานนี้ถูกบันทึกว่าส่งล่าช้า (${formatDurationMinutes(editingLogItem.lateMinutes)})`;
-    } else {
-      box.classList.add('hidden');
-    }
-    return;
+// แปลงข้อความ timestamp จากประวัติให้เป็น Date Object ที่แม่นยำ
+function parsePatrolTimestampToDate(tsStr) {
+  if (!tsStr) return new Date();
+  const str = String(tsStr).trim();
+  const mIso = str.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (mIso) {
+    let yr = parseInt(mIso[1]); if (yr > 2400) yr -= 543;
+    return new Date(yr, parseInt(mIso[2]) - 1, parseInt(mIso[3]), parseInt(mIso[4] || 0), parseInt(mIso[5] || 0), parseInt(mIso[6] || 0));
   }
+  const mDmy = str.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (mDmy) {
+    let yr = parseInt(mDmy[3]); if (yr > 2400) yr -= 543;
+    return new Date(yr, parseInt(mDmy[2]) - 1, parseInt(mDmy[1]), parseInt(mDmy[4] || 0), parseInt(mDmy[5] || 0), parseInt(mDmy[6] || 0));
+  }
+  const d = new Date(str.replace(/-/g, '/'));
+  return isNaN(d.getTime()) ? new Date() : d;
+}
 
-  const sel = document.getElementById('selectPatrolRound');
-  const selectedOpt = sel?.selectedOptions[0];
-  const roundId = selectedOpt?.dataset?.roundId;
-  const round = (patrolData.rounds || []).find(r => String(r.id) === String(roundId));
-
-  // หากไม่พบรอบ หรือไม่ได้เปิดตรวจล่าช้า (lateLimitMinutes ว่างหรือ < 0)
+// ฟังก์ชันกลาง: คำนวณวัน-เวลาเริ่มต้น/สิ้นสุด และกำหนดส่งของรอบเทียบกับเวลาอ้างอิง (refDate)
+function calculateLateStatusForRound(round, refDate = new Date()) {
   if (!round || round.lateLimitMinutes === '' || round.lateLimitMinutes === undefined || round.lateLimitMinutes === null || parseInt(round.lateLimitMinutes) < 0) {
-    currentRoundLateCheck = { isLate: false, lateMinutes: 0, deadlineStr: '' };
-    box.classList.add('hidden');
-    return;
+    return { isLate: false, lateMinutes: 0, deadlineStr: '' };
   }
 
   const { start, end } = parseRoundTimes(round);
-  if (!start || !end) {
-    currentRoundLateCheck = { isLate: false, lateMinutes: 0, deadlineStr: '' };
-    box.classList.add('hidden');
-    return;
-  }
+  if (!start || !end) return { isLate: false, lateMinutes: 0, deadlineStr: '' };
 
   const [sH, sM] = start.split(':').map(Number);
   const [eH, eM] = end.split(':').map(Number);
   const limitMins = parseInt(round.lateLimitMinutes) || 0;
 
-  const now = new Date();
-  const nowH = now.getHours();
+  const refH = refDate.getHours();
   const startTotal = sH * 60 + sM;
   const endTotal = eH * 60 + eM;
 
-  // คำนวณวัน-เวลาสิ้นสุดรอบอย่างถูกต้อง (รองรับรอบดึกและข้ามเที่ยงคืน)
-  const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), eH, eM, 0);
+  const endDate = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate(), eH, eM, 0);
   if (endTotal < startTotal) {
-    // รอบคร่อมเที่ยงคืน เช่น 22:00 - 02:00
-    if (nowH >= sH - 2) endDate.setDate(endDate.getDate() + 1);
-  } else if (sH >= 18 && nowH < 5) {
-    // รอบค่ำ เช่น 21:00 - 23:00 แต่มารายงานหลังเที่ยงคืน (00:00-04:59) -> เป็นรอบของเมื่อวาน
+    // รอบคร่อมเที่ยงคืน (เช่น 22:00 - 02:00)
+    if (refH >= sH - 2) endDate.setDate(endDate.getDate() + 1);
+  } else if (sH >= 18 && refH < 5) {
+    // รอบค่ำที่รายงานหลังเที่ยงคืน (00:00 - 04:59) -> เป็นรอบของเมื่อวาน
     endDate.setDate(endDate.getDate() - 1);
   }
 
   const deadlineDate = new Date(endDate.getTime() + (limitMins * 60000));
-  const diffMs = now.getTime() - deadlineDate.getTime();
+  const diffMs = refDate.getTime() - deadlineDate.getTime();
   const pad = (n) => String(n).padStart(2, '0');
   const deadlineStr = `${pad(deadlineDate.getHours())}.${pad(deadlineDate.getMinutes())} น.`;
 
   if (diffMs > 0) {
-    const lateMins = Math.ceil(diffMs / 60000);
-    currentRoundLateCheck = { isLate: true, lateMinutes: lateMins, deadlineStr };
+    return { isLate: true, lateMinutes: Math.ceil(diffMs / 60000), deadlineStr };
+  }
+  return { isLate: false, lateMinutes: 0, deadlineStr };
+}
+
+    // Smart Auto-Select Round: เลือกรอบที่ตรงกับเวลาปัจจุบันให้อัตโนมัติ (เมื่อเปิดฟอร์มใหม่)
+function findSmartDefaultRoundId(roundsList) {
+  if (!roundsList || roundsList.length === 0) return null;
+  const now = new Date();
+  const nowMs = now.getTime();
+  const nowH = now.getHours();
+
+  const getRoundWindow = (r) => {
+    const { start, end } = parseRoundTimes(r);
+    if (!start || !end) return null;
+    const [sH, sM] = start.split(':').map(Number);
+    const [eH, eM] = end.split(':').map(Number);
+    const sDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), sH, sM, 0);
+    const eDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), eH, eM, 0);
+
+    if (eH * 60 + eM < sH * 60 + sM) {
+      if (nowH < eH + 4) sDate.setDate(sDate.getDate() - 1);
+      else eDate.setDate(eDate.getDate() + 1);
+    } else if (sH >= 18 && nowH < 5) {
+      sDate.setDate(sDate.getDate() - 1);
+      eDate.setDate(eDate.getDate() - 1);
+    }
+
+    const limitMins = (r.lateLimitMinutes !== '' && r.lateLimitMinutes !== undefined && r.lateLimitMinutes !== null && parseInt(r.lateLimitMinutes) >= 0)
+      ? parseInt(r.lateLimitMinutes) : 90;
+    const graceDate = new Date(eDate.getTime() + (limitMins * 60000));
+    return { id: r.id, sMs: sDate.getTime(), eMs: eDate.getTime(), gMs: graceDate.getTime() };
+  };
+
+  const windows = roundsList.map(r => getRoundWindow(r)).filter(Boolean);
+
+  // 1. อยู่ในช่วงเวลาของรอบนั้นพอดี (startTime <= now <= endTime)
+  const activeMatches = windows.filter(w => nowMs >= w.sMs && nowMs <= w.eMs);
+  if (activeMatches.length > 0) {
+    // ถ้าเวลาทับซ้อนรอยต่อรอบ ให้เลือกรอบที่เริ่มล่าสุด
+    activeMatches.sort((a, b) => b.sMs - a.sMs);
+    return activeMatches[0].id;
+  }
+
+  // 2. อยู่ในช่วงผ่อนผันของรอบที่เพิ่งจบไป (endTime < now <= deadline)
+  const graceMatches = windows.filter(w => nowMs > w.eMs && nowMs <= w.gMs);
+  if (graceMatches.length > 0) {
+    graceMatches.sort((a, b) => b.eMs - a.eMs);
+    return graceMatches[0].id;
+  }
+
+  // 3. นอกช่วงเวลาทั้งหมด: เลือกรอบที่เพิ่งสิ้นสุดไปล่าสุดภายใน 6 ชั่วโมง
+  const pastMatches = windows.filter(w => nowMs > w.eMs && (nowMs - w.eMs) <= (6 * 3600000));
+  if (pastMatches.length > 0) {
+    pastMatches.sort((a, b) => b.eMs - a.eMs);
+    return pastMatches[0].id;
+  }
+
+  return roundsList[0].id;
+}
+
+    // ตรวจสอบสถานะล่าช้า (รองรับทั้งสร้างใหม่ และ แนวทางที่ A ตอนแก้ไขรอบ)
+function checkSelectedRoundLateStatus() {
+  const box = document.getElementById('boxLateReportReason');
+  const infoLbl = document.getElementById('lblLateDeadlineInfo');
+  if (!box) return;
+
+  const sel = document.getElementById('selectPatrolRound');
+  const selectedOpt = sel?.selectedOptions[0];
+  const selectedValue = sel?.value || '';
+  const roundId = selectedOpt?.dataset?.roundId;
+  const round = (patrolData.rounds || []).find(r => String(r.id) === String(roundId));
+
+  // กรณีแก้ไขรายการเดิม (แนวทางที่ A)
+  if (editingLogItem) {
+    const isSameRound = (selectedValue === editingLogItem.roundName);
+    if (isSameRound) {
+      // ยังไม่ได้เปลี่ยนรอบ: คงสถานะและเวลาล่าช้าเดิมไว้
+      const wasLate = isTrue(editingLogItem.isLate);
+      currentRoundLateCheck = { isLate: wasLate, lateMinutes: parseInt(editingLogItem.lateMinutes) || 0, deadlineStr: '' };
+      if (wasLate) {
+        box.classList.remove('hidden');
+        infoLbl.textContent = `รายงานนี้ถูกบันทึกว่าส่งล่าช้า (${formatDurationMinutes(editingLogItem.lateMinutes)})`;
+      } else {
+        box.classList.add('hidden');
+      }
+    } else {
+      // มีการเปลี่ยนเป็นรอบอื่น: คำนวณใหม่โดยอิงจาก "เวลาที่ส่งรายงานครั้งแรก (timestamp)"
+      const originalSubmitDate = parsePatrolTimestampToDate(editingLogItem.timestamp);
+      const result = calculateLateStatusForRound(round, originalSubmitDate);
+      currentRoundLateCheck = result;
+      if (result.isLate) {
+        box.classList.remove('hidden');
+        infoLbl.textContent = `เปลี่ยนเป็นรอบนี้: เวลาที่ส่งครั้งแรก (${editingLogItem.timestamp}) เกินกำหนด ${result.deadlineStr} (ล่าช้า ${formatDurationMinutes(result.lateMinutes)})`;
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+    return;
+  }
+
+  // กรณีสร้างรายงานใหม่: เทียบกับเวลาปัจจุบัน
+  const result = calculateLateStatusForRound(round, new Date());
+  currentRoundLateCheck = result;
+  if (result.isLate) {
     box.classList.remove('hidden');
-    infoLbl.textContent = `กำหนดส่งไม่เกิน ${deadlineStr} (เลยกำหนดมาแล้ว ${formatDurationMinutes(lateMins)})`;
+    infoLbl.textContent = `กำหนดส่งไม่เกิน ${result.deadlineStr} (เลยกำหนดมาแล้ว ${formatDurationMinutes(result.lateMinutes)})`;
   } else {
-    currentRoundLateCheck = { isLate: false, lateMinutes: 0, deadlineStr };
     box.classList.add('hidden');
   }
 }
@@ -2040,22 +2129,36 @@ function toggleCheckpointStatus(cb) {
   const activeRounds = (patrolData.rounds || []).filter(r => r.status === 'active' || isTrue(r.status));
   let roundsToShow = [...activeRounds];
   if (existingLog && existingLog.roundName) {
-    const oldRound = (patrolData.rounds || []).find(r => existingLog.roundName.includes(r.roundName));
+    const oldRound = (patrolData.rounds || []).find(r =>
+      `${r.roundName} (${r.timeRange})` === existingLog.roundName ||
+      existingLog.roundName.startsWith(r.roundName + ' ') ||
+      existingLog.roundName === r.roundName
+    );
     if (oldRound && !roundsToShow.some(r => String(r.id) === String(oldRound.id))) {
       roundsToShow.push(oldRound);
     }
   }
   roundsToShow.sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
 
+  // ถ้ารายงานใหม่ ให้ Smart Auto-Select รอบที่ตรงกับเวลาปัจจุบันให้อัตโนมัติ
+  const smartRoundId = !existingLog ? findSmartDefaultRoundId(roundsToShow) : null;
+
   const roundSelect = document.getElementById('selectPatrolRound');
-  roundSelect.innerHTML = roundsToShow.map(r => `
-    <option value="${r.roundName} (${r.timeRange})" data-round-id="${r.id}" ${existingLog && existingLog.roundName.includes(r.roundName) ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>
-  `).join('');
+  roundSelect.innerHTML = roundsToShow.map(r => {
+    const fullVal = `${r.roundName} (${r.timeRange})`;
+    const isSelected = existingLog
+      ? (fullVal === existingLog.roundName || existingLog.roundName.startsWith(r.roundName + ' ') || existingLog.roundName === r.roundName)
+      : (String(r.id) === String(smartRoundId));
+    return `<option value="${fullVal}" data-round-id="${r.id}" ${isSelected ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>`;
+  }).join('');
 
   document.getElementById('txtLateReason').value = existingLog ? (existingLog.lateReason || '') : '';
   checkSelectedRoundLateStatus();
   if (formLateCheckTimer) clearInterval(formLateCheckTimer);
-  formLateCheckTimer = setInterval(checkSelectedRoundLateStatus, 15000);
+  // ตรวจจับเวลาอัตโนมัติเฉพาะตอนสร้างรายการใหม่ (ตอนแก้ไขยึดเวลาส่งครั้งแรกเป็นหลัก)
+  if (!existingLog) {
+    formLateCheckTimer = setInterval(checkSelectedRoundLateStatus, 15000);
+  }
 
   // ฟังก์ชัน Clean ID ตัด single quote และ space
   const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
