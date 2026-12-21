@@ -1490,30 +1490,42 @@ function formatPatrolDetailsSummary(detailsJson, fallbackAreas = '', isHtml = tr
     }
 
     // ฟังก์ชันแสดงหน้าสรุปการทำรายการสำหรับแคปหน้าจอ
-function showPatrolSuccessSummaryModal(payload, recordId, timestampStr) {
-  const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(payload.formId));
+let isSummaryOpenedFromHistory = false;
+
+// ฟังก์ชันเปิดหน้าสรุปผลย้อนหลังจากหน้าประวัติของเจ้าหน้าที่
+function reopenPatrolSummaryModal(logId) {
+  const log = findPatrolLogById(logId);
+  if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
+
+  isSummaryOpenedFromHistory = true;
+  const photos = getLogImages(log);
+  showPatrolSuccessSummaryModal(log, log.id, log.timestamp, photos);
+}
+
+function showPatrolSuccessSummaryModal(payload, recordId, timestampStr, customPhotos = null) {
+  const form = (patrolData.forms || []).find(f => parseInt(f.id) === parseInt(payload.formId));
   const isNorm = payload.overallStatus === 'NORMAL';
 
-  document.getElementById('sumModalFormName').textContent = form ? form.formName : 'แบบฟอร์มตรวจความปลอดภัย';
-  document.getElementById('sumModalOfficerName').textContent = payload.officerName;
+  document.getElementById('sumModalFormName').textContent = form ? form.formName : (payload.formName || 'แบบฟอร์มตรวจความปลอดภัย');
+  document.getElementById('sumModalOfficerName').textContent = payload.officerName || '-';
   document.getElementById('sumModalOfficerPos').textContent = payload.officerPosition || '-';
-  document.getElementById('sumModalOfficerCard').textContent = payload.cardId;
-  document.getElementById('sumModalRound').textContent = payload.roundName;
-  document.getElementById('sumModalTime').textContent = timestampStr;
+  document.getElementById('sumModalOfficerCard').textContent = String(payload.cardId || '-').replace(/^'/, '').trim();
+  document.getElementById('sumModalRound').textContent = payload.roundName || '-';
+  document.getElementById('sumModalTime').textContent = timestampStr || payload.timestamp || '-';
 
   const statusBox = document.getElementById('sumModalStatusBox');
   const statusIcon = document.getElementById('sumModalStatusIcon');
   const statusText = document.getElementById('sumModalStatusText');
 
   if (isNorm) {
-    statusBox.className = 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800';
-    statusIcon.className = 'w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm';
+    statusBox.className = 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 flex flex-col gap-2';
+    statusIcon.className = 'w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0';
     statusIcon.innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i>';
     statusText.textContent = 'เหตุการณ์ปกติ (100% เรียบร้อย)';
     document.getElementById('sumModalAbnormalDetailBox').classList.add('hidden');
   } else {
-    statusBox.className = 'p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900';
-    statusIcon.className = 'w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm';
+    statusBox.className = 'p-3.5 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 flex flex-col gap-2';
+    statusIcon.className = 'w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0';
     statusIcon.innerHTML = '<i data-lucide="alert-triangle" class="w-5 h-5"></i>';
     statusText.textContent = 'พบเหตุการณ์ไม่ปกติ';
     document.getElementById('sumModalAbnormalDetailBox').classList.remove('hidden');
@@ -1541,18 +1553,18 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr) {
     }
   }
 
-  // แสดงผลสรุปจุดตรวจ
-  document.getElementById('sumModalAreasText').innerHTML = formatPatrolDetailsSummary(JSON.stringify(payload.details || {}), payload.inspectedAreas, true);
+  // รองรับทั้ง detailsJson (เมื่อเปิดจากประวัติ) และ details object (เมื่อเพิ่งกดส่งใหม่)
+  const detailsData = payload.detailsJson || JSON.stringify(payload.details || {});
+  document.getElementById('sumModalAreasText').innerHTML = formatPatrolDetailsSummary(detailsData, payload.inspectedAreas, true);
 
-  // แสดงรูปภาพตัวอย่าง
   const photoContainer = document.getElementById('sumModalPhotoList');
   photoContainer.innerHTML = '';
-  const photos = selectedFormPhotos || [];
+  const photos = customPhotos !== null ? customPhotos : (selectedFormPhotos || []);
   document.getElementById('sumModalPhotoCount').textContent = `${photos.length} รูป`;
 
-  photos.forEach((src, idx) => {
+  photos.forEach(src => {
     const img = document.createElement('img');
-    img.src = src;
+    img.src = (src && src.startsWith('data:image')) ? src : getPatrolThumbUrl(src, 200);
     img.className = 'w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 shadow-sm';
     photoContainer.appendChild(img);
   });
@@ -1563,8 +1575,14 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr) {
 
 function closeSuccessSummaryModal() {
   closeModal('modalPatrolSuccessSummary');
-  backToPreviousOrigin();
+  if (isSummaryOpenedFromHistory) {
+    isSummaryOpenedFromHistory = false; // ปิดแล้วอยู่ที่หน้าประวัติเดิม ไม่ต้องรีโหลด
+  } else {
+    backToPreviousOrigin();
+  }
 }
+
+
 
     async function patrolApi(action, data = {}) {
       const res = await fetch(GAS_URL, {
@@ -1981,11 +1999,12 @@ async function filterStaffLogs() {
             <p class="text-[10px] text-slate-400 font-mono mt-1">ส่งเมื่อ: ${l.timestamp}</p>
           </div>
 
-          <!-- แถวล่าง: ปุ่มการจัดการ -->
-          <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-200/60">
-            ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}")' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length} รูป</button>` : ''}
-            <button onclick="openFullEditForm(${l.id}, 'staff')" class="px-3 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข</button>
-            <button onclick="deletePatrolLogItem(${l.id})" class="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ</button>
+          <!-- แถวล่าง: ปุ่มการจัดการ (เพิ่มปุ่ม "สรุปผล" สำหรับเปิดแคปหน้าจอซ้ำ) -->
+          <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200/60">
+            ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length} รูป</button>` : ''}
+            <button onclick="reopenPatrolSummaryModal(${l.id})" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold text-xs transition flex items-center gap-1" title="เปิดหน้าสรุปผลเพื่อแคปหน้าจอ"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> สรุปผล</button>
+            <button onclick="openFullEditForm(${l.id}, 'staff')" class="px-2.5 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข</button>
+            <button onclick="deletePatrolLogItem(${l.id})" class="px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ</button>
           </div>
         </div>`;
       }).join('');
@@ -2616,6 +2635,7 @@ function toggleCheckpointStatus(cb) {
   currentMonthRawLogs.unshift(newRecord);
   currentStaffFilteredLogs.unshift(newRecord);
 
+  isSummaryOpenedFromHistory = false;
   showPatrolSuccessSummaryModal(payload, tempId, nowStr);
 
   backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
