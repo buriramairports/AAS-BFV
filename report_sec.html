@@ -541,6 +541,7 @@
               <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200"><b class="text-xs leading-none">✓</b> ปกติ</span>
               <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200"><b class="text-xs leading-none">!</b> ผิดปกติ/ไม่ครบ</span>
               <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200"><span>⏰</span> ส่งล่าช้า</span>
+              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200"><span class="px-1 rounded bg-indigo-600 text-white text-[9px] font-black leading-tight">2</span> ส่งหลายครั้ง</span>
               <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200"><b class="text-xs leading-none">✗</b> ขาดส่ง</span>
               <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200"><b class="text-xs leading-none">-</b> ยังไม่ถึงเวลา</span>
             </div>
@@ -5956,6 +5957,8 @@ function renderMatrixView() {
           }
 
           const logIds = (isParentAgg ? res.logs : res.matched.map(m => m.log)).map(x => x.id);
+          const subCount = isParentAgg ? res.logs.length : res.count;
+
           let iconHtml = `<span class="text-emerald-600 font-black text-xs">✓</span>`;
           let bgCls = 'bg-emerald-50/60 hover:bg-emerald-100';
 
@@ -5970,8 +5973,14 @@ function renderMatrixView() {
             bgCls = 'bg-rose-50 hover:bg-rose-100';
           }
 
+          // เพิ่มป้ายตัวเลขกำกับเมื่อมีการส่งมากกว่า 1 ครั้งในช่องเดียวกัน
+          const multiBadge = subCount > 1
+            ? `<span class="ml-0.5 px-1 rounded bg-indigo-600 text-white text-[8px] font-black leading-tight shadow-sm">${subCount}</span>`
+            : '';
+          const multiRing = subCount > 1 ? 'ring-1 ring-inset ring-indigo-300' : '';
+
           const safeTitle = `${titlePrefix} • วันที่ ${d} (${round.roundName})`.replace(/'/g, '');
-          return `<td onclick='openMatrixCellLogsModal(${JSON.stringify(logIds)}, "${safeTitle}", ${d})' class="p-1 text-center border-r border-slate-100 cursor-pointer transition ${bgCls}" title="คลิกดูผู้ส่งรายงาน">${iconHtml}</td>`;
+          return `<td onclick='openMatrixCellLogsModal(${JSON.stringify(logIds)}, "${safeTitle}", ${d})' class="p-1 text-center border-r border-slate-100 cursor-pointer transition ${bgCls} ${multiRing}" title="คลิกดูผู้ส่งรายงาน (ส่ง ${subCount} ครั้ง)"><div class="inline-flex items-center justify-center">${iconHtml}${multiBadge}</div></td>`;
         };
 
         const renderMonthRow = (name, isParent, isChild, parentArea, children, evalFn) => {
@@ -6403,31 +6412,61 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
   const now = new Date();
 
   const pages = [];
-
-  // CSS ตีเส้นตารางแนวนอน-แนวตั้งทับ Tailwind Preflight
   const tblStyle = `<style>.mtx-exp-tbl{width:100%;border-collapse:collapse;}.mtx-exp-tbl th,.mtx-exp-tbl td{border:1px solid #cbd5e1 !important;}.mtx-exp-tbl thead th{border-bottom:2px solid #64748b !important;background-color:#f1f5f9 !important;}</style>`;
 
   const makeHeader = (title, sub, contFromPage = 0) => `
     ${tblStyle}
-    <div style="text-align: center; margin-bottom: 6px; border-bottom: 2px solid #0284c7; padding-bottom: 4px;">
-      <h2 style="margin: 0; font-size: 14.5px; font-weight: bold; color: #0369a1; line-height: 1.3;">
-        ${title} ${contFromPage > 0 ? `<span style="color:#64748b; font-size:12px;">(ต่อจากหน้า ${contFromPage})</span>` : ''}
+    <div style="text-align: center; margin-bottom: 5px; border-bottom: 2px solid #0284c7; padding-bottom: 3px;">
+      <h2 style="margin: 0; font-size: 14px; font-weight: bold; color: #0369a1; line-height: 1.25;">
+        ${title} ${contFromPage > 0 ? `<span style="color:#64748b; font-size:11.5px;">(ต่อจากหน้า ${contFromPage})</span>` : ''}
       </h2>
-      <p style="margin: 2px 0 0 0; font-size: 10px; font-weight: bold; color: #475569;">${sub}</p>
+      <p style="margin: 1px 0 0 0; font-size: 9.5px; font-weight: bold; color: #475569;">${sub}</p>
     </div>`;
 
-  // -------- LAYER 1: ภาพรวมรายปี (12 เดือน) --------
+  // ฟังก์ชันช่วยแบ่งหน้าแบบแพ็กแน่น (แชร์ใช้ได้ทั้งชั้น 1, 2, 3)
+  const paginateRowObjects = (rowObjects, maxH, buildPageHtmlFn) => {
+    let curRows = [], curH = 0, isFirst = true, prevPageNo = 0;
+    const flush = () => {
+      if (curRows.length === 0) return;
+      const contPage = isFirst ? 0 : prevPageNo;
+      pages.push(buildPageHtmlFn(curRows.join(''), contPage));
+      prevPageNo = pages.length;
+      isFirst = false;
+      curRows = []; curH = 0;
+    };
+
+    rowObjects.forEach((ro, idx2) => {
+      if (curRows.length > 0 && curH + ro.h > maxH) {
+        flush();
+        if (!ro.isFormHeader && ro.formBannerHtml) {
+          curRows.push(ro.formBannerHtml);
+          curH += (ro.bannerH || 17);
+        }
+      }
+      if (ro.isFormHeader && idx2 + 1 < rowObjects.length && curRows.length > 0 && (curH + ro.h + rowObjects[idx2 + 1].h > maxH)) {
+        flush();
+      }
+      curRows.push(ro.html);
+      curH += ro.h;
+    });
+    flush();
+  };
+
+  // -------- LAYER 1: ภาพรวมรายปี (12 เดือน — แพ็กทุกฟอร์มต่อกันเพื่อลดหน้าว่าง) --------
   if (scope === 'all' || matrixState.level === 'year') {
     const logsY = matrixState.yearCache[matrixState.year] || [];
     const { idx, minDateKey } = indexLogsForMatrix(logsY, allRounds);
     const roundsToEval = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
     const minMonthKey = minDateKey ? minDateKey.substring(0, 7) : `${matrixState.year}-12`;
 
+    const yearRowObjects = [];
     visibleForms.forEach(form => {
       const formItems = buildFormRowHierarchy(form.id);
       if (formItems.length === 0) return;
 
-      const rowObjects = [];
+      const formBannerHtml = `<tr style="background:#e2e8f0;"><td colspan="14" style="padding:3px 6px; font-weight:bold; font-size:9px; background:#e2e8f0;">${form.formName}</td></tr>`;
+      yearRowObjects.push({ h: 18, bannerH: 18, isFormHeader: true, formBannerHtml, html: formBannerHtml });
+
       const pushYRowObj = (name, isParent, isChild, evalFn) => {
         let yrDone = 0, yrDue = 0, mCells = '';
         for (let m = 1; m <= 12; m++) {
@@ -6454,13 +6493,13 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
           yrDone += mDone; yrDue += mDue;
           const pct = mDue > 0 ? Math.round((mDone / mDue) * 100) : 0;
           const clr = mDue === 0 ? '#64748b' : (pct === 100 ? '#15803d' : (pct >= 70 ? '#b45309' : '#b91c1c'));
-          mCells += `<td style="text-align:center; color:${clr}; font-weight:bold; font-size:9px; padding:2px 2px;">${pct}%<br><span style="font-weight:normal; font-size:8px;">(${mDone}/${mDue})</span></td>`;
+          mCells += `<td style="text-align:center; color:${clr}; font-weight:bold; font-size:8.5px; padding:2px 2px;">${pct}%<br><span style="font-weight:normal; font-size:7.5px;">(${mDone}/${mDue})</span></td>`;
         }
         const yrPct = yrDue > 0 ? Math.round((yrDone / yrDue) * 100) : 0;
         const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
-        rowObjects.push({
-          h: 25,
-          html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 5px; font-size:9px;">${label}</td>${mCells}<td style="text-align:center; font-weight:bold; font-size:9px;">${yrPct}%<br><span style="font-weight:normal; font-size:8px;">(${yrDone}/${yrDue})</span></td></tr>`
+        yearRowObjects.push({
+          h: 24, bannerH: 18, isFormHeader: false, formBannerHtml,
+          html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 5px; font-size:8.5px;">${label}</td>${mCells}<td style="text-align:center; font-weight:bold; font-size:8.5px;">${yrPct}%<br><span style="font-weight:normal; font-size:7.5px;">(${yrDone}/${yrDue})</span></td></tr>`
         });
       };
 
@@ -6471,31 +6510,17 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
           it.children.forEach(c => pushYRowObj(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
         }
       });
-
-      let curRows = [], curH = 0, firstPageOfForm = true, prevPageNo = 0;
-      const flushYPage = () => {
-        if (curRows.length === 0) return;
-        const contPage = firstPageOfForm ? 0 : prevPageNo;
-        pages.push(`
-          ${makeHeader(`ชั้นที่ 1: สรุปความครบถ้วนภาพรวมรายปี พ.ศ. ${yThai} (${form.formName})`, `แสดงอัตราการส่งรายงานรายเดือน มกราคม – ธันวาคม`, contPage)}
-          <table class="mtx-exp-tbl" style="font-size:9.5px;">
-            <thead><tr><th style="padding:4px; text-align:left; width:24%;">จุดตรวจ / พื้นที่</th>${MATRIX_SHORT_MONTHS.map(m => `<th style="padding:4px; text-align:center;">${m}</th>`).join('')}<th style="padding:4px; text-align:center;">รวมปี</th></tr></thead>
-            <tbody>${curRows.join('')}</tbody>
-          </table>`);
-        prevPageNo = pages.length;
-        firstPageOfForm = false;
-        curRows = []; curH = 0;
-      };
-
-      rowObjects.forEach(ro => {
-        if (curRows.length > 0 && curH + ro.h > 615) flushYPage();
-        curRows.push(ro.html); curH += ro.h;
-      });
-      flushYPage();
     });
+
+    paginateRowObjects(yearRowObjects, 625, (rowsHtml, contPage) => `
+      ${makeHeader(`ชั้นที่ 1: สรุปความครบถ้วนภาพรวมรายปี พ.ศ. ${yThai}`, `แสดงอัตราการส่งรายงานรายเดือน มกราคม – ธันวาคม`, contPage)}
+      <table class="mtx-exp-tbl" style="font-size:9px;">
+        <thead><tr><th style="padding:4px; text-align:left; width:24%;">จุดตรวจ / พื้นที่</th>${MATRIX_SHORT_MONTHS.map(m => `<th style="padding:4px; text-align:center;">${m}</th>`).join('')}<th style="padding:4px; text-align:center;">รวมปี</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`);
   }
 
-  // -------- LAYER 2: รายเดือน (ปฏิทิน 1-31 แยกตามรอบ) --------
+  // -------- LAYER 2: รายเดือน (ปฏิทิน 1-31 แยกตามรอบ — ปรับกระชับให้รอบละ 1 หน้าพอดี) --------
   if (scope === 'all' || matrixState.level === 'month') {
     const logsM = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
     const { idx } = indexLogsForMatrix(logsM, allRounds);
@@ -6503,7 +6528,7 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
     const roundsToShow = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
 
     let dHeads = '';
-    for (let d = 1; d <= daysInMonth; d++) dHeads += `<th style="padding:2px 1px; text-align:center; font-size:8px;">${d}</th>`;
+    for (let d = 1; d <= daysInMonth; d++) dHeads += `<th style="padding:2px 1px; text-align:center; font-size:7.5px;">${d}</th>`;
 
     roundsToShow.forEach(round => {
       const roundRowObjects = [];
@@ -6512,8 +6537,8 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
         const formItems = buildFormRowHierarchy(form.id);
         if (formItems.length === 0) return;
 
-        const formBannerHtml = `<tr style="background:#e2e8f0;"><td colspan="${daysInMonth + 2}" style="padding:2.5px 6px; font-weight:bold; font-size:9px; background:#e2e8f0;">${form.formName}</td></tr>`;
-        roundRowObjects.push({ h: 19, isFormHeader: true, formBannerHtml, html: formBannerHtml });
+        const formBannerHtml = `<tr style="background:#e2e8f0;"><td colspan="${daysInMonth + 2}" style="padding:2px 6px; font-weight:bold; font-size:8.5px; background:#e2e8f0;">${form.formName}</td></tr>`;
+        roundRowObjects.push({ h: 17, bannerH: 17, isFormHeader: true, formBannerHtml, html: formBannerHtml });
 
         const pushMRowObj = (name, isParent, isChild, evalFn) => {
           let doneD = 0, dueD = 0, dCells = '';
@@ -6540,10 +6565,8 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
           const pct = dueD > 0 ? Math.round((doneD / dueD) * 100) : 0;
           const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
           roundRowObjects.push({
-            h: 16.5, // ความสูงจริงของ 1 แถว
-            isFormHeader: false,
-            formBannerHtml,
-            html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:1.5px 4px; font-size:8.5px; white-space:nowrap; overflow:hidden; max-width:145px;">${label}</td>${dCells}<td style="text-align:center; font-weight:bold; font-size:8.5px;">${doneD}/${dueD} (${pct}%)</td></tr>`
+            h: 14.5, bannerH: 17, isFormHeader: false, formBannerHtml,
+            html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:1px 4px; font-size:8px; line-height:1.25; white-space:nowrap; overflow:hidden; max-width:145px;">${label}</td>${dCells}<td style="text-align:center; font-weight:bold; font-size:8px;">${doneD}/${dueD} (${pct}%)</td></tr>`
           });
         };
 
@@ -6556,41 +6579,16 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
         });
       });
 
-      // ปรับเพดานเป็น 615px เพื่อใช้พื้นที่หน้ากระดาษให้คุ้มค่าสูงสุด (ไม่เหลือว่างเยอะ)
-      let curRows = [], curH = 0, firstPageOfRound = true, prevRoundPageNo = 0;
-      const flushMPage = () => {
-        if (curRows.length === 0) return;
-        const contPage = firstPageOfRound ? 0 : prevRoundPageNo;
-        pages.push(`
-          ${makeHeader(`ชั้นที่ 2: ตารางตรวจประจำเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} — ${round.roundName} (${round.timeRange})`, `สัญลักษณ์: ✓=ปกติ, !=ผิดปกติ/ไม่ครบ, ✗=ขาดส่ง${includeLate ? ', ช=ส่งล่าช้า' : ''}, -=ยังไม่ถึงเวลา`, contPage)}
-          <table class="mtx-exp-tbl" style="font-size:8.5px;">
-            <thead><tr><th style="padding:3px; text-align:left; width:16%;">จุดตรวจ</th>${dHeads}<th style="padding:3px; text-align:center; width:7%;">สรุป</th></tr></thead>
-            <tbody>${curRows.join('')}</tbody>
-          </table>`);
-        prevRoundPageNo = pages.length;
-        firstPageOfRound = false;
-        curRows = []; curH = 0;
-      };
-
-      roundRowObjects.forEach((ro, idx2) => {
-        if (curRows.length > 0 && curH + ro.h > 615) {
-          flushMPage();
-          if (!ro.isFormHeader && ro.formBannerHtml) {
-            curRows.push(ro.formBannerHtml);
-            curH += 19;
-          }
-        }
-        if (ro.isFormHeader && idx2 + 1 < roundRowObjects.length && curRows.length > 0 && (curH + ro.h + roundRowObjects[idx2 + 1].h > 615)) {
-          flushMPage();
-        }
-        curRows.push(ro.html);
-        curH += ro.h;
-      });
-      flushMPage();
+      paginateRowObjects(roundRowObjects, 625, (rowsHtml, contPage) => `
+        ${makeHeader(`ชั้นที่ 2: ตารางตรวจประจำเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} — ${round.roundName} (${round.timeRange})`, `สัญลักษณ์: ✓=ปกติ, !=ผิดปกติ/ไม่ครบ, ✗=ขาดส่ง${includeLate ? ', ช=ส่งล่าช้า' : ''}, -=ยังไม่ถึงเวลา`, contPage)}
+        <table class="mtx-exp-tbl" style="font-size:8px;">
+          <thead><tr><th style="padding:2.5px 4px; text-align:left; width:16%;">จุดตรวจ</th>${dHeads}<th style="padding:2.5px; text-align:center; width:7%;">สรุป</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`);
     });
   }
 
- // -------- LAYER 3: รายวัน (รองรับทั้งเฉพาะวันที่เลือก และทุกวันในเดือนนั้นเมื่อเลือก "ทุกวัน") --------
+  // -------- LAYER 3: รายวัน (แพ็กฟอร์มต่างๆ ในวันเดียวกันต่อกัน ไม่เหลือพื้นที่ว่างทิ้ง) --------
   if (scope === 'all' || matrixState.level === 'day') {
     const logsD = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
     const { idx } = indexLogsForMatrix(logsD, allRounds);
@@ -6598,15 +6596,18 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
 
     daysToExport.forEach(targetDay => {
       const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(targetDay)}`;
+      const dayRowObjects = [];
 
       visibleForms.forEach(form => {
         const formItems = buildFormRowHierarchy(form.id);
         if (formItems.length === 0) return;
 
-        const dailyRowObjects = [];
+        const formBannerHtml = `<tr style="background:#e2e8f0;"><td colspan="${visibleRounds.length + 1}" style="padding:2.5px 6px; font-weight:bold; font-size:9px; background:#e2e8f0; color:#1e293b;">📋 ${form.formName}</td></tr>`;
+        dayRowObjects.push({ h: 18, bannerH: 18, isFormHeader: true, formBannerHtml, html: formBannerHtml });
 
         const pushDailyRowObj = (name, isParent, isChild, evalFn) => {
           let maxStackInRow = 1;
+          let hasAnyReport = false;
           let hasAnyLateReason = false;
           let cells = '';
 
@@ -6618,6 +6619,7 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
               cells += ov ? `<td style="text-align:center; color:#dc2626; font-weight:bold; background:#fef2f2; padding:2px;">✗ ขาดส่ง</td>`
                           : `<td style="text-align:center; color:#94a3b8; padding:2px;">- รอตรวจ</td>`;
             } else {
+              hasAnyReport = true;
               const entries = isParent
                 ? res.submissions.map(s => ({
                     log: s.log, isAbnormal: s.hasAbnormal, isLate: s.isLate,
@@ -6658,15 +6660,15 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
           });
 
           const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
-          const baseSingleH = 34;
-          const extraStackH = 42;
-          let estH = baseSingleH + ((maxStackInRow - 1) * extraStackH);
-          if (hasAnyLateReason) estH += (12 * maxStackInRow);
-          const nameLines = Math.ceil(name.length / 26);
-          if (nameLines > 2) estH = Math.max(estH, (nameLines * 13) + 8);
 
-          dailyRowObjects.push({
-            h: estH,
+          // คำนวณความสูงตามจริงของแถว: ถ้าไม่มีคนส่งเลย (1 บรรทัด) สูงแค่ 19px, ถ้ามีคนส่ง 31px + 35px ต่อครั้งซ้อน
+          let estH = hasAnyReport ? (31 + ((maxStackInRow - 1) * 35)) : 19;
+          if (hasAnyLateReason) estH += (11 * maxStackInRow);
+          const nameLines = Math.ceil(name.length / 26);
+          if (nameLines > 1) estH = Math.max(estH, (nameLines * 12) + 6);
+
+          dayRowObjects.push({
+            h: estH, bannerH: 18, isFormHeader: false, formBannerHtml,
             html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 5px; font-size:8.5px;">${label}</td>${cells}</tr>`
           });
         };
@@ -6678,28 +6680,14 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
             it.children.forEach(c => pushDailyRowObj(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
           }
         });
-
-        let curRows = [], curH = 0, firstPageOfForm = true, prevPageNo = 0;
-        const flushDPage = () => {
-          if (curRows.length === 0) return;
-          const contPage = firstPageOfForm ? 0 : prevPageNo;
-          pages.push(`
-            ${makeHeader(`ชั้นที่ 3: สรุปการตรวจรายวัน — วันที่ ${targetDay} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} (${form.formName})`, `เปรียบเทียบจุดตรวจกับรอบเวลาที่เปิดใช้งาน`, contPage)}
-            <table class="mtx-exp-tbl" style="font-size:8.5px; table-layout:fixed;">
-              <thead><tr><th style="padding:4px; text-align:left; width:20%;">จุดตรวจ</th>${visibleRounds.map(r => `<th style="padding:4px; text-align:center;">${r.roundName}<br><span style="font-weight:normal; font-size:8px;">${r.timeRange}</span></th>`).join('')}</tr></thead>
-              <tbody>${curRows.join('')}</tbody>
-            </table>`);
-          prevPageNo = pages.length;
-          firstPageOfForm = false;
-          curRows = []; curH = 0;
-        };
-
-        dailyRowObjects.forEach(ro => {
-          if (curRows.length > 0 && curH + ro.h > 610) flushDPage();
-          curRows.push(ro.html); curH += ro.h;
-        });
-        flushDPage();
       });
+
+      paginateRowObjects(dayRowObjects, 625, (rowsHtml, contPage) => `
+        ${makeHeader(`ชั้นที่ 3: สรุปการตรวจรายวัน — วันที่ ${targetDay} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai}`, `เปรียบเทียบจุดตรวจกับรอบเวลาที่เปิดใช้งาน`, contPage)}
+        <table class="mtx-exp-tbl" style="font-size:8.5px; table-layout:fixed;">
+          <thead><tr><th style="padding:3.5px 4px; text-align:left; width:20%;">จุดตรวจ</th>${visibleRounds.map(r => `<th style="padding:3.5px 2px; text-align:center;">${r.roundName}<br><span style="font-weight:normal; font-size:8px;">${r.timeRange}</span></th>`).join('')}</tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`);
     });
   }
 
