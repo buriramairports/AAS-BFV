@@ -50,6 +50,7 @@
         justify-content: space-between !important;
         padding: 0 !important;
         margin: 0 !important;
+        overflow: hidden !important;
       }
       .native-print-page thead tr {
         background-color: #f1f5f9 !important;
@@ -6484,8 +6485,17 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
         });
 
         const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
-        // ปรับความสูงประเมินจริง ~30px ต่อ 1 รายการ (19 แถวจะพอดีใน 1 หน้า)
-        const estH = (30 * maxStackInRow) + (hasAnyLateReason ? 10 : 0);
+        
+        // 1. ปรับความสูงประเมินจริงสำหรับชั้นที่ 3 (รองรับการส่งหลายครั้งและชื่อจุดตรวจยาวหลายบรรทัด)
+        const baseSingleH = 34;
+        const extraStackH = 42; // บวกเพิ่ม 42px ต่อครั้งที่ส่งซ้อนกัน (รวมเส้นคั่นประ)
+        let estH = baseSingleH + ((maxStackInRow - 1) * extraStackH);
+        if (hasAnyLateReason) estH += (12 * maxStackInRow);
+        
+        // เผื่อกรณีชื่อจุดตรวจยาวมากจนตัดหลายบรรทัด (เช่น พื้นที่ที่มีความเสี่ยง...)
+        const nameLines = Math.ceil(name.length / 26);
+        if (nameLines > 2) estH = Math.max(estH, (nameLines * 13) + 8);
+
         dailyRowObjects.push({
           h: estH,
           html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 5px; font-size:8.5px;">${label}</td>${cells}</tr>`
@@ -6517,7 +6527,7 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
       };
 
       dailyRowObjects.forEach(ro => {
-        if (curRows.length > 0 && curH + ro.h > 615) flushDPage();
+        if (curRows.length > 0 && curH + ro.h > 575) flushDPage();
         curRows.push(ro.html); curH += ro.h;
       });
       flushDPage();
