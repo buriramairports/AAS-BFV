@@ -304,10 +304,11 @@
     <!-- 4. แดชบอร์ดผู้ดูแล & จัดการข้อมูล (Admin Dashboard) -->
     <div id="viewAdminDashboard" class="hidden p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-6 animate-fadeIn pb-24">
       <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
-      <button onclick="switchAdminTab('dashboard')" id="tabBtnDash" class="px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow">แดชบอร์ด & ประวัติ</button>
-      <button onclick="switchAdminTab('builder')" id="tabBtnBuilder" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการแบบฟอร์ม & จุดตรวจ</button>
-      <button onclick="switchAdminTab('rounds')" id="tabBtnRounds" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการรอบเวลาตรวจ</button>
-      <button onclick="switchAdminTab('pins')" id="tabBtnPins" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการ PIN เจ้าหน้าที่</button>
+        <button onclick="switchAdminTab('dashboard')" id="tabBtnDash" class="px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow">แดชบอร์ด & ประวัติ</button>
+        <button onclick="switchAdminTab('matrix')" id="tabBtnMatrix" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">สรุปความครบถ้วน (ตารางตรวจ)</button>
+        <button onclick="switchAdminTab('builder')" id="tabBtnBuilder" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการแบบฟอร์ม & จุดตรวจ</button>
+        <button onclick="switchAdminTab('rounds')" id="tabBtnRounds" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการรอบเวลาตรวจ</button>
+        <button onclick="switchAdminTab('pins')" id="tabBtnPins" class="px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600">จัดการ PIN เจ้าหน้าที่</button>
       </div>
 
       <!-- Tab 1: แดชบอร์ด & ตารางข้อมูล (ตัดปุ่มค้นหาออก สลับปุ๊บกรองปั๊บ 0 วินาที) -->
@@ -431,6 +432,117 @@
             <div id="adminPageButtons" class="flex items-center gap-1"></div>
           </div>
         </div>
+      </div>
+
+      <!-- ======================================================= -->
+      <!-- Tab ใหม่: สรุปความครบถ้วนการลาดตระเวน (Drill-Down 3 ชั้น) -->
+      <!-- ======================================================= -->
+      <div id="adminTabContentMatrix" class="hidden space-y-5">
+        
+        <!-- 1. แถบตัวกรองและปุ่ม Export -->
+        <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-wrap gap-3 items-end">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">ปี (พ.ศ.)</label>
+              <select id="matrixFilterYear" onchange="onMatrixFilterChange('year')" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">เดือน</label>
+              <select id="matrixFilterMonth" onchange="onMatrixFilterChange('month')" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            </div>
+            <div id="matrixDaySelectWrap">
+              <label class="block text-xs font-bold text-slate-500 mb-1">วันที่</label>
+              <select id="matrixFilterDay" onchange="onMatrixFilterChange('day')" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">แบบฟอร์ม</label>
+              <select id="matrixFilterForm" onchange="onMatrixClientOptionChange()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50 max-w-[200px]"></select>
+            </div>
+            <div id="matrixRoundSelectWrap">
+              <label class="block text-xs font-bold text-slate-500 mb-1">รอบเวลา</label>
+              <select id="matrixFilterRound" onchange="onMatrixClientOptionChange()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            </div>
+
+            <button onclick="refreshMatrixData()" class="p-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl font-bold text-xs transition flex items-center gap-1.5" title="อัปเดตข้อมูลล่าสุดจากเซิร์ฟเวอร์">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span class="hidden sm:inline">อัปเดตล่าสุด</span>
+            </button>
+
+            <div class="flex items-center gap-2 ml-auto flex-wrap">
+              <button onclick="openMatrixExportModal('pdf')" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
+                <i data-lucide="printer" class="w-4 h-4"></i> พิมพ์ / PDF
+              </button>
+              <button onclick="openMatrixExportModal('excel')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> ส่งออก Excel
+              </button>
+            </div>
+          </div>
+
+          <!-- แถบ Checkbox ตัวเลือกเสริม -->
+          <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-slate-600">
+              <input type="checkbox" id="matrixShowInactiveRounds" onchange="onMatrixClientOptionChange()" class="w-4 h-4 text-blue-600 rounded">
+              <span>แสดงรอบเวลาที่ปิดใช้งาน</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-slate-600">
+              <input type="checkbox" id="matrixShowInactiveForms" onchange="onMatrixClientOptionChange()" class="w-4 h-4 text-blue-600 rounded">
+              <span>แสดงแบบฟอร์มที่ปิดใช้งาน</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-rose-700 ml-auto bg-rose-50 px-3 py-1 rounded-xl border border-rose-200">
+              <input type="checkbox" id="matrixExportIncludeLate" checked class="w-4 h-4 text-rose-600 rounded">
+              <span>แสดงข้อมูลการส่งล่าช้าตอน Export</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. การ์ด KPI สรุปภาพรวมของชั้นที่กำลังดู -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-white p-4 rounded-2xl border-2 border-slate-200 shadow-sm">
+            <p class="text-[10px] font-black uppercase text-slate-400 mb-1">เป้าหมายการตรวจ</p>
+            <p id="mtxKpiTotal" class="text-2xl sm:text-3xl font-black text-slate-800">0</p>
+            <p id="mtxKpiSubTotal" class="text-[10px] text-slate-500 mt-1">จุดรอบที่ถึงกำหนดแล้ว</p>
+          </div>
+          <div class="bg-emerald-50 p-4 rounded-2xl border-2 border-emerald-200 shadow-sm">
+            <p class="text-[10px] font-black uppercase text-emerald-700 mb-1">ส่งรายงานแล้ว</p>
+            <p id="mtxKpiDone" class="text-2xl sm:text-3xl font-black text-emerald-700">0</p>
+            <p id="mtxKpiRate" class="text-[10px] text-emerald-600 font-bold mt-1">คิดเป็น 0%</p>
+          </div>
+          <div class="bg-red-50 p-4 rounded-2xl border-2 border-red-200 shadow-sm">
+            <p class="text-[10px] font-black uppercase text-red-700 mb-1">ขาดส่งรายงาน (✗)</p>
+            <p id="mtxKpiMissed" class="text-2xl sm:text-3xl font-black text-red-700">0</p>
+            <p class="text-[10px] text-red-600 mt-1">ไม่มีผู้ส่งรายงาน</p>
+          </div>
+          <div class="bg-amber-50 p-4 rounded-2xl border-2 border-amber-200 shadow-sm">
+            <p class="text-[10px] font-black uppercase text-amber-700 mb-1">ผิดปกติ / ส่งล่าช้า</p>
+            <p id="mtxKpiIssue" class="text-2xl sm:text-3xl font-black text-amber-700">0</p>
+            <p id="mtxKpiIssueSub" class="text-[10px] text-amber-600 mt-1">ต้องตรวจสอบเพิ่มเติม</p>
+          </div>
+        </div>
+
+        <!-- 3. แถบ Breadcrumb นำทาง + ปุ่มย้อนกลับ + พับ/กางโซน -->
+        <div class="bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnMatrixBack" onclick="matrixStepBack()" class="hidden px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black transition flex items-center gap-1">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> ย้อนกลับ
+            </button>
+            <div id="matrixBreadcrumb" class="flex items-center gap-1.5 text-xs font-bold flex-wrap"></div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- สัญลักษณ์สี Legend -->
+            <div class="hidden xl:flex items-center gap-3 text-[10px] font-bold text-slate-500 mr-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> ปกติ</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> ผิดปกติ/ไม่ครบ</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> ล่าช้า</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span> ขาดส่ง</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></span> ยังไม่ถึงเวลา</span>
+            </div>
+            <button onclick="toggleAllMatrixParentZones(false)" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-[11px] font-bold border border-blue-200 transition">กางโซนลูกทั้งหมด</button>
+            <button onclick="toggleAllMatrixParentZones(true)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold border border-slate-200 transition">พับโซนลูกทั้งหมด</button>
+          </div>
+        </div>
+
+        <!-- 4. พื้นที่แสดงผลตาราง Matrix -->
+        <div id="matrixTableContainer" class="space-y-5"></div>
       </div>
 
       <!-- Tab 2: จัดการแบบฟอร์ม & จุดตรวจ -->
@@ -769,6 +881,70 @@
     </div>
   </div>
 </div>
+
+  <!-- Modal เลือกตัวเลือกการ Export หน้าสรุปความครบถ้วน -->
+  <div id="modalMatrixExportOptions" class="fixed inset-0 z-[110] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl animate-fadeIn border-t-4 border-blue-600 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 id="mtxExportModalTitle" class="font-black text-slate-800 text-base flex items-center gap-2">
+          <i data-lucide="download" class="w-5 h-5 text-blue-600"></i> ตัวเลือกการส่งออกข้อมูล
+        </h3>
+        <button onclick="closeModal('modalMatrixExportOptions')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <label class="block font-black text-slate-700 mb-1">1. เลือกขอบเขตข้อมูลที่ต้องการส่งออก:</label>
+        <label class="flex items-start gap-3 p-3.5 rounded-2xl border-2 border-blue-500 bg-blue-50/50 cursor-pointer transition" id="lblMtxScopeCurrent">
+          <input type="radio" name="mtxExportScope" value="current" checked onchange="updateMatrixExportScopeUI()" class="mt-0.5 w-4 h-4 text-blue-600">
+          <div>
+            <p class="font-black text-slate-800" id="lblMtxScopeCurrentTitle">เฉพาะชั้นปัจจุบันที่กำลังเปิดดู</p>
+            <p class="text-[11px] text-slate-500 mt-0.5" id="lblMtxScopeCurrentDesc">-</p>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition" id="lblMtxScopeAll">
+          <input type="radio" name="mtxExportScope" value="all" onchange="updateMatrixExportScopeUI()" class="mt-0.5 w-4 h-4 text-blue-600">
+          <div>
+            <p class="font-black text-slate-800">ส่งออกรวมทุกชั้น (รายปี + รายเดือน + รายวัน)</p>
+            <p class="text-[11px] text-slate-500 mt-0.5" id="lblMtxScopeAllDesc">รวมครบทั้ง 3 ชั้นในไฟล์เดียว (PDF ขึ้นหน้าใหม่คั่นแต่ละชั้น / Excel แยกชีต)</p>
+          </div>
+        </label>
+      </div>
+
+      <!-- ปุ่มเลือกช่องทาง Export -->
+      <div id="mtxExportPdfButtons" class="space-y-2 pt-2 border-t border-slate-100">
+        <button onclick="runMatrixPdfExport('native')" class="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-black text-xs shadow transition flex items-center justify-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4"></i> แบบที่ 1: พิมพ์ด่วนผ่านเบราว์เซอร์ (แนะนำ / เร็วมาก)
+        </button>
+        <button onclick="runMatrixPdfExport('jspdf')" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow transition flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i> แบบที่ 2: ดาวน์โหลดเป็นไฟล์ (.pdf)
+        </button>
+      </div>
+
+      <div id="mtxExportExcelButtons" class="hidden pt-2 border-t border-slate-100">
+        <button onclick="runMatrixExcelExport()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-xs shadow transition flex items-center justify-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> สร้างและดาวน์โหลดไฟล์ Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ป๊อปอัปเมื่อคลิกที่ช่องในตาราง Matrix (แสดงรายการผู้ตรวจในรอบ/วันนั้น และกดดูสรุปผลได้) -->
+  <div id="modalMatrixCellDetail" class="fixed inset-0 z-[109] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-md max-h-[85vh] rounded-[2rem] flex flex-col shadow-2xl animate-fadeIn overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-blue-50 shrink-0">
+        <div>
+          <h3 class="font-black text-blue-900 text-sm" id="mtxCellModalTitle">รายละเอียดการตรวจ</h3>
+          <p class="text-[11px] text-blue-700 font-bold mt-0.5" id="mtxCellModalSub">-</p>
+        </div>
+        <button onclick="closeModal('modalMatrixCellDetail')" class="p-1 text-slate-400 hover:bg-white rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="mtxCellModalBody" class="p-4 overflow-y-auto space-y-2.5 flex-1 custom-scrollbar text-xs"></div>
+      <div class="p-3 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+        <button onclick="closeModal('modalMatrixCellDetail')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs transition">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal เพิ่ม/แก้ไขรอบเวลา -->
   <div id="modalRoundBuilder" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -3082,22 +3258,26 @@ function handleAdminDashboardAccess() {
     // ========================================================
     // ปรับปรุงการสลับแท็บแอดมิน (สลับเข้าแท็บ PIN ใน 0 วินาที ไม่โหลดซ้ำ)
     // ========================================================
-    function switchAdminTab(tab) {
+  function switchAdminTab(tab) {
   const isDash = tab === 'dashboard';
+  const isMatrix = tab === 'matrix';
   const isBuilder = tab === 'builder';
   const isRounds = tab === 'rounds';
   const isPins = tab === 'pins';
 
   document.getElementById('adminTabContentDashboard').classList.toggle('hidden', !isDash);
+  document.getElementById('adminTabContentMatrix').classList.toggle('hidden', !isMatrix);
   document.getElementById('adminTabContentBuilder').classList.toggle('hidden', !isBuilder);
   document.getElementById('adminTabContentRounds').classList.toggle('hidden', !isRounds);
   document.getElementById('adminTabContentPins').classList.toggle('hidden', !isPins);
 
   document.getElementById('tabBtnDash').className = isDash ? 'px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow' : 'px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600';
+  document.getElementById('tabBtnMatrix').className = isMatrix ? 'px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow' : 'px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600';
   document.getElementById('tabBtnBuilder').className = isBuilder ? 'px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow' : 'px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600';
   document.getElementById('tabBtnRounds').className = isRounds ? 'px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow' : 'px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600';
   document.getElementById('tabBtnPins').className = isPins ? 'px-4 py-2 font-black text-xs rounded-xl bg-blue-600 text-white shadow' : 'px-4 py-2 font-bold text-xs rounded-xl bg-white border border-slate-200 text-slate-600';
 
+  if (isMatrix) initAndOpenMatrixTab();
   if (isBuilder) renderBuilderForms();
   if (isRounds) renderBuilderRounds();
   if (isPins) {
@@ -5010,6 +5190,1624 @@ async function executeNativePrint() {
   } catch (err) {
     hidePatrolLoader();
     showPatrolToast('เกิดข้อผิดพลาดในการเปิดพิมพ์: ' + err.message, 'error');
+  }
+}
+
+// =========================================================================
+// ระบบสรุปความครบถ้วนการลาดตระเวน (Patrol Compliance Matrix - Drill-Down 3 ชั้น)
+// =========================================================================
+const MATRIX_THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const MATRIX_SHORT_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+let matrixState = {
+  initialized: false,
+  level: 'month', // 'year' (ทุกเดือน) | 'month' (รายเดือน 1-31) | 'day' (รายวัน)
+  year: new Date().getFullYear(),
+  month: new Date().getMonth() + 1,
+  day: new Date().getDate(),
+  formId: '',
+  roundId: '',
+  collapsedZones: {}, // { [parentId]: true/false }
+  yearCache: {},      // { [year]: logs[] }
+  monthCache: {}      // { ['YYYY_M']: logs[] }
+};
+
+// เปิดแท็บ Matrix ครั้งแรก (ค่าเริ่มต้น = ชั้นที่ 2 รายเดือนปัจจุบัน)
+async function initAndOpenMatrixTab() {
+  if (!matrixState.initialized) {
+    const now = new Date();
+    matrixState.year = parseInt(document.getElementById('adminFilterYear')?.value) || now.getFullYear();
+    matrixState.month = parseInt(document.getElementById('adminFilterMonth')?.value) || (now.getMonth() + 1);
+    matrixState.day = now.getDate();
+    matrixState.level = 'month';
+    matrixState.initialized = true;
+
+    // ก๊อปปี้ข้อมูลเดือนที่แดชบอร์ดโหลดไว้แล้วมาใส่ Cache เลย เพื่อความเร็ว 0 วินาที
+    const dashY = parseInt(document.getElementById('adminFilterYear')?.value);
+    const dashM = parseInt(document.getElementById('adminFilterMonth')?.value);
+    if (dashY && dashM && Array.isArray(currentMonthRawLogs) && currentMonthRawLogs.length > 0) {
+      matrixState.monthCache[`${dashY}_${dashM}`] = [...currentMonthRawLogs];
+    }
+  }
+
+  populateMatrixFilterControls();
+  await loadAndRenderMatrix();
+}
+
+function populateMatrixFilterControls() {
+  const cy = new Date().getFullYear();
+  const years = (patrolData && Array.isArray(patrolData.availableYears) && patrolData.availableYears.length > 0) ? patrolData.availableYears : [cy];
+
+  const ySel = document.getElementById('matrixFilterYear');
+  ySel.innerHTML = years.map(y => `<option value="${y}">${y + 543}</option>`).join('');
+  ySel.value = years.includes(matrixState.year) ? matrixState.year : cy;
+  matrixState.year = parseInt(ySel.value);
+
+  const mSel = document.getElementById('matrixFilterMonth');
+  mSel.innerHTML = '<option value="">ทุกเดือน (ภาพรวมทั้งปี)</option>' + MATRIX_THAI_MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+  mSel.value = matrixState.level === 'year' ? '' : String(matrixState.month);
+
+  populateMatrixDaySelect();
+  populateMatrixFormAndRoundSelects();
+  updateMatrixFilterVisibility();
+}
+
+function populateMatrixDaySelect() {
+  const dSel = document.getElementById('matrixFilterDay');
+  const daysInMonth = (matrixState.month) ? new Date(matrixState.year, matrixState.month, 0).getDate() : 31;
+  if (matrixState.day > daysInMonth) matrixState.day = daysInMonth;
+
+  let html = '<option value="">ทุกวัน (ตารางทั้งเดือน 1-' + daysInMonth + ')</option>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    html += `<option value="${d}">วันที่ ${d}</option>`;
+  }
+  dSel.innerHTML = html;
+  dSel.value = matrixState.level === 'day' ? String(matrixState.day) : '';
+}
+
+function populateMatrixFormAndRoundSelects() {
+  const showInactForms = document.getElementById('matrixShowInactiveForms')?.checked;
+  const forms = (patrolData.forms || []).filter(f => showInactForms || f.status === 'active' || isTrue(f.status));
+  const fSel = document.getElementById('matrixFilterForm');
+  fSel.innerHTML = '<option value="">ทุกแบบฟอร์ม</option>' + forms.map(f => {
+    const inact = (f.status === 'inactive' || f.status === false) ? ' (ปิด)' : '';
+    return `<option value="${f.id}">${f.formName}${inact}</option>`;
+  }).join('');
+  if (forms.some(f => String(f.id) === String(matrixState.formId))) fSel.value = matrixState.formId;
+  else { fSel.value = ''; matrixState.formId = ''; }
+
+  const showInactRounds = document.getElementById('matrixShowInactiveRounds')?.checked;
+  const rounds = getMatrixVisibleRounds(showInactRounds);
+  const rSel = document.getElementById('matrixFilterRound');
+  rSel.innerHTML = '<option value="">ทุกรอบเวลา</option>' + rounds.map(r => {
+    const inact = (r.status === 'inactive' || r.status === false) ? ' (ปิด)' : '';
+    return `<option value="${r.id}">${r.roundName} (${r.timeRange})${inact}</option>`;
+  }).join('');
+  if (rounds.some(r => String(r.id) === String(matrixState.roundId))) rSel.value = matrixState.roundId;
+  else { rSel.value = ''; matrixState.roundId = ''; }
+}
+
+function updateMatrixFilterVisibility() {
+  const dayWrap = document.getElementById('matrixDaySelectWrap');
+  const roundWrap = document.getElementById('matrixRoundSelectWrap');
+  if (matrixState.level === 'year') {
+    dayWrap.classList.add('hidden');
+    roundWrap.classList.remove('hidden');
+  } else if (matrixState.level === 'month') {
+    dayWrap.classList.remove('hidden');
+    roundWrap.classList.remove('hidden');
+  } else {
+    dayWrap.classList.remove('hidden');
+    roundWrap.classList.add('hidden'); // ในโหมดรายวันแสดงรอบเวลาเป็นคอลัมน์อยู่แล้ว
+  }
+}
+
+async function onMatrixFilterChange(type) {
+  if (type === 'year') {
+    matrixState.year = parseInt(document.getElementById('matrixFilterYear').value);
+    populateMatrixDaySelect();
+  } else if (type === 'month') {
+    const mVal = document.getElementById('matrixFilterMonth').value;
+    if (!mVal) {
+      matrixState.level = 'year';
+    } else {
+      matrixState.month = parseInt(mVal);
+      if (matrixState.level === 'year') matrixState.level = 'month';
+      populateMatrixDaySelect();
+    }
+  } else if (type === 'day') {
+    const dVal = document.getElementById('matrixFilterDay').value;
+    if (!dVal) {
+      matrixState.level = 'month';
+    } else {
+      matrixState.day = parseInt(dVal);
+      matrixState.level = 'day';
+    }
+  }
+  updateMatrixFilterVisibility();
+  await loadAndRenderMatrix();
+}
+
+function onMatrixClientOptionChange() {
+  matrixState.formId = document.getElementById('matrixFilterForm').value;
+  matrixState.roundId = document.getElementById('matrixFilterRound').value;
+  populateMatrixFormAndRoundSelects();
+  renderMatrixView();
+}
+
+async function refreshMatrixData() {
+  delete matrixState.yearCache[matrixState.year];
+  delete matrixState.monthCache[`${matrixState.year}_${matrixState.month}`];
+  await loadAndRenderMatrix(true);
+  showPatrolToast('อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
+}
+
+// ดึงข้อมูลจาก Cache หรือ Server
+async function ensureMatrixLogsLoaded(targetLevel = matrixState.level) {
+  const y = matrixState.year;
+  const m = matrixState.month;
+
+  if (targetLevel === 'year') {
+    if (!matrixState.yearCache[y]) {
+      showPatrolLoader(`กำลังโหลดข้อมูลภาพรวมทั้งปี พ.ศ. ${y + 543}...`);
+      try {
+        const logs = await patrolApi('getPatrolFilteredLogs', { month: '', year: y, formId: '' });
+        matrixState.yearCache[y] = Array.isArray(logs) ? logs : [];
+        // กระจายใส่ monthCache ไว้เลย เพื่อไม่ให้ต้องโหลดซ้ำตอนเจาะเข้าเดือน
+        for (let mo = 1; mo <= 12; mo++) {
+          matrixState.monthCache[`${y}_${mo}`] = [];
+        }
+        const rounds = patrolData.rounds || [];
+        matrixState.yearCache[y].forEach(l => {
+          const bInfo = getPatrolBusinessDateInfo(l, rounds);
+          if (bInfo && bInfo.year === y && matrixState.monthCache[`${y}_${bInfo.month}`]) {
+            matrixState.monthCache[`${y}_${bInfo.month}`].push(l);
+          }
+        });
+      } finally { hidePatrolLoader(); }
+    }
+    return matrixState.yearCache[y];
+  } else {
+    const key = `${y}_${m}`;
+    if (!matrixState.monthCache[key]) {
+      showPatrolLoader(`กำลังโหลดข้อมูลเดือน${MATRIX_THAI_MONTHS[m - 1]} ${y + 543}...`);
+      try {
+        const logs = await patrolApi('getPatrolFilteredLogs', { month: m, year: y, formId: '' });
+        matrixState.monthCache[key] = Array.isArray(logs) ? logs : [];
+      } finally { hidePatrolLoader(); }
+    }
+    return matrixState.monthCache[key];
+  }
+}
+
+async function loadAndRenderMatrix() {
+  try {
+    await ensureMatrixLogsLoaded(matrixState.level);
+    renderMatrixView();
+  } catch (e) {
+    showPatrolToast('ไม่สามารถโหลดข้อมูลได้: ' + e.message, 'error');
+  }
+}
+
+// -------------------------------------------------------------------------
+// ฟังก์ชันช่วยวิเคราะห์ข้อมูลรอบเวลา, เวลาเริ่มรอบแรกสุด (กฎรอบดึก), และจุดตรวจ
+// -------------------------------------------------------------------------
+function getMatrixVisibleRounds(includeInactive = false) {
+  return [...(patrolData.rounds || [])]
+    .filter(r => includeInactive || r.status === 'active' || isTrue(r.status))
+    .sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
+}
+
+function getMatrixVisibleForms(includeInactive = false, specificFormId = '') {
+  return (patrolData.forms || [])
+    .filter(f => (includeInactive || f.status === 'active' || isTrue(f.status)) && (!specificFormId || String(f.id) === String(specificFormId)))
+    .sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
+}
+
+// หาเวลาเริ่มต้นของรอบแรกสุดของวัน (เช่น 06:00 -> 360 นาที) สำหรับใช้ตัดกะดึก
+function getFirstRoundStartMinutes() {
+  const activeRounds = getMatrixVisibleRounds(false);
+  const pool = activeRounds.length > 0 ? activeRounds : (patrolData.rounds || []);
+  let minMins = 6 * 60; // ค่าตั้งต้น 06:00
+  if (pool.length > 0) {
+    const minsList = pool.map(r => {
+      const { start } = parseRoundTimes(r);
+      if (!start) return 9999;
+      const [h, m] = start.split(':').map(Number);
+      return h * 60 + m;
+    }).filter(x => x < 1440);
+    if (minsList.length > 0) minMins = Math.min(...minsList);
+  }
+  return minMins;
+}
+
+function matchLogToRoundObj(log, roundsList) {
+  if (!log || !log.roundName) return null;
+  const lr = String(log.roundName).trim();
+  return roundsList.find(r =>
+    `${r.roundName} (${r.timeRange})` === lr ||
+    lr.startsWith(r.roundName + ' ') ||
+    lr === r.roundName
+  ) || null;
+}
+
+// คำนวณ Business Date ของ Log โดยอิงกฎรอบดึกเทียบกับรอบแรกสุดของวัน
+function getPatrolBusinessDateInfo(log, roundsList) {
+  const dt = parsePatrolTimestampToDate(log.timestamp);
+  const firstStartMins = getFirstRoundStartMinutes();
+  const logMins = dt.getHours() * 60 + dt.getMinutes();
+  const matchedRound = matchLogToRoundObj(log, roundsList || patrolData.rounds || []);
+
+  if (matchedRound) {
+    const { start, end } = parseRoundTimes(matchedRound);
+    if (start && end) {
+      const [sH, sM] = start.split(':').map(Number);
+      const [eH, eM] = end.split(':').map(Number);
+      const sTotal = sH * 60 + sM;
+      const eTotal = eH * 60 + eM;
+      // ถ้ารายงานก่อนเวลาเริ่มรอบแรกของวัน (เช่น 00:00 - 05:59) และเป็นรอบช่วงบ่าย/ค่ำ หรือข้ามคืน -> ปัดเป็นรอบของวันก่อนหน้า
+      if (logMins < firstStartMins && (sTotal >= 12 * 60 || eTotal < sTotal)) {
+        dt.setDate(dt.getDate() - 1);
+      }
+    }
+  } else if (logMins < firstStartMins) {
+    dt.setDate(dt.getDate() - 1);
+  }
+
+  const pad = n => String(n).padStart(2, '0');
+  return {
+    year: dt.getFullYear(),
+    month: dt.getMonth() + 1,
+    day: dt.getDate(),
+    dateKey: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
+  };
+}
+
+// ตรวจสอบว่ารอบของวันที่ระบุ "ถึงกำหนด/เลยเวลา" แล้วหรือยัง (สำหรับแยก '-' ยังไม่ถึงเวลา vs '✗' ขาดส่ง)
+function isRoundOverdueForDate(year, month, day, round) {
+  const now = new Date();
+  const { start, end } = parseRoundTimes(round);
+  if (!start || !end) {
+    // ถ้าไม่มีเวลาเริ่ม-จบ เทียบแค่วันที่
+    const targetDayEnd = new Date(year, month - 1, day, 23, 59, 59);
+    return now.getTime() > targetDayEnd.getTime();
+  }
+
+  const [sH, sM] = start.split(':').map(Number);
+  const [eH, eM] = end.split(':').map(Number);
+  const endDate = new Date(year, month - 1, day, eH, eM, 0);
+  if (eH * 60 + eM < sH * 60 + sM) endDate.setDate(endDate.getDate() + 1);
+
+  const limitMins = (round.lateLimitMinutes !== '' && round.lateLimitMinutes !== undefined && round.lateLimitMinutes !== null && parseInt(round.lateLimitMinutes) >= 0)
+    ? parseInt(round.lateLimitMinutes) : 0;
+  const deadline = new Date(endDate.getTime() + (limitMins * 60000));
+  return now.getTime() > deadline.getTime();
+}
+
+// สร้างโครงสร้างแถวของแบบฟอร์ม (แยกจุดเดี่ยว, โซนแม่, และจุดลูก)
+function buildFormRowHierarchy(formId) {
+  const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
+  const areas = (patrolData.areas || [])
+    .filter(a => parseInt(a.formId) === parseInt(formId))
+    .sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
+
+  const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+  const standalone = areas.filter(a => !a.parentAreaId && !areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+
+  const items = [];
+  standalone.forEach(s => {
+    items.push({ type: 'standalone', area: s, parent: null, children: [] });
+  });
+  parentZones.forEach(p => {
+    const children = areas.filter(c => cleanId(c.parentAreaId) === cleanId(p.id));
+    items.push({ type: 'parent', area: p, parent: p, children: children });
+  });
+  return items;
+}
+
+// ตรวจจับว่า Log นี้มีการตรวจจุดตรวจ (หรือโซนลูก) หรือไม่
+function evaluateCheckpointLogs(logsInSlot, checkpointName, parentZoneName = '') {
+  if (!logsInSlot || logsInSlot.length === 0) return null;
+
+  const matched = [];
+  let hasAbnormal = false;
+  let hasLate = false;
+  const cLower = checkpointName.trim().toLowerCase();
+  const pLower = parentZoneName ? parentZoneName.trim().toLowerCase() : '';
+
+  logsInSlot.forEach(l => {
+    let dObj = {};
+    try { dObj = JSON.parse(l.detailsJson || '{}'); } catch(e) {}
+    const keys = Object.keys(dObj);
+
+    let foundVal = null;
+    for (let k of keys) {
+      if (k.includes(' > ')) {
+        const parts = k.split(' > ');
+        const kp = parts[0].trim().toLowerCase();
+        const kc = parts[1].trim().toLowerCase();
+        if (kc === cLower && (!pLower || kp === pLower)) {
+          foundVal = dObj[k]; break;
+        }
+      } else if (k.trim().toLowerCase() === cLower) {
+        foundVal = dObj[k]; break;
+      }
+    }
+
+    if (foundVal !== null) {
+      matched.push({ log: l, checkStatus: foundVal });
+      if (foundVal !== 'ปกติ' || l.overallStatus === 'ABNORMAL') hasAbnormal = true;
+      if (isTrue(l.isLate)) hasLate = true;
+    }
+  });
+
+  if (matched.length === 0) return null;
+  return { matched, hasAbnormal, hasLate, count: matched.length, latestLog: matched[matched.length - 1].log };
+}
+
+// ประเมินสถานะระดับโซนแม่ (รวมสถานะของลูกทุกตัวข้างใน)
+function evaluateParentZoneLogs(logsInSlot, parentArea, childrenAreas) {
+  if (!logsInSlot || logsInSlot.length === 0 || !childrenAreas || childrenAreas.length === 0) return null;
+
+  let inspectedChildrenCount = 0;
+  let hasAbnormal = false;
+  let hasLate = false;
+  const matchedLogsMap = new Map();
+
+  childrenAreas.forEach(child => {
+    const res = evaluateCheckpointLogs(logsInSlot, child.areaName, parentArea.areaName);
+    if (res) {
+      inspectedChildrenCount++;
+      if (res.hasAbnormal) hasAbnormal = true;
+      if (res.hasLate) hasLate = true;
+      res.matched.forEach(m => matchedLogsMap.set(String(m.log.id), m.log));
+    }
+  });
+
+  if (inspectedChildrenCount === 0) return null;
+  const allLogs = Array.from(matchedLogsMap.values());
+  return {
+    inspectedChildrenCount,
+    totalChildren: childrenAreas.length,
+    isComplete: inspectedChildrenCount === childrenAreas.length,
+    hasAbnormal,
+    hasLate,
+    logs: allLogs,
+    latestLog: allLogs[allLogs.length - 1]
+  };
+}
+
+// จัดทำดัชนี Log ตาม (formId -> dateKey -> roundId -> logs[]) เพื่อคำนวณทุกชั้นใน 0.005 วินาที
+function indexLogsForMatrix(logsList, allRounds) {
+  const idx = {};
+  let minDateKey = null;
+  (logsList || []).forEach(l => {
+    const bInfo = getPatrolBusinessDateInfo(l, allRounds);
+    const rObj = matchLogToRoundObj(l, allRounds);
+    if (!rObj) return;
+    if (!minDateKey || bInfo.dateKey < minDateKey) minDateKey = bInfo.dateKey;
+
+    const fKey = String(l.formId);
+    if (!idx[fKey]) idx[fKey] = {};
+    if (!idx[fKey][bInfo.dateKey]) idx[fKey][bInfo.dateKey] = {};
+    if (!idx[fKey][bInfo.dateKey][String(rObj.id)]) idx[fKey][bInfo.dateKey][String(rObj.id)] = [];
+    idx[fKey][bInfo.dateKey][String(rObj.id)].push(l);
+  });
+  return { idx, minDateKey };
+}
+
+// -------------------------------------------------------------------------
+// การนำทาง Drill-Down (ทุกเดือน -> เดือน -> วัน) & ย้อนกลับ
+// -------------------------------------------------------------------------
+function updateMatrixBreadcrumb() {
+  const bc = document.getElementById('matrixBreadcrumb');
+  const backBtn = document.getElementById('btnMatrixBack');
+  const yThai = matrixState.year + 543;
+
+  if (matrixState.level === 'year') {
+    backBtn.classList.add('hidden');
+    bc.innerHTML = `<span class="px-2.5 py-1 bg-blue-100 text-blue-800 rounded-lg font-black">ปี ${yThai} (ภาพรวมทุกเดือน)</span>`;
+  } else if (matrixState.level === 'month') {
+    backBtn.classList.remove('hidden');
+    bc.innerHTML = `
+      <button onclick="matrixDrillToYear()" class="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 rounded-lg transition">ปี ${yThai} (ทุกเดือน)</button>
+      <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+      <span class="px-2.5 py-1 bg-blue-100 text-blue-800 rounded-lg font-black">เดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai}</span>
+    `;
+  } else {
+    backBtn.classList.remove('hidden');
+    bc.innerHTML = `
+      <button onclick="matrixDrillToYear()" class="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 rounded-lg transition">ปี ${yThai} (ทุกเดือน)</button>
+      <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+      <button onclick="matrixDrillToMonth(${matrixState.month})" class="px-2.5 py-1 bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 rounded-lg transition">เดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]}</button>
+      <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+      <span class="px-2.5 py-1 bg-blue-600 text-white rounded-lg font-black">วันที่ ${matrixState.day} ${MATRIX_SHORT_MONTHS[matrixState.month - 1]} ${yThai}</span>
+    `;
+  }
+}
+
+async function matrixDrillToYear() {
+  matrixState.level = 'year';
+  document.getElementById('matrixFilterMonth').value = '';
+  document.getElementById('matrixFilterDay').value = '';
+  updateMatrixFilterVisibility();
+  await loadAndRenderMatrix();
+}
+
+async function matrixDrillToMonth(m) {
+  matrixState.month = parseInt(m);
+  matrixState.level = 'month';
+  document.getElementById('matrixFilterMonth').value = String(matrixState.month);
+  populateMatrixDaySelect();
+  document.getElementById('matrixFilterDay').value = '';
+  updateMatrixFilterVisibility();
+  await loadAndRenderMatrix();
+}
+
+async function matrixDrillToDay(d) {
+  matrixState.day = parseInt(d);
+  matrixState.level = 'day';
+  document.getElementById('matrixFilterDay').value = String(matrixState.day);
+  updateMatrixFilterVisibility();
+  await loadAndRenderMatrix();
+}
+
+function matrixStepBack() {
+  if (matrixState.level === 'day') matrixDrillToMonth(matrixState.month);
+  else if (matrixState.level === 'month') matrixDrillToYear();
+}
+
+function toggleMatrixParentZone(parentId) {
+  const key = String(parentId);
+  matrixState.collapsedZones[key] = !matrixState.collapsedZones[key];
+  renderMatrixView();
+}
+
+function toggleAllMatrixParentZones(collapse) {
+  (patrolData.areas || []).forEach(a => {
+    matrixState.collapsedZones[String(a.id)] = collapse;
+  });
+  renderMatrixView();
+}
+
+// -------------------------------------------------------------------------
+// วาดหน้าจอหลักของ Matrix ทั้ง 3 ชั้น
+// -------------------------------------------------------------------------
+function renderMatrixView() {
+  updateMatrixBreadcrumb();
+  const container = document.getElementById('matrixTableContainer');
+  const showInactRounds = document.getElementById('matrixShowInactiveRounds')?.checked;
+  const showInactForms = document.getElementById('matrixShowInactiveForms')?.checked;
+
+  const allRounds = patrolData.rounds || [];
+  const visibleRounds = getMatrixVisibleRounds(showInactRounds);
+  const visibleForms = getMatrixVisibleForms(showInactForms, matrixState.formId);
+
+  if (visibleForms.length === 0 || visibleRounds.length === 0) {
+    container.innerHTML = `<div class="bg-white p-10 rounded-3xl border border-slate-200 text-center text-slate-400 font-bold text-xs">ไม่พบข้อมูลแบบฟอร์มหรือรอบเวลาที่เปิดใช้งาน</div>`;
+    return;
+  }
+
+  let kpiTotal = 0, kpiDone = 0, kpiMissed = 0, kpiIssue = 0;
+
+  if (matrixState.level === 'day') {
+    // =====================================================================
+    // ชั้นที่ 3: รายวัน (จุดตรวจ x รอบเวลาที่ 1..6)
+    // =====================================================================
+    const logs = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
+    const { idx } = indexLogsForMatrix(logs, allRounds);
+    const pad = n => String(n).padStart(2, '0');
+    const dateKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(matrixState.day)}`;
+
+    let html = '';
+    visibleForms.forEach(form => {
+      const formItems = buildFormRowHierarchy(form.id);
+      if (formItems.length === 0) return;
+
+      let tbodyHtml = '';
+      const renderRow = (name, isParent, isChild, parentArea, children, roundRenderFn) => {
+        const isCollapsed = isParent && matrixState.collapsedZones[String(parentArea.id)];
+        const rowBg = isParent ? 'bg-blue-50/70 hover:bg-blue-100/60 cursor-pointer' : (isChild ? 'bg-white hover:bg-slate-50' : 'bg-white hover:bg-slate-50');
+        const nameHtml = isParent
+          ? `<div onclick="toggleMatrixParentZone(${parentArea.id})" class="flex items-center gap-1.5 font-black text-blue-900">
+               <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4 text-blue-600 shrink-0"></i>
+               <span>${name}</span>
+               <span class="text-[9px] bg-white px-1.5 py-0.5 rounded border border-blue-200 text-blue-600 shrink-0">${children.length} จุด</span>
+             </div>`
+          : (isChild ? `<div class="pl-6 flex items-center gap-1.5 text-slate-700 font-bold"><span class="text-slate-300">↳</span><span>${name}</span></div>`
+                     : `<div class="font-bold text-slate-800">${name}</div>`);
+
+        const cellsHtml = visibleRounds.map(r => roundRenderFn(r)).join('');
+        return `<tr class="border-b border-slate-100 transition ${rowBg}"><td class="p-2.5 text-xs sticky left-0 bg-inherit z-10 border-r border-slate-200 min-w-[200px]">${nameHtml}</td>${cellsHtml}</tr>`;
+      };
+
+      const buildDailyCell = (res, round, areaName, parentName = '', isParentAgg = false) => {
+        if (!res) {
+          const overdue = isRoundOverdueForDate(matrixState.year, matrixState.month, matrixState.day, round);
+          if (!isParentAgg) {
+            if (overdue) { kpiTotal++; kpiMissed++; }
+          }
+          if (overdue) {
+            return `<td class="p-2 text-center border-r border-slate-100 bg-red-50/40"><span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-100 text-red-600 font-black text-xs">✗</span><p class="text-[9px] text-red-600 font-bold mt-0.5">ขาดส่ง</p></td>`;
+          } else {
+            return `<td class="p-2 text-center border-r border-slate-100 bg-slate-50/50"><span class="text-slate-300 font-black text-sm">-</span><p class="text-[9px] text-slate-400 mt-0.5">รอตรวจ</p></td>`;
+          }
+        }
+
+        if (!isParentAgg) {
+          kpiTotal++; kpiDone++;
+          if (res.hasAbnormal || res.hasLate) kpiIssue++;
+        }
+
+        const latest = res.latestLog;
+        const cleanCard = String(latest.cardId || '-').replace(/^'/, '').trim();
+        const extraCount = (isParentAgg ? res.logs.length : res.count);
+        const logIds = (isParentAgg ? res.logs : res.matched.map(m => m.log)).map(x => x.id);
+
+        let bgCls = 'bg-emerald-50/60 hover:bg-emerald-100/80 border-emerald-200';
+        let badgeHtml = `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-500 text-white font-black text-[10px]"><i data-lucide="check" class="w-3 h-3"></i> ปกติ</span>`;
+
+        if (isParentAgg && !res.isComplete) {
+          bgCls = 'bg-amber-50/70 hover:bg-amber-100 border-amber-200';
+          badgeHtml = `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500 text-white font-black text-[10px]">ไม่ครบ (${res.inspectedChildrenCount}/${res.totalChildren})</span>`;
+        } else if (res.hasAbnormal) {
+          bgCls = 'bg-amber-50/80 hover:bg-amber-100 border-amber-300';
+          badgeHtml = `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500 text-white font-black text-[10px]"><i data-lucide="alert-triangle" class="w-3 h-3"></i> ผิดปกติ</span>`;
+        } else if (res.hasLate) {
+          bgCls = 'bg-rose-50/60 hover:bg-rose-100/80 border-rose-200';
+          badgeHtml = `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-rose-500 text-white font-black text-[10px]"><i data-lucide="clock" class="w-3 h-3"></i> ปกติ (ล่าช้า)</span>`;
+        }
+
+        const safeTitle = `${areaName} • ${round.roundName}`.replace(/'/g, '');
+        return `
+          <td onclick='openMatrixCellLogsModal(${JSON.stringify(logIds)}, "${safeTitle}")' class="p-2 text-center border-r border-slate-100 cursor-pointer transition ${bgCls}">
+            <div class="flex flex-col items-center gap-0.5">
+              ${badgeHtml}
+              <p class="font-bold text-[10px] text-slate-800 leading-tight mt-0.5 truncate max-w-[130px]">${latest.officerName}</p>
+              <p class="text-[9px] text-blue-600 font-mono font-bold leading-none">${cleanCard}</p>
+              <p class="text-[8.5px] text-slate-500 leading-tight truncate max-w-[130px]">${latest.officerPosition || '-'}</p>
+              ${extraCount > 1 ? `<span class="text-[8.5px] font-black text-indigo-600 bg-indigo-50 px-1.5 rounded border border-indigo-200 mt-0.5">ส่ง ${extraCount} ครั้ง</span>` : ''}
+            </div>
+          </td>`;
+      };
+
+      formItems.forEach(item => {
+        if (item.type === 'standalone') {
+          tbodyHtml += renderRow(item.area.areaName, false, false, null, [], (r) => {
+            const logsSlot = idx[String(form.id)]?.[dateKey]?.[String(r.id)] || [];
+            const res = evaluateCheckpointLogs(logsSlot, item.area.areaName, '');
+            return buildDailyCell(res, r, item.area.areaName, '', false);
+          });
+        } else {
+          const isCollapsed = matrixState.collapsedZones[String(item.area.id)];
+          tbodyHtml += renderRow(item.area.areaName, true, false, item.area, item.children, (r) => {
+            const logsSlot = idx[String(form.id)]?.[dateKey]?.[String(r.id)] || [];
+            const pRes = evaluateParentZoneLogs(logsSlot, item.area, item.children);
+            return buildDailyCell(pRes, r, item.area.areaName, '', true);
+          });
+          if (!isCollapsed) {
+            item.children.forEach(child => {
+              tbodyHtml += renderRow(child.areaName, false, true, item.area, [], (r) => {
+                const logsSlot = idx[String(form.id)]?.[dateKey]?.[String(r.id)] || [];
+                const cRes = evaluateCheckpointLogs(logsSlot, child.areaName, item.area.areaName);
+                return buildDailyCell(cRes, r, child.areaName, item.area.areaName, false);
+              });
+            });
+          }
+        }
+      });
+
+      html += `
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-slate-800 text-white flex justify-between items-center">
+            <h5 class="font-black text-xs sm:text-sm flex items-center gap-2"><i data-lucide="clipboard-check" class="w-4 h-4 text-blue-400"></i> ${form.formName}</h5>
+            <span class="text-[10px] text-slate-300 font-bold">วันที่ ${matrixState.day} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${matrixState.year + 543}</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 font-bold text-[11px] border-b border-slate-200">
+                <tr>
+                  <th class="p-2.5 sticky left-0 bg-slate-100 z-20 border-r border-slate-200 min-w-[200px]">พื้นที่ / จุดตรวจ</th>
+                  ${visibleRounds.map(r => `<th class="p-2.5 text-center border-r border-slate-200 min-w-[135px]"><div class="font-black">${r.roundName}</div><div class="text-[9px] text-slate-500 font-normal">${r.timeRange}</div></th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>${tbodyHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+    });
+    container.innerHTML = html;
+
+  } else if (matrixState.level === 'month') {
+    // =====================================================================
+    // ชั้นที่ 2: รายเดือน (ตารางปฏิทิน วันที่ 1 - 31 แยกบล็อกตามรอบเวลา)
+    // =====================================================================
+    const logs = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
+    const { idx } = indexLogsForMatrix(logs, allRounds);
+    const daysInMonth = new Date(matrixState.year, matrixState.month, 0).getDate();
+    const roundsToShow = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
+    const pad = n => String(n).padStart(2, '0');
+
+    let html = '';
+    roundsToShow.forEach(round => {
+      let roundBlocksHtml = '';
+      visibleForms.forEach(form => {
+        const formItems = buildFormRowHierarchy(form.id);
+        if (formItems.length === 0) return;
+
+        let tbodyHtml = `<tr class="bg-slate-100/80"><td colspan="${daysInMonth + 2}" class="px-3 py-1.5 font-black text-[11px] text-slate-700 border-b border-slate-200"><i data-lucide="file-text" class="w-3.5 h-3.5 inline mr-1 text-blue-600"></i>${form.formName}</td></tr>`;
+
+        const buildMonthDayCell = (d, evalFn, isParentAgg = false, titlePrefix = '') => {
+          const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(d)}`;
+          const logsSlot = idx[String(form.id)]?.[dKey]?.[String(round.id)] || [];
+          const res = evalFn(logsSlot);
+
+          if (!res) {
+            const overdue = isRoundOverdueForDate(matrixState.year, matrixState.month, d, round);
+            if (!isParentAgg && overdue) { kpiTotal++; kpiMissed++; }
+            if (overdue) {
+              return `<td onclick="matrixDrillToDay(${d})" class="p-1 text-center border-r border-slate-100 bg-red-50/40 hover:bg-red-100 cursor-pointer transition" title="วันที่ ${d}: ขาดส่ง (คลิกเพื่อดูรายละเอียดวัน)"><span class="text-red-500 font-black text-[11px]">✗</span></td>`;
+            }
+            return `<td class="p-1 text-center border-r border-slate-100 bg-slate-50/40"><span class="text-slate-300 text-[10px]">-</span></td>`;
+          }
+
+          if (!isParentAgg) {
+            kpiTotal++; kpiDone++;
+            if (res.hasAbnormal || res.hasLate) kpiIssue++;
+          }
+
+          const logIds = (isParentAgg ? res.logs : res.matched.map(m => m.log)).map(x => x.id);
+          let iconHtml = `<span class="text-emerald-600 font-black text-xs">✓</span>`;
+          let bgCls = 'bg-emerald-50/60 hover:bg-emerald-100';
+
+          if (isParentAgg && !res.isComplete) {
+            iconHtml = `<span class="text-amber-600 font-black text-[10px]">!</span>`;
+            bgCls = 'bg-amber-50 hover:bg-amber-100';
+          } else if (res.hasAbnormal) {
+            iconHtml = `<span class="text-amber-600 font-black text-xs">!</span>`;
+            bgCls = 'bg-amber-100/70 hover:bg-amber-200';
+          } else if (res.hasLate) {
+            iconHtml = `<span class="text-rose-600 font-black text-[11px]">⏰</span>`;
+            bgCls = 'bg-rose-50 hover:bg-rose-100';
+          }
+
+          const safeTitle = `${titlePrefix} • วันที่ ${d} (${round.roundName})`.replace(/'/g, '');
+          return `<td onclick='openMatrixCellLogsModal(${JSON.stringify(logIds)}, "${safeTitle}", ${d})' class="p-1 text-center border-r border-slate-100 cursor-pointer transition ${bgCls}" title="คลิกดูผู้ส่งรายงาน">${iconHtml}</td>`;
+        };
+
+        const renderMonthRow = (name, isParent, isChild, parentArea, children, evalFn) => {
+          const isCollapsed = isParent && matrixState.collapsedZones[String(parentArea.id)];
+          const rowBg = isParent ? 'bg-blue-50/40 hover:bg-blue-50 cursor-pointer' : 'bg-white hover:bg-slate-50';
+          const nameHtml = isParent
+            ? `<div onclick="toggleMatrixParentZone(${parentArea.id})" class="flex items-center gap-1 font-black text-blue-900 text-[11px]">
+                 <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
+                 <span class="truncate max-w-[160px]" title="${name}">${name}</span>
+               </div>`
+            : (isChild ? `<div class="pl-4 flex items-center gap-1 text-slate-700 font-bold text-[11px]"><span class="text-slate-300">↳</span><span class="truncate max-w-[155px]" title="${name}">${name}</span></div>`
+                       : `<div class="font-bold text-slate-800 text-[11px] truncate max-w-[175px]" title="${name}">${name}</div>`);
+
+          let doneDays = 0, dueDays = 0;
+          let daysHtml = '';
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(d)}`;
+            const logsSlot = idx[String(form.id)]?.[dKey]?.[String(round.id)] || [];
+            const res = evalFn(logsSlot);
+            const overdue = isRoundOverdueForDate(matrixState.year, matrixState.month, d, round);
+            if (res || overdue) dueDays++;
+            if (res) doneDays++;
+            daysHtml += buildMonthDayCell(d, evalFn, isParent, name);
+          }
+
+          const pct = dueDays > 0 ? Math.round((doneDays / dueDays) * 100) : 0;
+          const sumCls = dueDays === 0 ? 'text-slate-400' : (pct === 100 ? 'text-emerald-700 bg-emerald-50' : (pct >= 70 ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50'));
+
+          tbodyHtml += `
+            <tr class="border-b border-slate-100 ${rowBg}">
+              <td class="p-2 sticky left-0 bg-inherit z-10 border-r border-slate-200 min-w-[185px]">${nameHtml}</td>
+              ${daysHtml}
+              <td class="p-1.5 text-center font-black text-[10px] ${sumCls} whitespace-nowrap">${doneDays}/${dueDays} (${pct}%)</td>
+            </tr>`;
+        };
+
+        formItems.forEach(item => {
+          if (item.type === 'standalone') {
+            renderMonthRow(item.area.areaName, false, false, null, [], (logsSlot) => evaluateCheckpointLogs(logsSlot, item.area.areaName, ''));
+          } else {
+            const isCollapsed = matrixState.collapsedZones[String(item.area.id)];
+            renderMonthRow(item.area.areaName, true, false, item.area, item.children, (logsSlot) => evaluateParentZoneLogs(logsSlot, item.area, item.children));
+            if (!isCollapsed) {
+              item.children.forEach(child => {
+                renderMonthRow(child.areaName, false, true, item.area, [], (logsSlot) => evaluateCheckpointLogs(logsSlot, child.areaName, item.area.areaName));
+              });
+            }
+          }
+        });
+
+        roundBlocksHtml += tbodyHtml;
+      });
+
+      let dayHeaders = '';
+      for (let d = 1; d <= daysInMonth; d++) {
+        dayHeaders += `<th onclick="matrixDrillToDay(${d})" class="p-1 text-center border-r border-slate-200 min-w-[26px] cursor-pointer hover:bg-blue-600 hover:text-white transition" title="คลิกเพื่อเจาะลึกวันที่ ${d}">${d}</th>`;
+      }
+
+      html += `
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-800 text-white flex justify-between items-center">
+            <h5 class="font-black text-xs sm:text-sm flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-blue-400"></i> ${round.roundName} <span class="text-slate-300 font-normal text-xs">(${round.timeRange})</span></h5>
+            <span class="text-[10px] text-blue-300 font-bold">คลิกที่เลขวันที่เพื่อดูรายละเอียดรายวัน</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 font-bold text-[10px] border-b border-slate-200">
+                <tr>
+                  <th class="p-2 sticky left-0 bg-slate-100 z-20 border-r border-slate-200 min-w-[185px]">จุดตรวจ (พับ/กางโซนได้)</th>
+                  ${dayHeaders}
+                  <th class="p-2 text-center min-w-[75px]">รวมเดือน</th>
+                </tr>
+              </thead>
+              <tbody>${roundBlocksHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+    });
+    container.innerHTML = html;
+
+  } else {
+    // =====================================================================
+    // ชั้นที่ 1: ภาพรวมทั้งปี / ทุกเดือน (จุดตรวจ x 12 เดือน ม.ค. - ธ.ค.)
+    // =====================================================================
+    const logs = matrixState.yearCache[matrixState.year] || [];
+    const { idx, minDateKey } = indexLogsForMatrix(logs, allRounds);
+    const roundsToEval = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
+    const pad = n => String(n).padStart(2, '0');
+    const now = new Date();
+    const minMonthKey = minDateKey ? minDateKey.substring(0, 7) : `${matrixState.year}-12`;
+
+    let html = '';
+    visibleForms.forEach(form => {
+      const formItems = buildFormRowHierarchy(form.id);
+      if (formItems.length === 0) return;
+
+      let tbodyHtml = '';
+      const renderYearRow = (name, isParent, isChild, parentArea, evalFn) => {
+        const isCollapsed = isParent && matrixState.collapsedZones[String(parentArea.id)];
+        const rowBg = isParent ? 'bg-blue-50/50 hover:bg-blue-100/50 cursor-pointer' : 'bg-white hover:bg-slate-50';
+        const nameHtml = isParent
+          ? `<div onclick="toggleMatrixParentZone(${parentArea.id})" class="flex items-center gap-1.5 font-black text-blue-900 text-[11px]">
+               <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
+               <span>${name}</span>
+             </div>`
+          : (isChild ? `<div class="pl-5 flex items-center gap-1 text-slate-700 font-bold text-[11px]"><span class="text-slate-300">↳</span><span>${name}</span></div>`
+                     : `<div class="font-bold text-slate-800 text-[11px]">${name}</div>`);
+
+        let yrDone = 0, yrDue = 0;
+        let monthCells = '';
+
+        for (let m = 1; m <= 12; m++) {
+          const curMonthKey = `${matrixState.year}-${pad(m)}`;
+          const daysInM = new Date(matrixState.year, m, 0).getDate();
+          const isFutureMonth = (matrixState.year > now.getFullYear()) || (matrixState.year === now.getFullYear() && m > (now.getMonth() + 1));
+          const isBeforeSystemStart = (minDateKey && curMonthKey < minMonthKey);
+
+          if (isFutureMonth || isBeforeSystemStart) {
+            monthCells += `<td class="p-2 text-center border-r border-slate-100 bg-slate-50/50 text-slate-300 text-[10px]">-</td>`;
+            continue;
+          }
+
+          let mDone = 0, mDue = 0, mIssue = 0;
+          for (let d = 1; d <= daysInM; d++) {
+            const dKey = `${matrixState.year}-${pad(m)}-${pad(d)}`;
+            if (minDateKey && dKey < minDateKey) continue; // เริ่มนับตั้งแต่วันแรกที่เริ่มใช้งานในปีนั้น
+
+            roundsToEval.forEach(r => {
+              const logsSlot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+              const res = evalFn(logsSlot);
+              const overdue = isRoundOverdueForDate(matrixState.year, m, d, r);
+              if (res || overdue) {
+                mDue++;
+                if (!isParent) kpiTotal++;
+              }
+              if (res) {
+                mDone++;
+                if (!isParent) {
+                  kpiDone++;
+                  if (res.hasAbnormal || res.hasLate) kpiIssue++;
+                }
+                if (res.hasAbnormal || res.hasLate) mIssue++;
+              } else if (overdue && !isParent) {
+                kpiMissed++;
+              }
+            });
+          }
+
+          yrDone += mDone; yrDue += mDue;
+          const pct = mDue > 0 ? Math.round((mDone / mDue) * 100) : 0;
+          const cls = mDue === 0 ? 'bg-slate-50 text-slate-400' : (pct === 100 ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : (pct >= 70 ? 'bg-amber-50 text-amber-800 hover:bg-amber-100' : 'bg-red-50 text-red-700 hover:bg-red-100'));
+
+          monthCells += `
+            <td onclick="matrixDrillToMonth(${m})" class="p-1.5 text-center border-r border-slate-100 cursor-pointer transition ${cls}" title="คลิกเพื่อเจาะดูรายวันของเดือน${MATRIX_THAI_MONTHS[m - 1]}">
+              <div class="font-black text-[11px]">${pct}%</div>
+              <div class="text-[9px] opacity-80">${mDone}/${mDue}</div>
+            </td>`;
+        }
+
+        const yrPct = yrDue > 0 ? Math.round((yrDone / yrDue) * 100) : 0;
+        tbodyHtml += `
+          <tr class="border-b border-slate-100 ${rowBg}">
+            <td class="p-2.5 sticky left-0 bg-inherit z-10 border-r border-slate-200 min-w-[190px]">${nameHtml}</td>
+            ${monthCells}
+            <td class="p-2 text-center font-black text-[11px] text-slate-800 bg-slate-50 whitespace-nowrap">${yrDone}/${yrDue} (${yrPct}%)</td>
+          </tr>`;
+      };
+
+      formItems.forEach(item => {
+        if (item.type === 'standalone') {
+          renderYearRow(item.area.areaName, false, false, null, (logsSlot) => evaluateCheckpointLogs(logsSlot, item.area.areaName, ''));
+        } else {
+          const isCollapsed = matrixState.collapsedZones[String(item.area.id)];
+          renderYearRow(item.area.areaName, true, false, item.area, (logsSlot) => evaluateParentZoneLogs(logsSlot, item.area, item.children));
+          if (!isCollapsed) {
+            item.children.forEach(child => {
+              renderYearRow(child.areaName, false, true, item.area, (logsSlot) => evaluateCheckpointLogs(logsSlot, child.areaName, item.area.areaName));
+            });
+          }
+        }
+      });
+
+      html += `
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-slate-800 text-white flex justify-between items-center">
+            <h5 class="font-black text-xs sm:text-sm flex items-center gap-2"><i data-lucide="calendar" class="w-4 h-4 text-blue-400"></i> ${form.formName}</h5>
+            <span class="text-[10px] text-blue-300 font-bold">คลิกที่เดือนเพื่อดูตารางปฏิทิน 31 วัน</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 font-bold text-[11px] border-b border-slate-200">
+                <tr>
+                  <th class="p-2.5 sticky left-0 bg-slate-100 z-20 border-r border-slate-200 min-w-[190px]">พื้นที่ / จุดตรวจ</th>
+                  ${MATRIX_SHORT_MONTHS.map((mName, i) => `<th onclick="matrixDrillToMonth(${i + 1})" class="p-2 text-center border-r border-slate-200 min-w-[58px] cursor-pointer hover:bg-blue-600 hover:text-white transition" title="เจาะดูเดือน${MATRIX_THAI_MONTHS[i]}">${mName}</th>`).join('')}
+                  <th class="p-2 text-center min-w-[90px]">รวมทั้งปี</th>
+                </tr>
+              </thead>
+              <tbody>${tbodyHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+    });
+    container.innerHTML = html;
+  }
+
+  // อัปเดตการ์ด KPI 4 กล่อง
+  document.getElementById('mtxKpiTotal').textContent = kpiTotal.toLocaleString();
+  document.getElementById('mtxKpiDone').textContent = kpiDone.toLocaleString();
+  document.getElementById('mtxKpiRate').textContent = `ครบถ้วน ${kpiTotal > 0 ? ((kpiDone / kpiTotal) * 100).toFixed(1) : 0}%`;
+  document.getElementById('mtxKpiMissed').textContent = kpiMissed.toLocaleString();
+  document.getElementById('mtxKpiIssue').textContent = kpiIssue.toLocaleString();
+  lucide.createIcons();
+}
+
+// ป๊อปอัปแสดงรายการ Log เมื่อคลิกที่ช่องตาราง Matrix (พร้อมปุ่มกดเปิดสรุปผลฉบับเต็มเหมือนหน้าเจ้าหน้าที่)
+function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
+  const logs = [];
+  const allPools = [...(matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || []), ...(matrixState.yearCache[matrixState.year] || [])];
+  const seen = new Set();
+
+  (logIds || []).forEach(id => {
+    if (seen.has(String(id))) return;
+    const found = allPools.find(l => String(l.id) === String(id)) || findPatrolLogById(id);
+    if (found) {
+      seen.add(String(id));
+      logs.push(found);
+      // ฝากเข้า currentAdminFilteredLogs ชั่วคราวเพื่อให้ reopenPatrolSummaryModal หาเจอ
+      if (!currentAdminFilteredLogs.some(x => String(x.id) === String(found.id))) {
+        currentAdminFilteredLogs.push(found);
+      }
+    }
+  });
+
+  if (logs.length === 0) return;
+
+  // ถ้ามีแค่ 1 รายการในโหมดรายวัน ให้เปิดหน้าสรุปผลฉบับเต็มขึ้นมาเลยทันที
+  if (logs.length === 1 && matrixState.level === 'day') {
+    reopenPatrolSummaryModal(logs[0].id);
+    return;
+  }
+
+  document.getElementById('mtxCellModalTitle').textContent = title;
+  document.getElementById('mtxCellModalSub').textContent = `พบรายงานทั้งหมด ${logs.length} รายการ (คลิกที่การ์ดเพื่อดูสรุปผลฉบับเต็ม)`;
+
+  document.getElementById('mtxCellModalBody').innerHTML = logs.map(l => {
+    const isNorm = l.overallStatus === 'NORMAL';
+    const isLate = isTrue(l.isLate);
+    const cleanCard = String(l.cardId || '-').replace(/^'/, '').trim();
+    return `
+      <div class="p-3.5 bg-slate-50 border border-slate-200 hover:border-blue-400 rounded-2xl space-y-2 transition">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <p class="font-black text-slate-800">${l.officerName} <span class="text-blue-600 font-mono text-[11px]">(${cleanCard})</span></p>
+            <p class="text-[10px] text-slate-500">${l.officerPosition || '-'} • <span class="font-mono">${l.timestamp}</span></p>
+          </div>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${isNorm ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</span>
+            ${isLate ? `<span class="px-2 py-0.5 rounded-lg text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200">ล่าช้า ${formatDurationMinutes(l.lateMinutes)}</span>` : ''}
+          </div>
+        </div>
+        ${isLate && l.lateReason ? `<p class="text-[11px] text-rose-700 bg-rose-50 p-2 rounded-xl border border-rose-100"><b>เหตุผลล่าช้า:</b> ${l.lateReason}</p>` : ''}
+        ${!isNorm && l.abnormalDetails ? `<p class="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-100"><b>พบไม่ปกติ:</b> ${l.abnormalDetails}</p>` : ''}
+        <div class="flex gap-2 pt-1">
+          <button onclick="closeModal('modalMatrixCellDetail'); reopenPatrolSummaryModal(${l.id});" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-[11px] shadow-sm transition">
+            เปิดหน้าสรุปผลฉบับเต็ม
+          </button>
+          ${optionalDay ? `<button onclick="closeModal('modalMatrixCellDetail'); matrixDrillToDay(${optionalDay});" class="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl font-bold text-[11px]">ดูทั้งวัน</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  openModal('modalMatrixCellDetail');
+  lucide.createIcons();
+}
+
+// =========================================================================
+// ระบบ Export PDF / Print / Excel สำหรับแท็บสรุปความครบถ้วน (เฉพาะชั้นปัจจุบัน vs ทุกชั้น)
+// =========================================================================
+let currentMatrixExportType = 'pdf';
+
+function openMatrixExportModal(type) {
+  currentMatrixExportType = type;
+  document.getElementById('mtxExportModalTitle').innerHTML = type === 'pdf'
+    ? '<i data-lucide="printer" class="w-5 h-5 text-rose-600"></i> ส่งออกรายงานสรุปผล (PDF / พิมพ์)'
+    : '<i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i> ส่งออกรายงานสรุปผล (Excel)';
+
+  document.getElementById('mtxExportPdfButtons').classList.toggle('hidden', type !== 'pdf');
+  document.getElementById('mtxExportExcelButtons').classList.toggle('hidden', type !== 'excel');
+
+  const yThai = matrixState.year + 543;
+  let curTitle = '', curDesc = '';
+  if (matrixState.level === 'year') {
+    curTitle = `เฉพาะชั้นที่ 1: ภาพรวมรายปี ${yThai} (12 เดือน)`;
+    curDesc = 'ตารางแสดงอัตราความครบถ้วนรายเดือน ม.ค. – ธ.ค.';
+  } else if (matrixState.level === 'month') {
+    curTitle = `เฉพาะชั้นที่ 2: ตารางรายเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai}`;
+    curDesc = 'ตารางปฏิทินวันที่ 1–31 แยกตามรอบเวลา + สรุปข้อยกเว้น';
+  } else {
+    curTitle = `เฉพาะชั้นที่ 3: รายละเอียดรายวัน (วันที่ ${matrixState.day} ${MATRIX_SHORT_MONTHS[matrixState.month - 1]} ${yThai})`;
+    curDesc = 'ตารางจุดตรวจเทียบกับรอบเวลา พร้อมชื่อ-รหัส-ตำแหน่งผู้รายงาน';
+  }
+
+  document.getElementById('lblMtxScopeCurrentTitle').textContent = curTitle;
+  document.getElementById('lblMtxScopeCurrentDesc').textContent = curDesc;
+  document.querySelector('input[name="mtxExportScope"][value="current"]').checked = true;
+  updateMatrixExportScopeUI();
+
+  openModal('modalMatrixExportOptions');
+  lucide.createIcons();
+}
+
+function updateMatrixExportScopeUI() {
+  const val = document.querySelector('input[name="mtxExportScope"]:checked')?.value || 'current';
+  document.getElementById('lblMtxScopeCurrent').className = val === 'current'
+    ? 'flex items-start gap-3 p-3.5 rounded-2xl border-2 border-blue-500 bg-blue-50/50 cursor-pointer transition'
+    : 'flex items-start gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition';
+  document.getElementById('lblMtxScopeAll').className = val === 'all'
+    ? 'flex items-start gap-3 p-3.5 rounded-2xl border-2 border-blue-500 bg-blue-50/50 cursor-pointer transition'
+    : 'flex items-start gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition';
+}
+
+// ฟังก์ชันสร้าง HTML แต่ละหน้าสำหรับการพิมพ์ PDF (ใช้ร่วมกันทั้ง Native Print และ jsPDF)
+function buildMatrixExportPagesHtml(scope, includeLate) {
+  const showInactRounds = document.getElementById('matrixShowInactiveRounds')?.checked;
+  const showInactForms = document.getElementById('matrixShowInactiveForms')?.checked;
+  const allRounds = patrolData.rounds || [];
+  const visibleRounds = getMatrixVisibleRounds(showInactRounds);
+  const visibleForms = getMatrixVisibleForms(showInactForms, matrixState.formId);
+  const yThai = matrixState.year + 543;
+  const pad = n => String(n).padStart(2, '0');
+  const now = new Date();
+
+  const pages = []; // [{ title, html }]
+
+  const makeHeader = (title, sub) => `
+    <div style="text-align: center; margin-bottom: 8px; border-bottom: 2px solid #0284c7; padding-bottom: 5px;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: bold; color: #0369a1;">${title}</h2>
+      <p style="margin: 2px 0; font-size: 10.5px; font-weight: bold; color: #334155;">${sub}</p>
+    </div>`;
+
+  // -------- LAYER 1: ภาพรวมรายปี (12 เดือน) --------
+  if (scope === 'all' || matrixState.level === 'year') {
+    const logsY = matrixState.yearCache[matrixState.year] || [];
+    const { idx, minDateKey } = indexLogsForMatrix(logsY, allRounds);
+    const roundsToEval = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
+    const minMonthKey = minDateKey ? minDateKey.substring(0, 7) : `${matrixState.year}-12`;
+
+    visibleForms.forEach(form => {
+      const formItems = buildFormRowHierarchy(form.id);
+      if (formItems.length === 0) return;
+
+      let rowsHtml = '';
+      const addYearRowHtml = (name, isParent, isChild, evalFn) => {
+        let yrDone = 0, yrDue = 0, mCells = '';
+        for (let m = 1; m <= 12; m++) {
+          const curMKey = `${matrixState.year}-${pad(m)}`;
+          const daysInM = new Date(matrixState.year, m, 0).getDate();
+          const isFut = (matrixState.year > now.getFullYear()) || (matrixState.year === now.getFullYear() && m > (now.getMonth() + 1));
+          const isBef = (minDateKey && curMKey < minMonthKey);
+          if (isFut || isBef) {
+            mCells += `<td style="text-align:center; color:#94a3b8;">-</td>`;
+            continue;
+          }
+          let mDone = 0, mDue = 0;
+          for (let d = 1; d <= daysInM; d++) {
+            const dKey = `${matrixState.year}-${pad(m)}-${pad(d)}`;
+            if (minDateKey && dKey < minDateKey) continue;
+            roundsToEval.forEach(r => {
+              const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+              const res = evalFn(slot);
+              const ov = isRoundOverdueForDate(matrixState.year, m, d, r);
+              if (res || ov) mDue++;
+              if (res) mDone++;
+            });
+          }
+          yrDone += mDone; yrDue += mDue;
+          const pct = mDue > 0 ? Math.round((mDone / mDue) * 100) : 0;
+          const clr = mDue === 0 ? '#64748b' : (pct === 100 ? '#15803d' : (pct >= 70 ? '#b45309' : '#b91c1c'));
+          mCells += `<td style="text-align:center; color:${clr}; font-weight:bold; font-size:9px; padding:3px 2px;">${pct}%<br><span style="font-weight:normal; font-size:8px;">(${mDone}/${mDue})</span></td>`;
+        }
+        const yrPct = yrDue > 0 ? Math.round((yrDone / yrDue) * 100) : 0;
+        const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
+        rowsHtml += `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:3px 5px; font-size:9.5px;">${label}</td>${mCells}<td style="text-align:center; font-weight:bold; font-size:9.5px;">${yrPct}%<br><span style="font-weight:normal; font-size:8px;">(${yrDone}/${yrDue})</span></td></tr>`;
+      };
+
+      formItems.forEach(it => {
+        if (it.type === 'standalone') addYearRowHtml(it.area.areaName, false, false, s => evaluateCheckpointLogs(s, it.area.areaName, ''));
+        else {
+          addYearRowHtml(it.area.areaName, true, false, s => evaluateParentZoneLogs(s, it.area, it.children));
+          it.children.forEach(c => addYearRowHtml(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
+        }
+      });
+
+      const body = `
+        ${makeHeader(`ชั้นที่ 1: สรุปความครบถ้วนภาพรวมรายปี พ.ศ. ${yThai} (${form.formName})`, `แสดงอัตราการส่งรายงานรายเดือน มกราคม – ธันวาคม`)}
+        <table style="width:100%; border-collapse:collapse; font-size:9.5px;" border="1">
+          <thead style="background:#f1f5f9;"><tr><th style="padding:4px; text-align:left; width:24%;">จุดตรวจ / พื้นที่</th>${MATRIX_SHORT_MONTHS.map(m => `<th style="padding:4px; text-align:center;">${m}</th>`).join('')}<th style="padding:4px; text-align:center;">รวมปี</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`;
+      pages.push(body);
+    });
+  }
+
+  // -------- LAYER 2: รายเดือน (วันที่ 1-31 แยกตามรอบ + ตารางข้อยกเว้น) --------
+  if (scope === 'all' || matrixState.level === 'month') {
+    const logsM = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
+    const { idx } = indexLogsForMatrix(logsM, allRounds);
+    const daysInMonth = new Date(matrixState.year, matrixState.month, 0).getDate();
+    const roundsToShow = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
+    const exceptionRows = [];
+
+    roundsToShow.forEach(round => {
+      let allRowsHtml = '';
+      visibleForms.forEach(form => {
+        const formItems = buildFormRowHierarchy(form.id);
+        if (formItems.length === 0) return;
+
+        allRowsHtml += `<tr style="background:#e2e8f0;"><td colspan="${daysInMonth + 2}" style="padding:3px 6px; font-weight:bold; font-size:9.5px;">${form.formName}</td></tr>`;
+
+        const addMonthRowHtml = (name, isParent, isChild, evalFn) => {
+          let doneD = 0, dueD = 0, dCells = '';
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(d)}`;
+            const slot = idx[String(form.id)]?.[dKey]?.[String(round.id)] || [];
+            const res = evalFn(slot);
+            const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, d, round);
+
+            if (res || ov) dueD++;
+            if (!res) {
+              if (ov) {
+                dCells += `<td style="text-align:center; color:#dc2626; font-weight:bold; background:#fef2f2;">✗</td>`;
+                if (!isParent) exceptionRows.push({ date: `${d} ${MATRIX_SHORT_MONTHS[matrixState.month - 1]}`, round: round.roundName, area: name, type: 'ขาดส่ง', detail: 'ไม่มีการส่งรายงาน' });
+              } else {
+                dCells += `<td style="text-align:center; color:#cbd5e1;">-</td>`;
+              }
+            } else {
+              doneD++;
+              let sym = '✓', clr = '#15803d', bg = '#f0fdf4';
+              if (isParent && !res.isComplete) { sym = '!'; clr = '#b45309'; bg = '#fffbeb'; }
+              else if (res.hasAbnormal) {
+                sym = '!'; clr = '#b45309'; bg = '#fffbeb';
+                if (!isParent) exceptionRows.push({ date: `${d} ${MATRIX_SHORT_MONTHS[matrixState.month - 1]}`, round: round.roundName, area: name, type: 'พบผิดปกติ', detail: `${res.latestLog.officerName} (${String(res.latestLog.cardId).replace(/^'/,'')}) - ${res.latestLog.abnormalDetails || '-'}` });
+              } else if (includeLate && res.hasLate) {
+                sym = 'ช'; clr = '#be123c'; bg = '#fff1f2';
+                if (!isParent) exceptionRows.push({ date: `${d} ${MATRIX_SHORT_MONTHS[matrixState.month - 1]}`, round: round.roundName, area: name, type: `ล่าช้า ${formatDurationMinutes(res.latestLog.lateMinutes)}`, detail: `${res.latestLog.officerName} (${String(res.latestLog.cardId).replace(/^'/,'')}) - เหตุผล: ${res.latestLog.lateReason || '-'}` });
+              }
+              dCells += `<td style="text-align:center; color:${clr}; background:${bg}; font-weight:bold;">${sym}</td>`;
+            }
+          }
+          const pct = dueD > 0 ? Math.round((doneD / dueD) * 100) : 0;
+          const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
+          allRowsHtml += `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 4px; font-size:8.5px; white-space:nowrap; overflow:hidden; max-width:145px;">${label}</td>${dCells}<td style="text-align:center; font-weight:bold; font-size:8.5px;">${doneD}/${dueD} (${pct}%)</td></tr>`;
+        };
+
+        formItems.forEach(it => {
+          if (it.type === 'standalone') addMonthRowHtml(it.area.areaName, false, false, s => evaluateCheckpointLogs(s, it.area.areaName, ''));
+          else {
+            addMonthRowHtml(it.area.areaName, true, false, s => evaluateParentZoneLogs(s, it.area, it.children));
+            it.children.forEach(c => addMonthRowHtml(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
+          }
+        });
+      });
+
+      let dHeads = '';
+      for (let d = 1; d <= daysInMonth; d++) dHeads += `<th style="padding:2px 1px; text-align:center; font-size:8px;">${d}</th>`;
+
+      const body = `
+        ${makeHeader(`ชั้นที่ 2: ตารางตรวจประจำเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} — ${round.roundName} (${round.timeRange})`, `สัญลักษณ์: ✓=ปกติ, !=ผิดปกติ/ไม่ครบ, ✗=ขาดส่ง${includeLate ? ', ช=ส่งล่าช้า' : ''}, -=ยังไม่ถึงเวลา`)}
+        <table style="width:100%; border-collapse:collapse; font-size:8.5px;" border="1">
+          <thead style="background:#f1f5f9;"><tr><th style="padding:3px; text-align:left; width:16%;">จุดตรวจ</th>${dHeads}<th style="padding:3px; text-align:center; width:7%;">สรุป</th></tr></thead>
+          <tbody>${allRowsHtml}</tbody>
+        </table>`;
+      pages.push(body);
+    });
+
+    // สรุปข้อยกเว้นของเดือน (ถ้ามี) แบ่งหน้าละ 18 แถว
+    if (exceptionRows.length > 0) {
+      for (let i = 0; i < exceptionRows.length; i += 18) {
+        const chunk = exceptionRows.slice(i, i + 18);
+        const exRowsHtml = chunk.map((ex, idx2) => `
+          <tr>
+            <td style="text-align:center; padding:3px;">${i + idx2 + 1}</td>
+            <td style="text-align:center; padding:3px;">${ex.date}</td>
+            <td style="text-align:center; padding:3px;">${ex.round}</td>
+            <td style="padding:3px;">${ex.area}</td>
+            <td style="text-align:center; padding:3px; font-weight:bold; color:${ex.type === 'ขาดส่ง' ? '#dc2626' : '#b45309'};">${ex.type}</td>
+            <td style="padding:3px;">${ex.detail}</td>
+          </tr>`).join('');
+        pages.push(`
+          ${makeHeader(`สรุปรายการขาดส่ง / ผิดปกติ ประจำเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai}`, `รวมข้อยกเว้นทั้งหมด ${exceptionRows.length} รายการ`)}
+          <table style="width:100%; border-collapse:collapse; font-size:9.5px;" border="1">
+            <thead style="background:#f1f5f9;"><tr><th style="width:5%; padding:4px;">ลำดับ</th><th style="width:10%; padding:4px;">วันที่</th><th style="width:12%; padding:4px;">รอบเวลา</th><th style="width:25%; padding:4px;">จุดตรวจ</th><th style="width:14%; padding:4px;">สถานะ</th><th style="width:34%; padding:4px;">ผู้รายงาน / รายละเอียด</th></tr></thead>
+            <tbody>${exRowsHtml}</tbody>
+          </table>`);
+      }
+    }
+  }
+
+  // -------- LAYER 3: รายวัน (จุดตรวจ x รอบเวลา พร้อมชื่อ/รหัส/ตำแหน่ง) --------
+  if (scope === 'all' || matrixState.level === 'day') {
+    const logsD = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
+    const { idx } = indexLogsForMatrix(logsD, allRounds);
+    const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(matrixState.day)}`;
+
+    visibleForms.forEach(form => {
+      const formItems = buildFormRowHierarchy(form.id);
+      if (formItems.length === 0) return;
+
+      let rowsHtml = '';
+      const addDailyRowHtml = (name, isParent, isChild, evalFn) => {
+        let cells = '';
+        visibleRounds.forEach(r => {
+          const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+          const res = evalFn(slot);
+          if (!res) {
+            const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, matrixState.day, r);
+            cells += ov ? `<td style="text-align:center; color:#dc2626; font-weight:bold; background:#fef2f2; padding:3px;">✗ ขาดส่ง</td>`
+                        : `<td style="text-align:center; color:#94a3b8; padding:3px;">- รอตรวจ</td>`;
+          } else {
+            const latest = res.latestLog;
+            const cId = String(latest.cardId || '-').replace(/^'/, '').trim();
+            let statusTxt = '✓ ปกติ', clr = '#15803d', bg = '#f0fdf4';
+            if (isParent && !res.isComplete) { statusTxt = `! ไม่ครบ (${res.inspectedChildrenCount}/${res.totalChildren})`; clr = '#b45309'; bg = '#fffbeb'; }
+            else if (res.hasAbnormal) { statusTxt = '! ผิดปกติ'; clr = '#b45309'; bg = '#fffbeb'; }
+            else if (includeLate && res.hasLate) { statusTxt = `⏰ ล่าช้า (${formatDurationMinutes(latest.lateMinutes)})`; clr = '#be123c'; bg = '#fff1f2'; }
+
+            const lateReasonLine = (includeLate && isTrue(latest.isLate) && latest.lateReason) ? `<br><span style="color:#be123c; font-size:7.5px;">เหตุ: ${latest.lateReason}</span>` : '';
+            cells += `<td style="text-align:center; background:${bg}; padding:3px; line-height:1.25;"><b style="color:${clr}; font-size:8.5px;">${statusTxt}</b><br><span style="font-weight:bold; font-size:8.5px;">${latest.officerName}</span><br><span style="color:#0369a1; font-size:8px;">${cId}</span> | <span style="color:#64748b; font-size:7.5px;">${latest.officerPosition || '-'}</span>${lateReasonLine}</td>`;
+          }
+        });
+        const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
+        rowsHtml += `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:3px 5px; font-size:9px;">${label}</td>${cells}</tr>`;
+      };
+
+      formItems.forEach(it => {
+        if (it.type === 'standalone') addDailyRowHtml(it.area.areaName, false, false, s => evaluateCheckpointLogs(s, it.area.areaName, ''));
+        else {
+          addDailyRowHtml(it.area.areaName, true, false, s => evaluateParentZoneLogs(s, it.area, it.children));
+          it.children.forEach(c => addDailyRowHtml(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
+        }
+      });
+
+      pages.push(`
+        ${makeHeader(`ชั้นที่ 3: สรุปการตรวจรายวัน — วันที่ ${matrixState.day} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} (${form.formName})`, `เปรียบเทียบจุดตรวจกับรอบเวลาที่เปิดใช้งาน`)}
+        <table style="width:100%; border-collapse:collapse; font-size:9px; table-layout:fixed;" border="1">
+          <thead style="background:#f1f5f9;"><tr><th style="padding:4px; text-align:left; width:20%;">จุดตรวจ</th>${visibleRounds.map(r => `<th style="padding:4px; text-align:center;">${r.roundName}<br><span style="font-weight:normal; font-size:8px;">${r.timeRange}</span></th>`).join('')}</tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>`);
+    });
+  }
+
+  return pages;
+}
+
+async function runMatrixPdfExport(method) {
+  const scope = document.querySelector('input[name="mtxExportScope"]:checked')?.value || 'current';
+  const includeLate = document.getElementById('matrixExportIncludeLate').checked;
+  closeModal('modalMatrixExportOptions');
+
+  if (scope === 'all') {
+    await ensureMatrixLogsLoaded('year');
+    await ensureMatrixLogsLoaded('month');
+  } else {
+    await ensureMatrixLogsLoaded(matrixState.level);
+  }
+
+  const pages = buildMatrixExportPagesHtml(scope, includeLate);
+  if (pages.length === 0) return showPatrolToast('ไม่มีข้อมูลสำหรับส่งออก', 'warning');
+
+  const totalP = pages.length;
+
+  if (method === 'native') {
+    const printArea = document.getElementById('patrolNativePrintArea');
+    printArea.innerHTML = pages.map((pBody, i) => `
+      <div class="native-print-page" style="width:100%; height:196mm; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; font-family:'Sarabun',sans-serif;">
+        <div>${pBody}</div>
+        <div style="display:flex; justify-content:space-between; border-top:1px solid #cbd5e1; padding-top:6px; font-size:9px; color:#64748b; margin-top:auto;">
+          <span>ตารางสรุปความครบถ้วนการลาดตระเวน • ท่าอากาศยานบุรีรัมย์ (BFV)</span>
+          <span style="font-weight:bold; color:#0f172a;">หน้า ${i + 1} จากทั้งหมด ${totalP} หน้า</span>
+        </div>
+      </div>`).join('');
+
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => { printArea.innerHTML = ''; }, 1000);
+    }, 200);
+  } else {
+    showPatrolLoader('กำลังสร้างไฟล์ PDF...');
+    const container = document.createElement('div');
+    container.style.cssText = 'position:fixed; top:0; left:0; width:1120px; z-index:100; background:#fff; pointer-events:none; font-family:"Sarabun",sans-serif;';
+    document.body.appendChild(container);
+
+    try {
+      const doms = pages.map((pBody, i) => {
+        const div = document.createElement('div');
+        div.style.cssText = 'box-sizing:border-box; width:1120px; min-height:792px; padding:18px 24px; background:#fff; color:#0f172a; display:flex; flex-direction:column; justify-content:space-between; margin-bottom:20px;';
+        div.innerHTML = `
+          <div>${pBody}</div>
+          <div style="display:flex; justify-content:space-between; border-top:1px solid #cbd5e1; padding-top:6px; font-size:9.5px; color:#64748b; margin-top:auto;">
+            <span>ตารางสรุปความครบถ้วนการลาดตระเวน • ท่าอากาศยานบุรีรัมย์ (BFV)</span>
+            <span style="font-weight:bold; color:#0f172a;">หน้า ${i + 1} จากทั้งหมด ${totalP} หน้า</span>
+          </div>`;
+        container.appendChild(div);
+        return div;
+      });
+
+      const doc = new (window.jsPDF || (window.jspdf && window.jspdf.jsPDF))({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+      for (let i = 0; i < doms.length; i++) {
+        showPatrolLoader(`กำลังสร้าง PDF หน้าที่ ${i + 1} / ${doms.length}...`);
+        const canvas = await html2canvas(doms[i], { scale: 1.35, useCORS: true, logging: false, backgroundColor: '#ffffff' });
+        const imgData = canvas.toDataURL('image/jpeg', 0.92);
+        if (i > 0) doc.addPage('a4', 'landscape');
+        doc.addImage(imgData, 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
+      }
+      doc.save(`Patrol_Matrix_${matrixState.year}_${matrixState.month}_${scope}.pdf`);
+      showPatrolToast('ดาวน์โหลด PDF สำเร็จ', 'success');
+    } catch (e) {
+      showPatrolToast('สร้าง PDF ล้มเหลว: ' + e.message, 'error');
+    } finally {
+      hidePatrolLoader();
+      container.remove();
+    }
+  }
+}
+
+async function runMatrixExcelExport() {
+  const scope = document.querySelector('input[name="mtxExportScope"]:checked')?.value || 'current';
+  const includeLate = document.getElementById('matrixExportIncludeLate').checked;
+  closeModal('modalMatrixExportOptions');
+
+  if (scope === 'all') {
+    await ensureMatrixLogsLoaded('year');
+    await ensureMatrixLogsLoaded('month');
+  } else {
+    await ensureMatrixLogsLoaded(matrixState.level);
+  }
+
+  showPatrolLoader('กำลังสร้างไฟล์รายงาน Excel...');
+  try {
+    if (typeof window.ExcelJS === 'undefined') {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
+    }
+
+    const showInactRounds = document.getElementById('matrixShowInactiveRounds')?.checked;
+    const showInactForms = document.getElementById('matrixShowInactiveForms')?.checked;
+    const allRounds = patrolData.rounds || [];
+    const visibleRounds = getMatrixVisibleRounds(showInactRounds);
+    const visibleForms = getMatrixVisibleForms(showInactForms, matrixState.formId);
+    const yThai = matrixState.year + 543;
+    const pad = n => String(n).padStart(2, '0');
+    const now = new Date();
+
+    const wb = new ExcelJS.Workbook();
+    const thinBorder = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
+
+    // SHEET ชั้นที่ 1: รายปี (12 เดือน)
+    if (scope === 'all' || matrixState.level === 'year') {
+      const wsY = wb.addWorksheet('ภาพรวมรายปี (ทุกเดือน)');
+      const logsY = matrixState.yearCache[matrixState.year] || [];
+      const { idx, minDateKey } = indexLogsForMatrix(logsY, allRounds);
+      const roundsToEval = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
+      const minMonthKey = minDateKey ? minDateKey.substring(0, 7) : `${matrixState.year}-12`;
+
+      wsY.columns = [{ width: 28 }, { width: 34 }, ...MATRIX_SHORT_MONTHS.map(() => ({ width: 12 })), { width: 15 }];
+      wsY.mergeCells('A1:O1');
+      const t = wsY.getCell('A1');
+      t.value = `สรุปความครบถ้วนภาพรวมรายปี พ.ศ. ${yThai} (ทุกเดือน)`;
+      t.font = { name: 'Sarabun', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+      t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+      t.alignment = { vertical: 'middle', horizontal: 'center' };
+      wsY.getRow(1).height = 32;
+
+      const hr = wsY.getRow(2);
+      hr.values = ['แบบฟอร์ม', 'จุดตรวจ / พื้นที่', ...MATRIX_SHORT_MONTHS, 'รวมทั้งปี'];
+      hr.height = 24;
+      hr.eachCell(c => { c.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2563EB' } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; c.border = thinBorder; });
+
+      let rIdx = 3;
+      visibleForms.forEach(form => {
+        buildFormRowHierarchy(form.id).forEach(it => {
+          const pushYRow = (label, evalFn, isBold) => {
+            const vals = [form.formName, label];
+            let yrDone = 0, yrDue = 0;
+            for (let m = 1; m <= 12; m++) {
+              const curMKey = `${matrixState.year}-${pad(m)}`;
+              const daysInM = new Date(matrixState.year, m, 0).getDate();
+              const isFut = (matrixState.year > now.getFullYear()) || (matrixState.year === now.getFullYear() && m > (now.getMonth() + 1));
+              const isBef = (minDateKey && curMKey < minMonthKey);
+              if (isFut || isBef) { vals.push('-'); continue; }
+              let mDone = 0, mDue = 0;
+              for (let d = 1; d <= daysInM; d++) {
+                const dKey = `${matrixState.year}-${pad(m)}-${pad(d)}`;
+                if (minDateKey && dKey < minDateKey) continue;
+                roundsToEval.forEach(r => {
+                  const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+                  const res = evalFn(slot);
+                  const ov = isRoundOverdueForDate(matrixState.year, m, d, r);
+                  if (res || ov) mDue++;
+                  if (res) mDone++;
+                });
+              }
+              yrDone += mDone; yrDue += mDue;
+              const pct = mDue > 0 ? Math.round((mDone / mDue) * 100) : 0;
+              vals.push(`${pct}% (${mDone}/${mDue})`);
+            }
+            const yrPct = yrDue > 0 ? Math.round((yrDone / yrDue) * 100) : 0;
+            vals.push(`${yrPct}% (${yrDone}/${yrDue})`);
+            const row = wsY.getRow(rIdx++);
+            row.values = vals; row.height = 22;
+            row.eachCell((c, colNo) => { c.font = { name: 'Sarabun', size: 9.5, bold: isBold }; c.border = thinBorder; c.alignment = { vertical: 'middle', horizontal: colNo > 2 ? 'center' : 'left', wrapText: true }; });
+          };
+          if (it.type === 'standalone') pushYRow(it.area.areaName, s => evaluateCheckpointLogs(s, it.area.areaName, ''), false);
+          else {
+            pushYRow(`[โซน] ${it.area.areaName}`, s => evaluateParentZoneLogs(s, it.area, it.children), true);
+            it.children.forEach(c => pushYRow(`  ↳ ${c.areaName}`, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName), false));
+          }
+        });
+      });
+    }
+
+    // SHEET ชั้นที่ 2: รายเดือน (ปฏิทิน 1-31) + ชีตข้อยกเว้น
+    if (scope === 'all' || matrixState.level === 'month') {
+      const wsM = wb.addWorksheet(`รายเดือน (${MATRIX_SHORT_MONTHS[matrixState.month - 1]})`);
+      const logsM = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
+      const { idx } = indexLogsForMatrix(logsM, allRounds);
+      const daysInMonth = new Date(matrixState.year, matrixState.month, 0).getDate();
+      const roundsToShow = matrixState.roundId ? visibleRounds.filter(r => String(r.id) === String(matrixState.roundId)) : visibleRounds;
+      const exList = [];
+
+      const dayCols = [];
+      for (let d = 1; d <= daysInMonth; d++) dayCols.push({ width: 4.5 });
+      wsM.columns = [{ width: 22 }, { width: 26 }, { width: 32 }, ...dayCols, { width: 14 }];
+
+      const lastColLetter = wsM.getColumn(daysInMonth + 4).letter;
+      wsM.mergeCells(`A1:${lastColLetter}1`);
+      const t = wsM.getCell('A1');
+      t.value = `ตารางติดตามการตรวจประจำเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} พ.ศ. ${yThai} (✓=ปกติ, !=ผิดปกติ, ✗=ขาดส่ง${includeLate ? ', ช=ล่าช้า' : ''})`;
+      t.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+      t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
+      t.alignment = { vertical: 'middle', horizontal: 'center' };
+      wsM.getRow(1).height = 30;
+
+      const dHeads = [];
+      for (let d = 1; d <= daysInMonth; d++) dHeads.push(String(d));
+      const hr = wsM.getRow(2);
+      hr.values = ['รอบเวลา', 'แบบฟอร์ม', 'จุดตรวจ / พื้นที่', ...dHeads, 'รวมเดือน'];
+      hr.height = 24;
+      hr.eachCell(c => { c.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF15803D' } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; c.border = thinBorder; });
+
+      let rIdx = 3;
+      roundsToShow.forEach(round => {
+        visibleForms.forEach(form => {
+          buildFormRowHierarchy(form.id).forEach(it => {
+            const pushMRow = (label, evalFn, isParent) => {
+              const vals = [round.roundName, form.formName, label];
+              const styles = [];
+              let doneD = 0, dueD = 0;
+              for (let d = 1; d <= daysInMonth; d++) {
+                const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(d)}`;
+                const slot = idx[String(form.id)]?.[dKey]?.[String(round.id)] || [];
+                const res = evalFn(slot);
+                const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, d, round);
+                if (res || ov) dueD++;
+                if (!res) {
+                  if (ov) {
+                    vals.push('✗'); styles.push({ fg: 'FFFEE2E2', txt: 'FFDC2626' });
+                    if (!isParent) exList.push([`${d}/${matrixState.month}/${yThai}`, round.roundName, form.formName, label, 'ขาดส่ง', '-']);
+                  } else { vals.push('-'); styles.push(null); }
+                } else {
+                  doneD++;
+                  if (isParent && !res.isComplete) { vals.push('!'); styles.push({ fg: 'FFFEF3C7', txt: 'FFB45309' }); }
+                  else if (res.hasAbnormal) {
+                    vals.push('!'); styles.push({ fg: 'FFFEF3C7', txt: 'FFB45309' });
+                    if (!isParent) exList.push([`${d}/${matrixState.month}/${yThai}`, round.roundName, form.formName, label, 'พบผิดปกติ', `${res.latestLog.officerName} (${String(res.latestLog.cardId).replace(/^'/,'')}): ${res.latestLog.abnormalDetails || '-'}`]);
+                  } else if (includeLate && res.hasLate) {
+                    vals.push('ช'); styles.push({ fg: 'FFFFE4E6', txt: 'FFBE123C' });
+                    if (!isParent) exList.push([`${d}/${matrixState.month}/${yThai}`, round.roundName, form.formName, label, `ล่าช้า ${formatDurationMinutes(res.latestLog.lateMinutes)}`, `${res.latestLog.officerName} (${String(res.latestLog.cardId).replace(/^'/,'')}): ${res.latestLog.lateReason || '-'}`]);
+                  } else {
+                    vals.push('✓'); styles.push({ fg: 'FFDCFCE7', txt: 'FF15803D' });
+                  }
+                }
+              }
+              const pct = dueD > 0 ? Math.round((doneD / dueD) * 100) : 0;
+              vals.push(`${doneD}/${dueD} (${pct}%)`);
+              const row = wsM.getRow(rIdx++);
+              row.values = vals; row.height = 20;
+              row.eachCell((c, colNo) => {
+                c.font = { name: 'Sarabun', size: 9, bold: isParent || (colNo >= 4 && colNo <= daysInMonth + 3) };
+                c.border = thinBorder;
+                c.alignment = { vertical: 'middle', horizontal: colNo >= 4 ? 'center' : 'left' };
+                if (colNo >= 4 && colNo <= daysInMonth + 3) {
+                  const st = styles[colNo - 4];
+                  if (st) {
+                    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fg } };
+                    c.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: st.txt } };
+                  }
+                }
+              });
+            };
+            if (it.type === 'standalone') pushMRow(it.area.areaName, s => evaluateCheckpointLogs(s, it.area.areaName, ''), false);
+            else {
+              pushMRow(`[โซน] ${it.area.areaName}`, s => evaluateParentZoneLogs(s, it.area, it.children), true);
+              it.children.forEach(c => pushMRow(`  ↳ ${c.areaName}`, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName), false));
+            }
+          });
+        });
+      });
+
+      // ชีตสรุปข้อยกเว้นของเดือน (ขาดส่ง / ผิดปกติ / ล่าช้า)
+      const wsEx = wb.addWorksheet('สรุปรายการขาดส่ง-ผิดปกติ');
+      wsEx.columns = [{ width: 8 }, { width: 15 }, { width: 16 }, { width: 28 }, { width: 32 }, { width: 18 }, { width: 42 }];
+      const exHr = wsEx.getRow(1);
+      exHr.values = ['ลำดับ', 'วันที่', 'รอบเวลา', 'แบบฟอร์ม', 'จุดตรวจ', 'สถานะ', 'ผู้ตรวจ / รายละเอียด'];
+      exHr.height = 24;
+      exHr.eachCell(c => { c.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C1C' } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; c.border = thinBorder; });
+      exList.forEach((ex, i2) => {
+        const r = wsEx.getRow(i2 + 2);
+        r.values = [i2 + 1, ...ex]; r.height = 22;
+        r.eachCell((c, colNo) => { c.font = { name: 'Sarabun', size: 9.5 }; c.border = thinBorder; c.alignment = { vertical: 'middle', horizontal: [1,2,3,6].includes(colNo) ? 'center' : 'left', wrapText: true }; });
+      });
+    }
+
+    // SHEET ชั้นที่ 3: รายละเอียดรายวัน
+    if (scope === 'all' || matrixState.level === 'day') {
+      const wsD = wb.addWorksheet(`รายวัน (${matrixState.day}-${matrixState.month}-${yThai})`);
+      const logsD = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
+      const { idx } = indexLogsForMatrix(logsD, allRounds);
+      const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(matrixState.day)}`;
+
+      wsD.columns = [{ width: 28 }, { width: 32 }, ...visibleRounds.map(() => ({ width: 28 }))];
+      const lastDLetter = wsD.getColumn(visibleRounds.length + 2).letter;
+      wsD.mergeCells(`A1:${lastDLetter}1`);
+      const t = wsD.getCell('A1');
+      t.value = `สรุปการตรวจรายวัน — วันที่ ${matrixState.day} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} พ.ศ. ${yThai}`;
+      t.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+      t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
+      t.alignment = { vertical: 'middle', horizontal: 'center' };
+      wsD.getRow(1).height = 30;
+
+      const hr = wsD.getRow(2);
+      hr.values = ['แบบฟอร์ม', 'จุดตรวจ / พื้นที่', ...visibleRounds.map(r => `${r.roundName}\n(${r.timeRange})`)];
+      hr.height = 30;
+      hr.eachCell(c => { c.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinBorder; });
+
+      let rIdx = 3;
+      visibleForms.forEach(form => {
+        buildFormRowHierarchy(form.id).forEach(it => {
+          const pushDRow = (label, evalFn, isParent) => {
+            const vals = [form.formName, label];
+            const cellStyles = [];
+            visibleRounds.forEach(r => {
+              const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+              const res = evalFn(slot);
+              if (!res) {
+                const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, matrixState.day, r);
+                vals.push(ov ? '✗ ขาดส่ง' : '- รอตรวจ');
+                cellStyles.push(ov ? { fg: 'FFFEE2E2', txt: 'FFDC2626' } : null);
+              } else {
+                const latest = res.latestLog;
+                const cId = String(latest.cardId || '-').replace(/^'/, '').trim();
+                let stTxt = '✓ ปกติ', fg = 'FFDCFCE7', txt = 'FF15803D';
+                if (isParent && !res.isComplete) { stTxt = `! ไม่ครบ (${res.inspectedChildrenCount}/${res.totalChildren})`; fg = 'FFFEF3C7'; txt = 'FFB45309'; }
+                else if (res.hasAbnormal) { stTxt = '! ผิดปกติ'; fg = 'FFFEF3C7'; txt = 'FFB45309'; }
+                else if (includeLate && res.hasLate) { stTxt = `⏰ ล่าช้า (${formatDurationMinutes(latest.lateMinutes)})`; fg = 'FFFFE4E6'; txt = 'FFBE123C'; }
+                let detailTxt = `${stTxt}\n${latest.officerName} (${cId})\n${latest.officerPosition || '-'}`;
+                if (includeLate && isTrue(latest.isLate) && latest.lateReason) detailTxt += `\nเหตุผล: ${latest.lateReason}`;
+                vals.push(detailTxt);
+                cellStyles.push({ fg, txt });
+              }
+            });
+            const row = wsD.getRow(rIdx++);
+            row.values = vals; row.height = 48;
+            row.eachCell((c, colNo) => {
+              c.font = { name: 'Sarabun', size: 9, bold: isParent };
+              c.border = thinBorder;
+              c.alignment = { vertical: 'middle', horizontal: colNo > 2 ? 'center' : 'left', wrapText: true };
+              if (colNo > 2) {
+                const st = cellStyles[colNo - 3];
+                if (st) {
+                  c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fg } };
+                  c.font = { name: 'Sarabun', size: 8.5, bold: true, color: { argb: st.txt } };
+                }
+              }
+            });
+          };
+          if (it.type === 'standalone') pushDRow(it.area.areaName, s => evaluateCheckpointLogs(s, it.area.areaName, ''), false);
+          else {
+            pushDRow(`[โซน] ${it.area.areaName}`, s => evaluateParentZoneLogs(s, it.area, it.children), true);
+            it.children.forEach(c => pushDRow(`  ↳ ${c.areaName}`, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName), false));
+          }
+        });
+      });
+    }
+
+    // SHEET สุดท้าย: ตารางอ้างอิงจุดตรวจ
+    const wsRef = wb.addWorksheet('ตารางอ้างอิงจุดตรวจ');
+    wsRef.columns = [{ width: 8 }, { width: 32 }, { width: 28 }, { width: 42 }, { width: 16 }];
+    const refHr = wsRef.getRow(1);
+    refHr.values = ['ลำดับ', 'แบบฟอร์ม', 'โซน/พื้นที่หลัก', 'รายการจุดตรวจ', 'บังคับตรวจ'];
+    refHr.height = 24;
+    refHr.eachCell(c => { c.font = { name: 'Sarabun', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; c.border = thinBorder; });
+    let refR = 2;
+    visibleForms.forEach(f => {
+      const allFormAreas = (patrolData.areas || []).filter(a => String(a.formId) === String(f.id));
+      const checkpoints = allFormAreas.filter(a => a.parentAreaId || !allFormAreas.some(child => String(child.parentAreaId) === String(a.id)));
+      checkpoints.forEach((cp, idx3) => {
+        const pObj = cp.parentAreaId ? allFormAreas.find(p => String(p.id) === String(cp.parentAreaId)) : null;
+        const r = wsRef.getRow(refR++);
+        r.values = [idx3 + 1, f.formName, pObj ? pObj.areaName : 'พื้นที่ทั่วไป', cp.areaName, isTrue(cp.isMandatory) ? 'จุดบังคับ' : 'ปกติ'];
+        r.height = 20;
+        r.eachCell((c, colNo) => { c.font = { name: 'Sarabun', size: 9.5 }; c.border = thinBorder; c.alignment = { vertical: 'middle', horizontal: (colNo === 1 || colNo === 5) ? 'center' : 'left' }; });
+      });
+    });
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Patrol_Compliance_${matrixState.year}_${matrixState.month}_${scope}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showPatrolToast('ดาวน์โหลดไฟล์ Excel สำเร็จ', 'success');
+  } catch (e) {
+    console.error(e);
+    showPatrolToast('สร้าง Excel ล้มเหลว: ' + e.message, 'error');
+  } finally {
+    hidePatrolLoader();
   }
 }
   </script>
