@@ -790,12 +790,24 @@
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">เวลาเริ่มต้น <span class="text-red-500">*</span></label>
-          <input type="time" id="inputRoundStart" onchange="syncRoundTimeRangeText()" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 outline-none">
+          <label class="block text-xs font-bold text-slate-600 mb-1">เวลาเริ่มต้น (24 ชม.) <span class="text-red-500">*</span></label>
+          <input type="hidden" id="inputRoundStart" value="06:00">
+          <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1.5">
+            <select id="selRoundStartH" onchange="onRoundTimeDropdownChange()" class="flex-1 bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center text-xs font-black text-slate-800 outline-none cursor-pointer focus:border-blue-500"></select>
+            <span class="font-black text-slate-400">:</span>
+            <select id="selRoundStartM" onchange="onRoundTimeDropdownChange()" class="flex-1 bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center text-xs font-black text-slate-800 outline-none cursor-pointer focus:border-blue-500"></select>
+            <span class="text-[10px] font-bold text-slate-500 pr-1">น.</span>
+          </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">เวลาสิ้นสุด <span class="text-red-500">*</span></label>
-          <input type="time" id="inputRoundEnd" onchange="syncRoundTimeRangeText()" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 outline-none">
+          <label class="block text-xs font-bold text-slate-600 mb-1">เวลาสิ้นสุด (24 ชม.) <span class="text-red-500">*</span></label>
+          <input type="hidden" id="inputRoundEnd" value="08:00">
+          <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1.5">
+            <select id="selRoundEndH" onchange="onRoundTimeDropdownChange()" class="flex-1 bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center text-xs font-black text-slate-800 outline-none cursor-pointer focus:border-blue-500"></select>
+            <span class="font-black text-slate-400">:</span>
+            <select id="selRoundEndM" onchange="onRoundTimeDropdownChange()" class="flex-1 bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center text-xs font-black text-slate-800 outline-none cursor-pointer focus:border-blue-500"></select>
+            <span class="text-[10px] font-bold text-slate-500 pr-1">น.</span>
+          </div>
         </div>
       </div>
       <div>
@@ -3149,8 +3161,51 @@ function handleAdminDashboardAccess() {
   box.classList.toggle('pointer-events-none', !enabled);
 }
 
-    function openRoundModal(roundId = null) {
+  // สร้างตัวเลือกชั่วโมง (00-23) และนาที (00-59) ครั้งแรกครั้งเดียว
+function initRoundTimeDropdowns() {
+  const startH = document.getElementById('selRoundStartH');
+  if (!startH || startH.options.length > 0) return;
+
+  let hOpts = '';
+  for (let h = 0; h < 24; h++) {
+    const val = String(h).padStart(2, '0');
+    hOpts += `<option value="${val}">${val}</option>`;
+  }
+  let mOpts = '';
+  for (let m = 0; m < 60; m++) {
+    const val = String(m).padStart(2, '0');
+    mOpts += `<option value="${val}">${val}</option>`;
+  }
+
+  document.getElementById('selRoundStartH').innerHTML = hOpts;
+  document.getElementById('selRoundEndH').innerHTML = hOpts;
+  document.getElementById('selRoundStartM').innerHTML = mOpts;
+  document.getElementById('selRoundEndM').innerHTML = mOpts;
+}
+
+// กำหนดค่าให้ Dropdown จากสตริง "HH:mm"
+function setRoundTimeSelects(prefix, hhmm) {
+  const parts = String(hhmm || '06:00').split(':');
+  const hh = String(parseInt(parts[0]) || 0).padStart(2, '0');
+  const mm = String(parseInt(parts[1]) || 0).padStart(2, '0');
+  document.getElementById(`selRound${prefix}H`).value = hh;
+  document.getElementById(`selRound${prefix}M`).value = mm;
+  document.getElementById(`inputRound${prefix}`).value = `${hh}:${mm}`;
+}
+
+// อัปเดตค่าและข้อความช่วงเวลาอัตโนมัติเมื่อเลือกตัวเลขใหม่
+function onRoundTimeDropdownChange() {
+  const sTime = `${document.getElementById('selRoundStartH').value}:${document.getElementById('selRoundStartM').value}`;
+  const eTime = `${document.getElementById('selRoundEndH').value}:${document.getElementById('selRoundEndM').value}`;
+  document.getElementById('inputRoundStart').value = sTime;
+  document.getElementById('inputRoundEnd').value = eTime;
+  syncRoundTimeRangeText();
+}
+
+function openRoundModal(roundId = null) {
+  initRoundTimeDropdowns(); // เตรียมตัวเลือก 00-23 : 00-59
   document.getElementById('editRoundId').value = roundId || '';
+
   if (roundId) {
     const r = (patrolData.rounds || []).find(x => parseInt(x.id) === parseInt(roundId));
     if (!r) return;
@@ -3158,8 +3213,8 @@ function handleAdminDashboardAccess() {
     document.getElementById('inputRoundName').value = r.roundName || '';
     document.getElementById('inputRoundOrder').value = r.orderIndex || 1;
     const { start, end } = parseRoundTimes(r);
-    document.getElementById('inputRoundStart').value = start || '06:00';
-    document.getElementById('inputRoundEnd').value = end || '08:00';
+    setRoundTimeSelects('Start', start || '06:00');
+    setRoundTimeSelects('End', end || '08:00');
     document.getElementById('inputRoundTimeRange').value = r.timeRange || '';
     document.getElementById('inputRoundStatus').value = (r.status === 'inactive' || r.status === false) ? 'inactive' : 'active';
 
@@ -3178,8 +3233,8 @@ function handleAdminDashboardAccess() {
     const nextNum = (patrolData.rounds || []).length + 1;
     document.getElementById('inputRoundName').value = `รอบที่ ${nextNum}`;
     document.getElementById('inputRoundOrder').value = nextNum;
-    document.getElementById('inputRoundStart').value = '06:00';
-    document.getElementById('inputRoundEnd').value = '08:00';
+    setRoundTimeSelects('Start', '06:00');
+    setRoundTimeSelects('End', '08:00');
     syncRoundTimeRangeText();
     document.getElementById('inputRoundStatus').value = 'active';
     document.getElementById('inputRoundCheckLate').checked = true;
