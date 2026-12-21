@@ -208,7 +208,7 @@
       <!-- กล่องเตือนและช่องกรอกเหตุผลเมื่อส่งรายงานล่าช้า -->
         <div id="boxLateReportReason" class="hidden mt-3 p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-200 space-y-2 animate-fadeIn">
           <div class="flex items-start gap-2 text-rose-800">
-            <i data-lucide="clock-alert" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+            <i data-lucide="clock" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
             <div class="text-xs leading-tight">
               <p class="font-black">เกินระยะเวลาที่กำหนดสำหรับการรายงานผล!</p>
               <p id="lblLateDeadlineInfo" class="text-[11px] text-rose-700 mt-0.5 font-medium">-</p>
@@ -837,7 +837,7 @@
     <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn space-y-3 border-t-4 border-rose-500">
       <div class="flex justify-between items-center border-b border-slate-100 pb-2">
         <h3 class="font-black text-rose-900 text-sm flex items-center gap-1.5">
-          <i data-lucide="clock-alert" class="w-5 h-5 text-rose-600"></i> ข้อมูลการรายงานผลล่าช้า
+          <i data-lucide="clock" class="w-5 h-5 text-rose-600"></i> ข้อมูลการรายงานผลล่าช้า
         </h3>
         <button onclick="closeModal('modalLateReasonDetail')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
@@ -1444,7 +1444,7 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr) {
       else if (mins > 0) durText = `${mins} นาที`;
 
       const reasonText = payload.lateReason ? `เนื่องจาก ${payload.lateReason}` : '';
-      lateInfoEl.innerHTML = `<i data-lucide="clock-alert" class="w-3.5 h-3.5 inline mr-1 -mt-0.5 text-rose-600"></i>ส่งรายงานล่าช้า ${durText} ${reasonText}`.trim();
+      lateInfoEl.innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5 inline mr-1 -mt-0.5 text-rose-600"></i>ส่งรายงานล่าช้า ${durText} ${reasonText}`.trim();
       lateInfoEl.classList.remove('hidden');
     } else {
       lateInfoEl.classList.add('hidden');
@@ -1880,7 +1880,7 @@ async function filterStaffLogs() {
               </span>
               ${isTrue(l.isLate) ? `
                 <button onclick="openLateReasonModal(${l.id})" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 flex items-center gap-1 transition shadow-sm" title="คลิกดูเหตุผลความล่าช้า">
-                  <i data-lucide="clock-alert" class="w-3 h-3"></i> ส่งล่าช้า
+                  <i data-lucide="clock" class="w-3 h-3"></i> ส่งล่าช้า
                 </button>` : ''}
             </div>
           </div>
@@ -2804,7 +2804,7 @@ function openLateReasonModal(logId) {
             <div class="flex flex-wrap gap-1 mt-1">
               ${isTrue(l.isLate) ? `
                 <button onclick="openLateReasonModal(${l.id})" class="text-[9px] font-black text-rose-700 bg-rose-100 hover:bg-rose-200 border border-rose-300 px-1.5 py-0.5 rounded cursor-pointer transition inline-flex items-center gap-1 shadow-sm" title="คลิกดูเหตุผลที่รายงานล่าช้า">
-                  <i data-lucide="clock-alert" class="w-3 h-3 text-rose-600"></i> ส่งล่าช้า
+                  <i data-lucide="clock" class="w-3 h-3 text-rose-600"></i> ส่งล่าช้า
                 </button>` : ''}
               ${l.editCount > 0 ? `
                 <button onclick="openAuditHistoryModal(${l.id})" class="text-[9px] font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded cursor-pointer transition inline-flex items-center gap-1 shadow-sm" title="คลิกดูประวัติการแก้ไข">
@@ -3453,7 +3453,7 @@ function populatePatrolYearFilters() {
         ${isTrue(log.isLate) ? `
         <div class="bg-rose-50 p-3.5 rounded-2xl border border-rose-300">
           <div class="flex items-center justify-between mb-1">
-            <span class="font-black text-rose-900 flex items-center gap-1"><i data-lucide="clock-alert" class="w-4 h-4 text-rose-600"></i> รายงานผลล่าช้า</span>
+            <span class="font-black text-rose-900 flex items-center gap-1"><i data-lucide="clock" class="w-4 h-4 text-rose-600"></i> รายงานผลล่าช้า</span>
             <span class="text-[10px] font-bold text-rose-700 bg-white px-2 py-0.5 rounded border border-rose-200">${log.lateMinutes > 0 ? `ช้ากว่ากำหนด ${formatDurationMinutes(log.lateMinutes)}` : 'เกินเวลา'}</span>
           </div>
           <p class="text-rose-800 font-medium leading-relaxed">เหตุผล: ${log.lateReason || '-'}</p>
@@ -3693,15 +3693,15 @@ function splitLogsIntoSafePages(logsList) {
         }).join(' ');
 
         rowsHtml += `
-          <tr style="border-bottom: 1px solid #e2e8f0; min-height: 44px;">
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px; color: #475569;">${l._seqNo}</td>
-            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 9.5px; padding: 1px 2px; line-height: 12px;">${l.timestamp}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px; line-height: 13px; color: #1e293b;">${l.roundName}</td>
-            <td style="text-align: left; vertical-align: middle; padding: 1px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
-            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
-            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 1px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
-            <td style="text-align: center; vertical-align: middle; padding: 1px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
-            <td style="text-align: left; vertical-align: middle; padding: 1px 4px; line-height: 12.5px;">
+          <tr style="border-bottom: 1px solid #e2e8f0; min-height: 46px;">
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px 8px 2px; color: #475569;">${l._seqNo}</td>
+            <td style="text-align: center; vertical-align: middle; font-family: monospace; font-size: 9.5px; padding: 1px 2px 8px 2px; line-height: 12px;">${l.timestamp}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px 8px 2px; line-height: 13px; color: #1e293b;">${l.roundName}</td>
+            <td style="text-align: left; vertical-align: middle; padding: 1px 6px 8px 6px;">${formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, true)}</td>
+            <td style="text-align: center; vertical-align: middle; font-weight: bold; font-size: 10px; padding: 1px 2px 8px 2px; color: ${isNorm ? '#15803d' : '#b45309'};">${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</td>
+            <td style="text-align: ${isNorm ? 'center' : 'left'}; vertical-align: middle; font-size: 9px; padding: 1px 4px 8px 4px; line-height: 12px; color: ${isNorm ? '#94a3b8' : '#b45309'}; word-break: break-word;">${isNorm ? '-' : (l.abnormalDetails || '-')}</td>
+            <td style="text-align: center; vertical-align: middle; padding: 3px 2px 6px 2px;"><div style="display: flex; gap: 2px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 80px; margin: 0 auto;">${imgTags || '-'}</div></td>
+            <td style="text-align: left; vertical-align: middle; padding: 1px 4px 8px 4px; line-height: 12.5px;">
               <b style="font-size: 10px; color: #0f172a; display: block;">${l.officerName}</b>
               <span style="color: #0369a1; font-size: 8.5px; font-family: monospace; font-weight: bold; display: block;">รหัส: ${String(l.cardId || '-').replace(/^'/, '').trim()}</span>
               <span style="color: #64748b; font-size: 8.5px;">${l.officerPosition || '-'}</span>
@@ -3722,15 +3722,15 @@ function splitLogsIntoSafePages(logsList) {
           ${headerHtml}
           <table style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px;" border="1" cellpadding="0" cellspacing="0">
             <thead style="background: #f1f5f9; font-weight: bold; text-align: center; border-bottom: 2px solid #64748b;">
-              <tr style="height: 30px;">
-                <th style="width: 4.5%; padding: 3px 1px; vertical-align: middle;">ลำดับ</th>
-                <th style="width: 10.5%; padding: 3px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
-                <th style="width: 14%; padding: 3px 2px; vertical-align: middle;">รอบการตรวจ</th>
-                <th style="width: 34%; padding: 3px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
-                <th style="width: 6%; padding: 2px; vertical-align: middle;">ผลตรวจ</th>
-                <th style="width: 11%; padding: 3px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
-                <th style="width: 8.5%; padding: 3px 2px; vertical-align: middle;">รูปหลักฐาน</th>
-                <th style="width: 11.5%; padding: 3px 4px; vertical-align: middle;">ผู้ตรวจ / รหัส / ตำแหน่ง</th>
+              <tr style="height: 34px;">
+                <th style="width: 4.5%; padding: 0px 1px 8px 1px; vertical-align: middle;">ลำดับ</th>
+                <th style="width: 10.5%; padding: 0px 2px 8px 2px; vertical-align: middle;">วัน-เวลาบันทึก</th>
+                <th style="width: 14%; padding: 0px 2px 8px 2px; vertical-align: middle;">รอบการตรวจ</th>
+                <th style="width: 34%; padding: 0px 6px 8px 6px; vertical-align: middle;">พื้นที่ลาดตระเวน / จุดตรวจ</th>
+                <th style="width: 6%; padding: 0px 2px 8px 2px; vertical-align: middle;">ผลตรวจ</th>
+                <th style="width: 11%; padding: 0px 4px 8px 4px; vertical-align: middle;">รายละเอียดไม่ปกติ</th>
+                <th style="width: 8.5%; padding: 0px 2px 8px 2px; vertical-align: middle;">รูปหลักฐาน</th>
+                <th style="width: 11.5%; padding: 0px 4px 8px 4px; vertical-align: middle;">ผู้ตรวจ / รหัส / ตำแหน่ง</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
