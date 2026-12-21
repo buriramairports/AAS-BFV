@@ -2001,8 +2001,8 @@ async function filterStaffLogs() {
 
           <!-- แถวล่าง: ปุ่มการจัดการ (เพิ่มปุ่ม "สรุปผล" สำหรับเปิดแคปหน้าจอซ้ำ) -->
           <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200/60">
-            ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length} รูป</button>` : ''}
-            <button onclick="reopenPatrolSummaryModal(${l.id})" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold text-xs transition flex items-center gap-1" title="เปิดหน้าสรุปผลเพื่อแคปหน้าจอ"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> สรุปผล</button>
+            <button onclick="reopenPatrolSummaryModal(${l.id})" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold text-xs transition flex items-center gap-1" title="เปิดหน้าสรุปผลเพื่อแคปหน้าจอ"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> เปิดหน้าสรุปผลเพื่อแคปหน้าจอ</button>
+            ${imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i>จำนวนรูปภาพที่แนบ ${imgUrls.length} รูป</button>` : ''}
             <button onclick="openFullEditForm(${l.id}, 'staff')" class="px-2.5 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข</button>
             <button onclick="deletePatrolLogItem(${l.id})" class="px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ</button>
           </div>
