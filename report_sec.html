@@ -6188,7 +6188,7 @@ function renderMatrixView() {
 
 // ป๊อปอัปแสดงรายการ Log เมื่อคลิกที่ช่องตาราง Matrix (พร้อมปุ่มกดเปิดสรุปผลฉบับเต็มเหมือนหน้าเจ้าหน้าที่)
 // อัปเดต openMatrixCellLogsModal() ให้มีปุ่มถังขยะลบบนการ์ดแต่ละใบได้เลย
-function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
+function openMatrixCellLogsModal(logIds, title, optionalDay = null, autoOpenSingle = true) {
   lastMatrixCellContext = { logIds: [...(logIds || [])], title, optionalDay };
   const logs = [];
   const allPools = [...(matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || []), ...(matrixState.yearCache[matrixState.year] || [])];
@@ -6206,10 +6206,14 @@ function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
     }
   });
 
-  if (logs.length === 0) return;
+  if (logs.length === 0) {
+    closeModal('modalMatrixCellDetail');
+    return;
+  }
 
-  // ถ้ามีแค่ 1 รายการในโหมดรายวัน ให้เปิดหน้าสรุปผลพร้อมปุ่มลบได้เลยทันที
-  if (logs.length === 1 && matrixState.level === 'day') {
+  // เปิดหน้าสรุปผลอัตโนมัติเฉพาะตอนคลิกจากตารางครั้งแรกเท่านั้น (ตอนลบให้แสดงการ์ดที่เหลือในหน้านี้อย่างเดียว)
+  if (autoOpenSingle && logs.length === 1 && matrixState.level === 'day') {
+    closeModal('modalMatrixCellDetail');
     reopenPatrolSummaryModal(logs[0].id, true);
     return;
   }
@@ -6278,7 +6282,8 @@ async function deleteMatrixLogFromPopup(logId, fromSummaryModal = false) {
   } else if (lastMatrixCellContext) {
     lastMatrixCellContext.logIds = lastMatrixCellContext.logIds.filter(id => parseInt(id) !== targetId);
     if (lastMatrixCellContext.logIds.length > 0) {
-      openMatrixCellLogsModal(lastMatrixCellContext.logIds, lastMatrixCellContext.title, lastMatrixCellContext.optionalDay);
+      // ส่ง false เพื่ออัปเดตการ์ดที่เหลือในหน้านี้เฉยๆ ไม่เด้งหน้าสรุปขึ้นมาทับ
+      openMatrixCellLogsModal(lastMatrixCellContext.logIds, lastMatrixCellContext.title, lastMatrixCellContext.optionalDay, false);
     } else {
       closeModal('modalMatrixCellDetail');
     }
@@ -6326,7 +6331,7 @@ function openMatrixExportModal(type) {
     curDesc = 'ตารางแสดงอัตราความครบถ้วนรายเดือน ม.ค. – ธ.ค.';
   } else if (matrixState.level === 'month') {
     curTitle = `เฉพาะชั้นที่ 2: ตารางรายเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai}`;
-    curDesc = 'ตารางปฏิทินวันที่ 1–31 แยกตามรอบเวลา + สรุปข้อยกเว้น';
+    curDesc = 'ตารางปฏิทินวันที่ 1–31 แยกตามรอบเวลา';
   } else {
     curTitle = `เฉพาะชั้นที่ 3: รายละเอียดรายวัน (วันที่ ${matrixState.day} ${MATRIX_SHORT_MONTHS[matrixState.month - 1]} ${yThai})`;
     curDesc = 'ตารางจุดตรวจเทียบกับรอบเวลา พร้อมชื่อ-รหัส-ตำแหน่งผู้รายงาน';
@@ -6334,6 +6339,12 @@ function openMatrixExportModal(type) {
 
   document.getElementById('lblMtxScopeCurrentTitle').textContent = curTitle;
   document.getElementById('lblMtxScopeCurrentDesc').textContent = curDesc;
+
+  // >>> เพิ่มตรงนี้ครับ: อัปเดตคำอธิบายของตัวเลือก "ส่งออกรวมทุกชั้น" ให้ชัดเจนตามวันที่ที่เลือกอยู่ <<<
+  document.getElementById('lblMtxScopeAllDesc').textContent = matrixState.level === 'day'
+    ? `รวมครบทั้ง 3 ชั้น (รายปี + รายเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} + ชั้นที่ 3 เฉพาะวันที่ ${matrixState.day})`
+    : `รวมครบทั้ง 3 ชั้น (รายปี + รายเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} + ชั้นที่ 3 ครบทุกวันในเดือน)`;
+
   document.querySelector('input[name="mtxExportScope"][value="current"]').checked = true;
   updateMatrixExportScopeUI();
 
@@ -6351,6 +6362,35 @@ function updateMatrixExportScopeUI() {
     : 'flex items-start gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition';
 }
 
+// คืนค่ารายการวันที่ (1..N) สำหรับ Layer 3: ถ้าเลือกวันเฉพาะ -> คืนเฉพาะวันนั้น, ถ้าเลือก "ทุกวัน" -> คืนทุกวันที่มีผลในเดือนนั้น
+function getMatrixLayer3DaysToExport(logsInMonth) {
+  if (matrixState.level === 'day') {
+    return [matrixState.day];
+  }
+  const daysInMonth = new Date(matrixState.year, matrixState.month, 0).getDate();
+  const now = new Date();
+  let maxDay = daysInMonth;
+
+  if (matrixState.year > now.getFullYear() || (matrixState.year === now.getFullYear() && matrixState.month > (now.getMonth() + 1))) {
+    return []; // เดือนอนาคต
+  }
+  if (matrixState.year === now.getFullYear() && matrixState.month === (now.getMonth() + 1)) {
+    maxDay = now.getDate(); // เดือนปัจจุบัน: นับถึงวันนี้ เพื่อไม่ให้เปลืองหน้าว่างของวันในอนาคต
+    // เผื่อกรณีมีข้อมูลทดสอบที่วันล่วงหน้า
+    const allRounds = patrolData.rounds || [];
+    (logsInMonth || []).forEach(l => {
+      const b = getPatrolBusinessDateInfo(l, allRounds);
+      if (b.year === matrixState.year && b.month === matrixState.month && b.day > maxDay) {
+        maxDay = b.day;
+      }
+    });
+  }
+
+  const days = [];
+  for (let d = 1; d <= maxDay; d++) days.push(d);
+  return days;
+}
+    
 // ฟังก์ชันสร้าง HTML แต่ละหน้าสำหรับการพิมพ์ PDF (ใช้ร่วมกันทั้ง Native Print และ jsPDF)
 function buildMatrixExportPagesHtml(scope, includeLate) {
   const showInactRounds = document.getElementById('matrixShowInactiveRounds')?.checked;
@@ -6550,117 +6590,116 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
     });
   }
 
-  // -------- LAYER 3: รายวัน (จุดตรวจ x รอบเวลา) --------
+ // -------- LAYER 3: รายวัน (รองรับทั้งเฉพาะวันที่เลือก และทุกวันในเดือนนั้นเมื่อเลือก "ทุกวัน") --------
   if (scope === 'all' || matrixState.level === 'day') {
     const logsD = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
     const { idx } = indexLogsForMatrix(logsD, allRounds);
-    const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(matrixState.day)}`;
+    const daysToExport = getMatrixLayer3DaysToExport(logsD);
 
-    visibleForms.forEach(form => {
-      const formItems = buildFormRowHierarchy(form.id);
-      if (formItems.length === 0) return;
+    daysToExport.forEach(targetDay => {
+      const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(targetDay)}`;
 
-      const dailyRowObjects = [];
+      visibleForms.forEach(form => {
+        const formItems = buildFormRowHierarchy(form.id);
+        if (formItems.length === 0) return;
 
-      const pushDailyRowObj = (name, isParent, isChild, evalFn) => {
-        let maxStackInRow = 1;
-        let hasAnyLateReason = false;
-        let cells = '';
+        const dailyRowObjects = [];
 
-        visibleRounds.forEach(r => {
-          const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
-          const res = evalFn(slot);
-          if (!res) {
-            const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, matrixState.day, r);
-            cells += ov ? `<td style="text-align:center; color:#dc2626; font-weight:bold; background:#fef2f2; padding:2px;">✗ ขาดส่ง</td>`
-                        : `<td style="text-align:center; color:#94a3b8; padding:2px;">- รอตรวจ</td>`;
-          } else {
-            const entries = isParent
-              ? res.submissions.map(s => ({
-                  log: s.log, isAbnormal: s.hasAbnormal, isLate: s.isLate,
-                  partialTxt: (s.childrenCount < res.totalChildren) ? `! ไม่ครบ (${s.childrenCount}/${res.totalChildren})` : ''
-                }))
-              : res.matched.map(m => ({ log: m.log, isAbnormal: m.isAbnormal, isLate: m.isLate, partialTxt: '' }));
+        const pushDailyRowObj = (name, isParent, isChild, evalFn) => {
+          let maxStackInRow = 1;
+          let hasAnyLateReason = false;
+          let cells = '';
 
-            if (entries.length > maxStackInRow) maxStackInRow = entries.length;
+          visibleRounds.forEach(r => {
+            const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+            const res = evalFn(slot);
+            if (!res) {
+              const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, targetDay, r);
+              cells += ov ? `<td style="text-align:center; color:#dc2626; font-weight:bold; background:#fef2f2; padding:2px;">✗ ขาดส่ง</td>`
+                          : `<td style="text-align:center; color:#94a3b8; padding:2px;">- รอตรวจ</td>`;
+            } else {
+              const entries = isParent
+                ? res.submissions.map(s => ({
+                    log: s.log, isAbnormal: s.hasAbnormal, isLate: s.isLate,
+                    partialTxt: (s.childrenCount < res.totalChildren) ? `! ไม่ครบ (${s.childrenCount}/${res.totalChildren})` : ''
+                  }))
+                : res.matched.map(m => ({ log: m.log, isAbnormal: m.isAbnormal, isLate: m.isLate, partialTxt: '' }));
 
-            let bg = '#f0fdf4';
-            if (entries.some(e => e.partialTxt || e.isAbnormal)) bg = '#fffbeb';
-            else if (includeLate && entries.some(e => e.isLate)) bg = '#fff1f2';
+              if (entries.length > maxStackInRow) maxStackInRow = entries.length;
 
-            const entriesHtml = entries.map((e, eIdx) => {
-              const l = e.log;
-              const cId = String(l.cardId || '-').replace(/^'/, '').trim();
-              let stTxt = '✓ ปกติ', clr = '#15803d';
-              if (e.partialTxt) { stTxt = e.partialTxt; clr = '#b45309'; }
-              else if (e.isAbnormal) { stTxt = '! ผิดปกติ'; clr = '#b45309'; }
-              else if (includeLate && e.isLate) {
-                stTxt = `⏰ ล่าช้า (${formatDurationMinutes(l.lateMinutes)})`;
-                clr = '#be123c';
-              }
+              let bg = '#f0fdf4';
+              if (entries.some(e => e.partialTxt || e.isAbnormal)) bg = '#fffbeb';
+              else if (includeLate && entries.some(e => e.isLate)) bg = '#fff1f2';
 
-              let lateLine = '';
-              if (includeLate && e.isLate && l.lateReason) {
-                hasAnyLateReason = true;
-                lateLine = `<br><span style="color:#be123c; font-size:7px;">เหตุ: ${l.lateReason}</span>`;
-              }
-              const seqBadge = entries.length > 1 ? `<span style="color:#4f46e5; font-size:7px; font-weight:bold;">[ครั้งที่ ${eIdx + 1}] </span>` : '';
-              const dividerStyle = eIdx > 0 ? 'border-top:1px dashed #cbd5e1; margin-top:2px; padding-top:2px;' : '';
+              const entriesHtml = entries.map((e, eIdx) => {
+                const l = e.log;
+                const cId = String(l.cardId || '-').replace(/^'/, '').trim();
+                let stTxt = '✓ ปกติ', clr = '#15803d';
+                if (e.partialTxt) { stTxt = e.partialTxt; clr = '#b45309'; }
+                else if (e.isAbnormal) { stTxt = '! ผิดปกติ'; clr = '#b45309'; }
+                else if (includeLate && e.isLate) {
+                  stTxt = `⏰ ล่าช้า (${formatDurationMinutes(l.lateMinutes)})`;
+                  clr = '#be123c';
+                }
 
-              return `<div style="${dividerStyle}">${seqBadge}<b style="color:${clr}; font-size:8px;">${stTxt}</b><br><span style="font-weight:bold; font-size:8px;">${l.officerName}</span><br><span style="color:#0369a1; font-size:7.5px;">${cId}</span> | <span style="color:#64748b; font-size:7px;">${l.officerPosition || '-'}</span>${lateLine}</div>`;
-            }).join('');
+                let lateLine = '';
+                if (includeLate && e.isLate && l.lateReason) {
+                  hasAnyLateReason = true;
+                  lateLine = `<br><span style="color:#be123c; font-size:7px;">เหตุ: ${l.lateReason}</span>`;
+                }
+                const seqBadge = entries.length > 1 ? `<span style="color:#4f46e5; font-size:7px; font-weight:bold;">[ครั้งที่ ${eIdx + 1}] </span>` : '';
+                const dividerStyle = eIdx > 0 ? 'border-top:1px dashed #cbd5e1; margin-top:2px; padding-top:2px;' : '';
 
-            cells += `<td style="text-align:center; background:${bg}; padding:2px 3px; line-height:1.15;">${entriesHtml}</td>`;
+                return `<div style="${dividerStyle}">${seqBadge}<b style="color:${clr}; font-size:8px;">${stTxt}</b><br><span style="font-weight:bold; font-size:8px;">${l.officerName}</span><br><span style="color:#0369a1; font-size:7.5px;">${cId}</span> | <span style="color:#64748b; font-size:7px;">${l.officerPosition || '-'}</span>${lateLine}</div>`;
+              }).join('');
+
+              cells += `<td style="text-align:center; background:${bg}; padding:2px 3px; line-height:1.15;">${entriesHtml}</td>`;
+            }
+          });
+
+          const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
+          const baseSingleH = 34;
+          const extraStackH = 42;
+          let estH = baseSingleH + ((maxStackInRow - 1) * extraStackH);
+          if (hasAnyLateReason) estH += (12 * maxStackInRow);
+          const nameLines = Math.ceil(name.length / 26);
+          if (nameLines > 2) estH = Math.max(estH, (nameLines * 13) + 8);
+
+          dailyRowObjects.push({
+            h: estH,
+            html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 5px; font-size:8.5px;">${label}</td>${cells}</tr>`
+          });
+        };
+
+        formItems.forEach(it => {
+          if (it.type === 'standalone') pushDailyRowObj(it.area.areaName, false, false, s => evaluateCheckpointLogs(s, it.area.areaName, ''));
+          else {
+            pushDailyRowObj(it.area.areaName, true, false, s => evaluateParentZoneLogs(s, it.area, it.children));
+            it.children.forEach(c => pushDailyRowObj(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
           }
         });
 
-        const label = isParent ? `<b>[โซน] ${name}</b>` : (isChild ? `&nbsp;&nbsp;↳ ${name}` : name);
-        
-        // 1. ปรับความสูงประเมินจริงสำหรับชั้นที่ 3 (รองรับการส่งหลายครั้งและชื่อจุดตรวจยาวหลายบรรทัด)
-        const baseSingleH = 34;
-        const extraStackH = 42; // บวกเพิ่ม 42px ต่อครั้งที่ส่งซ้อนกัน (รวมเส้นคั่นประ)
-        let estH = baseSingleH + ((maxStackInRow - 1) * extraStackH);
-        if (hasAnyLateReason) estH += (12 * maxStackInRow);
-        
-        // เผื่อกรณีชื่อจุดตรวจยาวมากจนตัดหลายบรรทัด (เช่น พื้นที่ที่มีความเสี่ยง...)
-        const nameLines = Math.ceil(name.length / 26);
-        if (nameLines > 2) estH = Math.max(estH, (nameLines * 13) + 8);
+        let curRows = [], curH = 0, firstPageOfForm = true, prevPageNo = 0;
+        const flushDPage = () => {
+          if (curRows.length === 0) return;
+          const contPage = firstPageOfForm ? 0 : prevPageNo;
+          pages.push(`
+            ${makeHeader(`ชั้นที่ 3: สรุปการตรวจรายวัน — วันที่ ${targetDay} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} (${form.formName})`, `เปรียบเทียบจุดตรวจกับรอบเวลาที่เปิดใช้งาน`, contPage)}
+            <table class="mtx-exp-tbl" style="font-size:8.5px; table-layout:fixed;">
+              <thead><tr><th style="padding:4px; text-align:left; width:20%;">จุดตรวจ</th>${visibleRounds.map(r => `<th style="padding:4px; text-align:center;">${r.roundName}<br><span style="font-weight:normal; font-size:8px;">${r.timeRange}</span></th>`).join('')}</tr></thead>
+              <tbody>${curRows.join('')}</tbody>
+            </table>`);
+          prevPageNo = pages.length;
+          firstPageOfForm = false;
+          curRows = []; curH = 0;
+        };
 
-        dailyRowObjects.push({
-          h: estH,
-          html: `<tr style="${isParent ? 'background:#eff6ff;' : ''}"><td style="padding:2px 5px; font-size:8.5px;">${label}</td>${cells}</tr>`
+        dailyRowObjects.forEach(ro => {
+          if (curRows.length > 0 && curH + ro.h > 610) flushDPage();
+          curRows.push(ro.html); curH += ro.h;
         });
-      };
-
-      formItems.forEach(it => {
-        if (it.type === 'standalone') pushDailyRowObj(it.area.areaName, false, false, s => evaluateCheckpointLogs(s, it.area.areaName, ''));
-        else {
-          pushDailyRowObj(it.area.areaName, true, false, s => evaluateParentZoneLogs(s, it.area, it.children));
-          it.children.forEach(c => pushDailyRowObj(c.areaName, false, true, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName)));
-        }
+        flushDPage();
       });
-
-      // ปรับเพดานเป็น 615px เพื่อใส่ได้เต็มหน้าพอดี
-      let curRows = [], curH = 0, firstPageOfForm = true, prevPageNo = 0;
-      const flushDPage = () => {
-        if (curRows.length === 0) return;
-        const contPage = firstPageOfForm ? 0 : prevPageNo;
-        pages.push(`
-          ${makeHeader(`ชั้นที่ 3: สรุปการตรวจรายวัน — วันที่ ${matrixState.day} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} ${yThai} (${form.formName})`, `เปรียบเทียบจุดตรวจกับรอบเวลาที่เปิดใช้งาน`, contPage)}
-          <table class="mtx-exp-tbl" style="font-size:8.5px; table-layout:fixed;">
-            <thead><tr><th style="padding:4px; text-align:left; width:20%;">จุดตรวจ</th>${visibleRounds.map(r => `<th style="padding:4px; text-align:center;">${r.roundName}<br><span style="font-weight:normal; font-size:8px;">${r.timeRange}</span></th>`).join('')}</tr></thead>
-            <tbody>${curRows.join('')}</tbody>
-          </table>`);
-        prevPageNo = pages.length;
-        firstPageOfForm = false;
-        curRows = []; curH = 0;
-      };
-
-      dailyRowObjects.forEach(ro => {
-        if (curRows.length > 0 && curH + ro.h > 615) flushDPage();
-        curRows.push(ro.html); curH += ro.h;
-      });
-      flushDPage();
     });
   }
 
@@ -6918,98 +6957,121 @@ async function runMatrixExcelExport() {
       });
     }
 
-    // SHEET ชั้นที่ 3: รายละเอียดรายวัน (รองรับแสดงทุกรายการหากส่งหลายครั้งในรอบเดียวกัน)
+    // SHEET ชั้นที่ 3: รายละเอียดรายวัน (ถ้าเลือกทุกวัน จะเรียงต่อกันทุกวันในเดือนอย่างเป็นระเบียบ)
     if (scope === 'all' || matrixState.level === 'day') {
-      const wsD = wb.addWorksheet(`รายวัน (${matrixState.day}-${matrixState.month}-${yThai})`);
       const logsD = matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || [];
       const { idx } = indexLogsForMatrix(logsD, allRounds);
-      const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(matrixState.day)}`;
+      const daysToExport = getMatrixLayer3DaysToExport(logsD);
+      const sheetTitle = matrixState.level === 'day'
+        ? `รายวัน (${matrixState.day}-${matrixState.month}-${yThai})`
+        : `รายวัน (ทั้งเดือน ${MATRIX_SHORT_MONTHS[matrixState.month - 1]})`;
 
+      const wsD = wb.addWorksheet(sheetTitle);
       wsD.columns = [{ width: 28 }, { width: 32 }, ...visibleRounds.map(() => ({ width: 30 }))];
       const lastDLetter = wsD.getColumn(visibleRounds.length + 2).letter;
       wsD.mergeCells(`A1:${lastDLetter}1`);
       const t = wsD.getCell('A1');
-      t.value = `สรุปการตรวจรายวัน — วันที่ ${matrixState.day} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} พ.ศ. ${yThai}`;
+      t.value = matrixState.level === 'day'
+        ? `สรุปการตรวจรายวัน — วันที่ ${matrixState.day} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} พ.ศ. ${yThai}`
+        : `สรุปการตรวจรายวัน (ทุกวัน) — ประจำเดือน${MATRIX_THAI_MONTHS[matrixState.month - 1]} พ.ศ. ${yThai}`;
       t.font = { name: 'Sarabun', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
       t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
       t.alignment = { vertical: 'middle', horizontal: 'center' };
       wsD.getRow(1).height = 30;
 
-      const hr = wsD.getRow(2);
-      hr.values = ['แบบฟอร์ม', 'จุดตรวจ / พื้นที่', ...visibleRounds.map(r => `${r.roundName}\n(${r.timeRange})`)];
-      hr.height = 30;
-      hr.eachCell(c => { c.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinBorder; });
+      let rIdx = 2;
+      daysToExport.forEach(targetDay => {
+        const dKey = `${matrixState.year}-${pad(matrixState.month)}-${pad(targetDay)}`;
 
-      let rIdx = 3;
-      visibleForms.forEach(form => {
-        buildFormRowHierarchy(form.id).forEach(it => {
-          const pushDRow = (label, evalFn, isParent) => {
-            const vals = [form.formName, label];
-            const cellStyles = [];
-            let maxSubs = 1;
+        // แถบหัวข้อวันที่
+        wsD.mergeCells(`A${rIdx}:${lastDLetter}${rIdx}`);
+        const dayBanner = wsD.getCell(`A${rIdx}`);
+        dayBanner.value = `📅 วันที่ ${targetDay} ${MATRIX_THAI_MONTHS[matrixState.month - 1]} พ.ศ. ${yThai}`;
+        dayBanner.font = { name: 'Sarabun', size: 11, bold: true, color: { argb: 'FF1E3A8A' } };
+        dayBanner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+        dayBanner.alignment = { vertical: 'middle', horizontal: 'left' };
+        dayBanner.border = thinBorder;
+        wsD.getRow(rIdx).height = 26;
+        rIdx++;
 
-            visibleRounds.forEach(r => {
-              const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
-              const res = evalFn(slot);
-              if (!res) {
-                const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, matrixState.day, r);
-                vals.push(ov ? '✗ ขาดส่ง' : '- รอตรวจ');
-                cellStyles.push(ov ? { fg: 'FFFEE2E2', txt: 'FFDC2626' } : null);
-              } else {
-                const entries = isParent
-                  ? res.submissions.map(s => ({
-                      log: s.log, isAbnormal: s.hasAbnormal, isLate: s.isLate,
-                      partialTxt: (s.childrenCount < res.totalChildren) ? `! ไม่ครบ (${s.childrenCount}/${res.totalChildren})` : ''
-                    }))
-                  : res.matched.map(m => ({ log: m.log, isAbnormal: m.isAbnormal, isLate: m.isLate, partialTxt: '' }));
+        // หัวตารางของวันนั้น
+        const hr = wsD.getRow(rIdx++);
+        hr.values = ['แบบฟอร์ม', 'จุดตรวจ / พื้นที่', ...visibleRounds.map(r => `${r.roundName}\n(${r.timeRange})`)];
+        hr.height = 30;
+        hr.eachCell(c => { c.font = { name: 'Sarabun', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinBorder; });
 
-                if (entries.length > maxSubs) maxSubs = entries.length;
+        visibleForms.forEach(form => {
+          buildFormRowHierarchy(form.id).forEach(it => {
+            const pushDRow = (label, evalFn, isParent) => {
+              const vals = [form.formName, label];
+              const cellStyles = [];
+              let maxSubs = 1;
 
-                let fg = 'FFDCFCE7', txt = 'FF15803D';
-                if (entries.some(e => e.partialTxt || e.isAbnormal)) { fg = 'FFFEF3C7'; txt = 'FFB45309'; }
-                else if (includeLate && entries.some(e => e.isLate)) { fg = 'FFFFE4E6'; txt = 'FFBE123C'; }
+              visibleRounds.forEach(r => {
+                const slot = idx[String(form.id)]?.[dKey]?.[String(r.id)] || [];
+                const res = evalFn(slot);
+                if (!res) {
+                  const ov = isRoundOverdueForDate(matrixState.year, matrixState.month, targetDay, r);
+                  vals.push(ov ? '✗ ขาดส่ง' : '- รอตรวจ');
+                  cellStyles.push(ov ? { fg: 'FFFEE2E2', txt: 'FFDC2626' } : null);
+                } else {
+                  const entries = isParent
+                    ? res.submissions.map(s => ({
+                        log: s.log, isAbnormal: s.hasAbnormal, isLate: s.isLate,
+                        partialTxt: (s.childrenCount < res.totalChildren) ? `! ไม่ครบ (${s.childrenCount}/${res.totalChildren})` : ''
+                      }))
+                    : res.matched.map(m => ({ log: m.log, isAbnormal: m.isAbnormal, isLate: m.isLate, partialTxt: '' }));
 
-                const entryTexts = entries.map((e, eIdx) => {
-                  const l = e.log;
-                  const cId = String(l.cardId || '-').replace(/^'/, '').trim();
-                  let stTxt = '✓ ปกติ';
-                  if (e.partialTxt) stTxt = e.partialTxt;
-                  else if (e.isAbnormal) stTxt = '! ผิดปกติ';
-                  else if (includeLate && e.isLate) stTxt = `⏰ ล่าช้า (${formatDurationMinutes(l.lateMinutes)})`;
+                  if (entries.length > maxSubs) maxSubs = entries.length;
 
-                  const prefix = entries.length > 1 ? `[ครั้งที่ ${eIdx + 1}] ` : '';
-                  let txtBlock = `${prefix}${stTxt}\n${l.officerName} (${cId})\n${l.officerPosition || '-'}`;
-                  if (includeLate && e.isLate && l.lateReason) txtBlock += `\nเหตุผล: ${l.lateReason}`;
-                  return txtBlock;
-                });
+                  let fg = 'FFDCFCE7', txt = 'FF15803D';
+                  if (entries.some(e => e.partialTxt || e.isAbnormal)) { fg = 'FFFEF3C7'; txt = 'FFB45309'; }
+                  else if (includeLate && entries.some(e => e.isLate)) { fg = 'FFFFE4E6'; txt = 'FFBE123C'; }
 
-                vals.push(entryTexts.join('\n──────────\n'));
-                cellStyles.push({ fg, txt });
-              }
-            });
+                  const entryTexts = entries.map((e, eIdx) => {
+                    const l = e.log;
+                    const cId = String(l.cardId || '-').replace(/^'/, '').trim();
+                    let stTxt = '✓ ปกติ';
+                    if (e.partialTxt) stTxt = e.partialTxt;
+                    else if (e.isAbnormal) stTxt = '! ผิดปกติ';
+                    else if (includeLate && e.isLate) stTxt = `⏰ ล่าช้า (${formatDurationMinutes(l.lateMinutes)})`;
 
-            const row = wsD.getRow(rIdx++);
-            row.values = vals;
-            row.height = Math.max(48, maxSubs * 46); // ขยายความสูงอัตโนมัติตามจำนวนครั้งที่ส่งซ้อนกัน
-            row.eachCell((c, colNo) => {
-              c.font = { name: 'Sarabun', size: 9, bold: isParent };
-              c.border = thinBorder;
-              c.alignment = { vertical: 'middle', horizontal: colNo > 2 ? 'center' : 'left', wrapText: true };
-              if (colNo > 2) {
-                const st = cellStyles[colNo - 3];
-                if (st) {
-                  c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fg } };
-                  c.font = { name: 'Sarabun', size: 8.5, bold: true, color: { argb: st.txt } };
+                    const prefix = entries.length > 1 ? `[ครั้งที่ ${eIdx + 1}] ` : '';
+                    let txtBlock = `${prefix}${stTxt}\n${l.officerName} (${cId})\n${l.officerPosition || '-'}`;
+                    if (includeLate && e.isLate && l.lateReason) txtBlock += `\nเหตุผล: ${l.lateReason}`;
+                    return txtBlock;
+                  });
+
+                  vals.push(entryTexts.join('\n──────────\n'));
+                  cellStyles.push({ fg, txt });
                 }
-              }
-            });
-          };
-          if (it.type === 'standalone') pushDRow(it.area.areaName, s => evaluateCheckpointLogs(s, it.area.areaName, ''), false);
-          else {
-            pushDRow(`[โซน] ${it.area.areaName}`, s => evaluateParentZoneLogs(s, it.area, it.children), true);
-            it.children.forEach(c => pushDRow(`  ↳ ${c.areaName}`, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName), false));
-          }
+              });
+
+              const row = wsD.getRow(rIdx++);
+              row.values = vals;
+              row.height = Math.max(48, maxSubs * 46);
+              row.eachCell((c, colNo) => {
+                c.font = { name: 'Sarabun', size: 9, bold: isParent };
+                c.border = thinBorder;
+                c.alignment = { vertical: 'middle', horizontal: colNo > 2 ? 'center' : 'left', wrapText: true };
+                if (colNo > 2) {
+                  const st = cellStyles[colNo - 3];
+                  if (st) {
+                    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.fg } };
+                    c.font = { name: 'Sarabun', size: 8.5, bold: true, color: { argb: st.txt } };
+                  }
+                }
+              });
+            };
+            if (it.type === 'standalone') pushDRow(it.area.areaName, s => evaluateCheckpointLogs(s, it.area.areaName, ''), false);
+            else {
+              pushDRow(`[โซน] ${it.area.areaName}`, s => evaluateParentZoneLogs(s, it.area, it.children), true);
+              it.children.forEach(c => pushDRow(`  ↳ ${c.areaName}`, s => evaluateCheckpointLogs(s, c.areaName, it.area.areaName), false));
+            }
+          });
         });
+
+        rIdx++; // เว้น 1 บรรทัดก่อนขึ้นวันถัดไป
       });
     }
 
