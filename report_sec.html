@@ -315,13 +315,20 @@
       <!-- Tab 1: แดชบอร์ด & ตารางข้อมูล (ตัดปุ่มค้นหาออก สลับปุ๊บกรองปั๊บ 0 วินาที) -->
       <div id="adminTabContentDashboard" class="space-y-5">
         <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-wrap gap-3 items-end">
+          
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">เลือกปี (พ.ศ.)</label>
+            <select id="adminFilterYear" onchange="fetchAdminMonthData()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+          </div>
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">เลือกเดือน</label>
             <select id="adminFilterMonth" onchange="fetchAdminMonthData()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">เลือกปี (พ.ศ.)</label>
-            <select id="adminFilterYear" onchange="fetchAdminMonthData()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+            <label class="block text-xs font-bold text-slate-500 mb-1">เลือกวันที่</label>
+            <select id="adminFilterDay" onchange="applyAdminClientFilters()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50">
+              <option value="">ทุกวัน</option>
+            </select>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-500 mb-1">แบบฟอร์ม</label>
@@ -876,7 +883,10 @@
 
     <!-- ปุ่มปิด / ยืนยัน -->
     <div class="p-4 bg-white border-t border-slate-100 flex gap-2 shrink-0">
-      <button onclick="closeSuccessSummaryModal()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-2xl shadow-lg transition flex items-center justify-center gap-2 active:scale-[0.99]">
+      <button id="btnSumModalDelete" onclick="deleteMatrixLogFromPopup(currentSummaryModalLogId, true)" class="hidden px-4 py-3.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 font-black text-xs rounded-2xl transition flex items-center justify-center gap-1.5 shrink-0" title="ลบรายการนี้ออกจากระบบ">
+        <i data-lucide="trash-2" class="w-4 h-4"></i> ลบรายการ
+      </button>
+      <button onclick="closeSuccessSummaryModal()" class="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-2xl shadow-lg transition flex items-center justify-center gap-2 active:scale-[0.99]">
         <i data-lucide="check" class="w-4 h-4"></i> รับทราบผลการส่ง / ปิดหน้าจอ
       </button>
     </div>
@@ -1262,7 +1272,7 @@
   </div>
 
   <!-- Custom Confirmation Modal -->
-  <div id="modalCustomConfirm" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+  <div id="modalCustomConfirm" class="fixed inset-0 z-[140] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn text-center space-y-3">
       <div class="w-14 h-14 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-2">
         <i data-lucide="alert-triangle" class="w-7 h-7"></i>
@@ -1302,12 +1312,12 @@
   </div>
 
   <!-- Global Loader -->
-  <div id="patrolLoader" class="fixed inset-0 z-[120] hidden flex-col items-center justify-center bg-slate-900/80 backdrop-blur-sm text-white">
+  <div id="patrolLoader" class="fixed inset-0 z-[150] hidden flex-col items-center justify-center bg-slate-900/80 backdrop-blur-sm text-white">
     <div class="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-3"></div>
     <p id="patrolLoaderText" class="text-sm font-bold">กำลังประมวลผล...</p>
   </div>
 
-  <div id="patrolToastBox" class="fixed bottom-4 right-4 z-[130] space-y-2 pointer-events-none flex flex-col items-end"></div>
+  <div id="patrolToastBox" class="fixed bottom-4 right-4 z-[160] space-y-2 pointer-events-none flex flex-col items-end"></div>
 
   <!-- Background Task Notification Widget -->
   <div id="bgQueueWidget" class="fixed bottom-4 left-4 z-[130] hidden bg-slate-800 text-white border border-slate-700 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-fadeIn">
@@ -1682,11 +1692,20 @@ function formatPatrolDetailsSummary(detailsJson, fallbackAreas = '', isHtml = tr
 let isSummaryOpenedFromHistory = false;
 
 // ฟังก์ชันเปิดหน้าสรุปผลย้อนหลังจากหน้าประวัติของเจ้าหน้าที่
-function reopenPatrolSummaryModal(logId) {
+let lastMatrixCellContext = null;
+let currentSummaryModalLogId = null;
+
+// อัปเดต reopenPatrolSummaryModal ให้รองรับเปิดจากหน้า Matrix พร้อมปุ่มลบ
+function reopenPatrolSummaryModal(logId, allowMatrixDelete = false) {
   const log = findPatrolLogById(logId);
   if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
 
   isSummaryOpenedFromHistory = true;
+  currentSummaryModalLogId = log.id;
+
+  const delBtn = document.getElementById('btnSumModalDelete');
+  if (delBtn) delBtn.classList.toggle('hidden', !allowMatrixDelete);
+
   const photos = getLogImages(log);
   showPatrolSuccessSummaryModal(log, log.id, log.timestamp, photos);
 }
@@ -1694,6 +1713,8 @@ function reopenPatrolSummaryModal(logId) {
 function showPatrolSuccessSummaryModal(payload, recordId, timestampStr, customPhotos = null) {
   const form = (patrolData.forms || []).find(f => parseInt(f.id) === parseInt(payload.formId));
   const isNorm = payload.overallStatus === 'NORMAL';
+
+  if (customPhotos === null) { document.getElementById('btnSumModalDelete')?.classList.add('hidden'); }
 
   document.getElementById('sumModalFormName').textContent = form ? form.formName : (payload.formName || 'แบบฟอร์มตรวจความปลอดภัย');
   document.getElementById('sumModalOfficerName').textContent = payload.officerName || '-';
@@ -2994,6 +3015,7 @@ function openLateReasonModal(logId) {
         });
 
         currentMonthRawLogs = logs;
+        populateAdminDaySelect();
         applyAdminClientFilters();
       } catch (e) {
         hidePatrolLoader();
@@ -3001,17 +3023,27 @@ function openLateReasonModal(logId) {
       }
     }
 
-    function applyAdminClientFilters() {
+  function applyAdminClientFilters() {
   const formId = document.getElementById('adminFilterForm').value;
   const statusFilter = document.getElementById('adminFilterStatus').value;
   const lateFilter = document.getElementById('adminFilterLate')?.value || '';
+  const dayFilter = document.getElementById('adminFilterDay')?.value || '';
 
   let baseLogs = [...currentMonthRawLogs];
   if (formId) {
     baseLogs = baseLogs.filter(l => String(l.formId) === String(formId));
   }
+  // กรองตามวันที่ (ถ้าเลือกเจาะจงวันที่)
+  if (dayFilter) {
+    const targetDay = parseInt(dayFilter);
+    baseLogs = baseLogs.filter(l => {
+      if (!l.timestamp) return false;
+      const dt = parsePatrolTimestampToDate(l.timestamp);
+      return dt.getDate() === targetDay;
+    });
+  }
 
-  // นับสถิติ 4 การ์ด
+  // นับสถิติ 4 การ์ดตามวันที่/เดือนที่กรอง
   document.getElementById('statTotalChecks').textContent = baseLogs.length;
   document.getElementById('statNormalChecks').textContent = baseLogs.filter(l => l.overallStatus === 'NORMAL').length;
   document.getElementById('statAbnormalChecks').textContent = baseLogs.filter(l => l.overallStatus === 'ABNORMAL').length;
@@ -3030,8 +3062,9 @@ function openLateReasonModal(logId) {
   const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
   const year = document.getElementById('adminFilterYear').value;
   const yearThai = parseInt(year) + 543;
+  const datePeriodText = dayFilter ? `ประจำวันที่ ${dayFilter} เดือน${monthText} พ.ศ. ${yearThai}` : `ประจำเดือน${monthText} พ.ศ. ${yearThai}`;
 
-  document.getElementById('adminTableHeading').innerHTML = `<i data-lucide="list" class="w-4 h-4 text-blue-600"></i> รายการบันทึกผลการลาดตระเวน (${formTitleText}) ประจำเดือน${monthText} พ.ศ. ${yearThai}`;
+  document.getElementById('adminTableHeading').innerHTML = `<i data-lucide="list" class="w-4 h-4 text-blue-600"></i> รายการบันทึกผลการลาดตระเวน (${formTitleText}) ${datePeriodText}`;
   document.getElementById('adminTableCount').textContent = `พบ ${filtered.length} รายการ`;
 
   adminLogsPagination.page = 1;
@@ -3552,7 +3585,30 @@ function populatePatrolYearFilters() {
   }).join('');
 }
 
+    // สร้างตัวเลือกวันที่ (1-28/29/30/31) ตามเดือนและปีที่เลือก
+function populateAdminDaySelect() {
+  const m = parseInt(document.getElementById('adminFilterMonth')?.value) || (new Date().getMonth() + 1);
+  const y = parseInt(document.getElementById('adminFilterYear')?.value) || new Date().getFullYear();
+  const dSel = document.getElementById('adminFilterDay');
+  if (!dSel) return;
+
+  const prevVal = dSel.value;
+  const daysInMonth = new Date(y, m, 0).getDate();
+  let html = '<option value="">ทุกวัน</option>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    html += `<option value="${d}">วันที่ ${d}</option>`;
+  }
+  dSel.innerHTML = html;
+
+  if (prevVal && parseInt(prevVal) <= daysInMonth) {
+    dSel.value = prevVal;
+  } else {
+    dSel.value = '';
+  }
+}
+    
     function setupAdminFilters() {
+      populateAdminDaySelect();
       const mSel = document.getElementById('adminFilterMonth');
       const ySel = document.getElementById('adminFilterYear');
 
@@ -4009,12 +4065,18 @@ function splitLogsIntoSafePages(logsList) {
     const formId = document.getElementById('adminFilterForm').value;
     const month = document.getElementById('adminFilterMonth').value;
     const year = document.getElementById('adminFilterYear').value;
+    const dayFilter = document.getElementById('adminFilterDay')?.value || ''; // <-- เพิ่มบรรทัดนี้
 
     const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
     const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
     const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
     const yearThai = parseInt(year) + 543;
     const totalCount = currentAdminFilteredLogs.length;
+
+    // <-- เพิ่ม 3 บรรทัดนี้ -->
+    const periodText = dayFilter ? `ประจำวันที่ ${dayFilter} เดือน${monthText} พ.ศ. ${yearThai}` : `ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
+    const periodShort = dayFilter ? `วันที่ ${dayFilter} ${monthText} ${yearThai}` : `ประจำเดือน ${monthText} ${yearThai}`;
+    const fileDateSuffix = dayFilter ? `${year}_${month}_${String(dayFilter).padStart(2, '0')}` : `${year}_${month}`;
 
     // แบ่งหน้าสมดุล (~8-11 รายการต่อหน้า ทำให้ลดจาก 57 หน้าเหลือเพียง ~18 หน้า!)
     const pagesData = splitLogsIntoSafePages(currentAdminFilteredLogs);
@@ -4035,10 +4097,10 @@ function splitLogsIntoSafePages(logsList) {
         ? `<div style="text-align: center; margin-bottom: 8px; border-bottom: 2px solid #0284c7; padding-bottom: 5px;">
             <h2 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 20px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
             <p style="margin: 2px 0; font-size: 11.5px; font-weight: bold; color: #0f172a; line-height: 16px;">(${formTitleText}) • <span style="color: #0369a1;">รวมทั้งหมด ${totalCount} รายการ</span></p>
-            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #475569; line-height: 14px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #475569; line-height: 14px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ${periodText}</p>
           </div>`
         : `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; border-bottom: 1.5px solid #0284c7; padding-bottom: 4px;">
-            <span style="font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai} [ทั้งหมด ${totalCount} รายการ]</span>
+            <span style="font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">รายงานการลาดตระเวน (${formTitleText}) - ${periodShort} [ทั้งหมด ${totalCount} รายการ]</span>
             <span style="font-size: 10px; font-weight: bold; color: #64748b; line-height: 15px;">(ต่อจากหน้า ${pageNum - 1})</span>
           </div>`;
 
@@ -4131,7 +4193,7 @@ function splitLogsIntoSafePages(logsList) {
       <div>
         <div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
           <h3 style="margin: 0; font-size: 15px; font-weight: bold; color: #0369a1; line-height: 20px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
-          <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #64748b; line-height: 14px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+          <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #64748b; line-height: 14px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ${periodText}</p>
         </div>
         <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 8px; width: 100%; box-sizing: border-box; align-items: start;">
           ${referenceCardsHtml}
@@ -4168,7 +4230,7 @@ function splitLogsIntoSafePages(logsList) {
       doc.addImage(imgData, 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
     }
 
-    doc.save(`Patrol_Report_BFV_${year}_${month}.pdf`);
+    doc.save(`Patrol_Report_BFV_${fileDateSuffix}.pdf`);
     hidePatrolLoader();
     showPatrolToast('ดาวน์โหลดรายงาน PDF สำเร็จ', 'success');
   } catch (err) {
@@ -4228,12 +4290,17 @@ async function exportPatrolExcelReport() {
 
     const month = document.getElementById('adminFilterMonth').value;
     const year = document.getElementById('adminFilterYear').value;
+    const dayFilter = document.getElementById('adminFilterDay')?.value || ''; // <-- เพิ่มบรรทัดนี้
     const formId = document.getElementById('adminFilterForm').value;
     const formObj = (patrolData.forms || []).find(f => String(f.id) === String(formId));
     const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
     const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
     const yearThai = parseInt(year) + 543;
     const totalCount = currentAdminFilteredLogs.length;
+
+    // <-- เพิ่ม 2 บรรทัดนี้ -->
+    const periodText = dayFilter ? `ประจำวันที่ ${dayFilter} เดือน${monthText} พ.ศ. ${yearThai}` : `ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
+    const fileDateSuffix = dayFilter ? `${year}_${month}_${String(dayFilter).padStart(2, '0')}` : `${year}_${month}`;
 
     // 1. รวบรวมรูปภาพทั้งหมดทุกแถว (ปลดล็อคขีดจำกัด 120 รูปทิ้ง ดึงครบ 100%)
     const allUniqueUrls = [];
@@ -4276,7 +4343,7 @@ async function exportPatrolExcelReport() {
 
     wsReport.mergeCells('A1:I1');
     const titleCell = wsReport.getCell('A1');
-    titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ประจำเดือน ${monthText} พ.ศ. ${yearThai} (รวมทั้งหมด ${totalCount} รายการ)`;
+    titleCell.value = `รายงานผลการลาดตระเวนความปลอดภัย (${formTitleText}) ${periodText} (รวมทั้งหมด ${totalCount} รายการ)`;
     titleCell.font = { name: 'Sarabun', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
     titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
     titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -4425,7 +4492,7 @@ async function exportPatrolExcelReport() {
     const downloadUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = downloadUrl;
-    a.download = `Patrol_Report_BFV_${year}_${month}.xlsx`;
+    a.download = `Patrol_Report_BFV_${fileDateSuffix}.xlsx`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -5044,12 +5111,17 @@ async function executeNativePrint() {
     const formId = document.getElementById('adminFilterForm').value;
     const month = document.getElementById('adminFilterMonth').value;
     const year = document.getElementById('adminFilterYear').value;
+    const dayFilter = document.getElementById('adminFilterDay')?.value || ''; // <-- เพิ่มบรรทัดนี้
 
     const formObj = patrolData.forms.find(f => String(f.id) === String(formId));
     const formTitleText = formObj ? formObj.formName : 'รวมทุกแบบฟอร์มการลาดตระเวน';
     const monthText = document.getElementById('adminFilterMonth').selectedOptions[0]?.text || '';
     const yearThai = parseInt(year) + 543;
     const totalCount = currentAdminFilteredLogs.length;
+
+    // <-- เพิ่ม 2 บรรทัดนี้ -->
+    const periodText = dayFilter ? `ประจำวันที่ ${dayFilter} เดือน${monthText} พ.ศ. ${yearThai}` : `ประจำเดือน ${monthText} พ.ศ. ${yearThai}`;
+    const periodShort = dayFilter ? `วันที่ ${dayFilter} ${monthText} ${yearThai}` : `ประจำเดือน ${monthText} ${yearThai}`;
 
     // จัดแบ่งหน้าแบบสมดุล (~8-11 แถวต่อหน้า)
     const pagesData = splitLogsIntoSafePages(currentAdminFilteredLogs);
@@ -5065,10 +5137,10 @@ async function executeNativePrint() {
         ? `<div style="text-align: center; margin-bottom: 8px; border-bottom: 2px solid #0284c7; padding-bottom: 5px;">
             <h2 style="margin: 0; font-size: 16px; font-weight: bold; color: #0369a1; line-height: 20px;">รายงานผลการลาดตระเวนการรักษาความปลอดภัย</h2>
             <p style="margin: 2px 0; font-size: 11.5px; font-weight: bold; color: #0f172a; line-height: 16px;">(${formTitleText}) • <span style="color: #0369a1;">รวมทั้งหมด ${totalCount} รายการ</span></p>
-            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #475569; line-height: 14px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #475569; line-height: 14px;">ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน • ${periodText}</p>
           </div>`
         : `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; border-bottom: 1.5px solid #0284c7; padding-bottom: 4px;">
-            <span style="font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">รายงานการลาดตระเวน (${formTitleText}) - ประจำเดือน ${monthText} ${yearThai} [ทั้งหมด ${totalCount} รายการ]</span>
+            <span style="font-size: 11px; font-weight: bold; color: #0369a1; line-height: 15px;">รายงานการลาดตระเวน (${formTitleText}) - ${periodShort} [ทั้งหมด ${totalCount} รายการ]</span>
             <span style="font-size: 10px; font-weight: bold; color: #64748b; line-height: 15px;">(ต่อจากหน้า ${pageNum - 1})</span>
           </div>`;
 
@@ -5159,7 +5231,7 @@ async function executeNativePrint() {
         <div>
           <div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 6px;">
             <h3 style="margin: 0; font-size: 15px; font-weight: bold; color: #0369a1; line-height: 20px;">ตารางอ้างอิงรายการจุดตรวจตามแบบฟอร์มการลาดตระเวน (Checkpoints Reference)</h3>
-            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #64748b; line-height: 14px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ประจำเดือน ${monthText} พ.ศ. ${yearThai}</p>
+            <p style="margin: 2px 0; font-size: 10px; font-weight: 500; color: #64748b; line-height: 14px;">เอกสารแนบท้ายรายงานผลการตรวจความปลอดภัย • ท่าอากาศยานบุรีรัมย์ กรมท่าอากาศยาน ${periodText}</p>
           </div>
           <div style="display: grid; grid-template-columns: repeat(${columnCount}, minmax(0, 1fr)); gap: 8px; width: 100%; box-sizing: border-box; align-items: start;">
             ${referenceCardsHtml}
@@ -6115,7 +6187,9 @@ function renderMatrixView() {
 }
 
 // ป๊อปอัปแสดงรายการ Log เมื่อคลิกที่ช่องตาราง Matrix (พร้อมปุ่มกดเปิดสรุปผลฉบับเต็มเหมือนหน้าเจ้าหน้าที่)
+// อัปเดต openMatrixCellLogsModal() ให้มีปุ่มถังขยะลบบนการ์ดแต่ละใบได้เลย
 function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
+  lastMatrixCellContext = { logIds: [...(logIds || [])], title, optionalDay };
   const logs = [];
   const allPools = [...(matrixState.monthCache[`${matrixState.year}_${matrixState.month}`] || []), ...(matrixState.yearCache[matrixState.year] || [])];
   const seen = new Set();
@@ -6126,7 +6200,6 @@ function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
     if (found) {
       seen.add(String(id));
       logs.push(found);
-      // ฝากเข้า currentAdminFilteredLogs ชั่วคราวเพื่อให้ reopenPatrolSummaryModal หาเจอ
       if (!currentAdminFilteredLogs.some(x => String(x.id) === String(found.id))) {
         currentAdminFilteredLogs.push(found);
       }
@@ -6135,14 +6208,14 @@ function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
 
   if (logs.length === 0) return;
 
-  // ถ้ามีแค่ 1 รายการในโหมดรายวัน ให้เปิดหน้าสรุปผลฉบับเต็มขึ้นมาเลยทันที
+  // ถ้ามีแค่ 1 รายการในโหมดรายวัน ให้เปิดหน้าสรุปผลพร้อมปุ่มลบได้เลยทันที
   if (logs.length === 1 && matrixState.level === 'day') {
-    reopenPatrolSummaryModal(logs[0].id);
+    reopenPatrolSummaryModal(logs[0].id, true);
     return;
   }
 
   document.getElementById('mtxCellModalTitle').textContent = title;
-  document.getElementById('mtxCellModalSub').textContent = `พบรายงานทั้งหมด ${logs.length} รายการ (คลิกที่การ์ดเพื่อดูสรุปผลฉบับเต็ม)`;
+  document.getElementById('mtxCellModalSub').textContent = `พบรายงานทั้งหมด ${logs.length} รายการ (สามารถกดดูสรุปผล หรือลบรายการที่ส่งซ้ำได้ทันที)`;
 
   document.getElementById('mtxCellModalBody').innerHTML = logs.map(l => {
     const isNorm = l.overallStatus === 'NORMAL';
@@ -6163,10 +6236,13 @@ function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
         ${isLate && l.lateReason ? `<p class="text-[11px] text-rose-700 bg-rose-50 p-2 rounded-xl border border-rose-100"><b>เหตุผลล่าช้า:</b> ${l.lateReason}</p>` : ''}
         ${!isNorm && l.abnormalDetails ? `<p class="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-100"><b>พบไม่ปกติ:</b> ${l.abnormalDetails}</p>` : ''}
         <div class="flex gap-2 pt-1">
-          <button onclick="closeModal('modalMatrixCellDetail'); reopenPatrolSummaryModal(${l.id});" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-[11px] shadow-sm transition">
+          <button onclick="closeModal('modalMatrixCellDetail'); reopenPatrolSummaryModal(${l.id}, true);" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-[11px] shadow-sm transition">
             เปิดหน้าสรุปผลฉบับเต็ม
           </button>
           ${optionalDay ? `<button onclick="closeModal('modalMatrixCellDetail'); matrixDrillToDay(${optionalDay});" class="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl font-bold text-[11px]">ดูทั้งวัน</button>` : ''}
+          <button onclick="deleteMatrixLogFromPopup(${l.id}, false)" class="px-3 py-2 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 rounded-xl font-bold text-[11px] transition flex items-center gap-1" title="ลบรายการนี้">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ
+          </button>
         </div>
       </div>`;
   }).join('');
@@ -6174,6 +6250,60 @@ function openMatrixCellLogsModal(logIds, title, optionalDay = null) {
   openModal('modalMatrixCellDetail');
   lucide.createIcons();
 }
+
+ // ฟังก์ชันลบรายการจากหน้าต่างป๊อปอัป Matrix โดยตรง (อัปเดตตารางทุกชั้นทันทีใน 0 วินาที)
+async function deleteMatrixLogFromPopup(logId, fromSummaryModal = false) {
+  const ok = await showCustomConfirm('ยืนยันลบรายงาน?', 'ข้อมูลการตรวจและรูปภาพใน Google Drive รวมถึงประวัติการแก้ไขจะถูกลบทิ้งอย่างถาวร');
+  if (!ok) return;
+
+  const targetId = parseInt(logId);
+
+  // 1. ลบออกจาก Cache ทุกชุดในหน้าเว็บทันที
+  const removeFromArr = (arr) => Array.isArray(arr) ? arr.filter(l => parseInt(l.id) !== targetId) : arr;
+  patrolData.recentLogs = removeFromArr(patrolData.recentLogs);
+  currentMonthRawLogs = removeFromArr(currentMonthRawLogs);
+  currentAdminFilteredLogs = removeFromArr(currentAdminFilteredLogs);
+  currentStaffFilteredLogs = removeFromArr(currentStaffFilteredLogs);
+
+  Object.keys(matrixState.monthCache).forEach(k => {
+    matrixState.monthCache[k] = removeFromArr(matrixState.monthCache[k]);
+  });
+  Object.keys(matrixState.yearCache).forEach(k => {
+    matrixState.yearCache[k] = removeFromArr(matrixState.yearCache[k]);
+  });
+
+  // 2. อัปเดตหน้าต่าง Popup และตาราง Matrix ทันที
+  if (fromSummaryModal) {
+    closeModal('modalPatrolSuccessSummary');
+  } else if (lastMatrixCellContext) {
+    lastMatrixCellContext.logIds = lastMatrixCellContext.logIds.filter(id => parseInt(id) !== targetId);
+    if (lastMatrixCellContext.logIds.length > 0) {
+      openMatrixCellLogsModal(lastMatrixCellContext.logIds, lastMatrixCellContext.title, lastMatrixCellContext.optionalDay);
+    } else {
+      closeModal('modalMatrixCellDetail');
+    }
+  }
+
+  renderMatrixView(); // วาดตาราง Matrix ใหม่ทันที (ป้าย "ส่ง 2 ครั้ง" หายไปทันที)
+  applyAdminClientFilters(); // ซิงค์ตารางหน้าหลักด้วย
+
+  // 3. ส่งคำสั่งลบจริงไปที่ Google Apps Script
+  showPatrolLoader('กำลังลบข้อมูลและรูปภาพใน Google Drive...');
+  try {
+    const res = await patrolApi('deletePatrolReport', { id: targetId });
+    hidePatrolLoader();
+    showPatrolToast('ลบรายงานที่ไม่ต้องการเรียบร้อยแล้ว', 'success');
+
+    if (res && res.availableYears) {
+      patrolData.availableYears = res.availableYears;
+      populatePatrolYearFilters();
+    }
+  } catch (e) {
+    hidePatrolLoader();
+    showPatrolToast('ลบข้อมูลล้มเหลว: ' + e.message, 'error');
+    await refreshMatrixData();
+  }
+}   
 
 // =========================================================================
 // ระบบ Export PDF / Print / Excel สำหรับแท็บสรุปความครบถ้วน (เฉพาะชั้นปัจจุบัน vs ทุกชั้น)
