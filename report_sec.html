@@ -6527,7 +6527,7 @@ function buildMatrixExportPagesHtml(scope, includeLate) {
       };
 
       dailyRowObjects.forEach(ro => {
-        if (curRows.length > 0 && curH + ro.h > 590) flushDPage();
+        if (curRows.length > 0 && curH + ro.h > 600) flushDPage();
         curRows.push(ro.html); curH += ro.h;
       });
       flushDPage();
