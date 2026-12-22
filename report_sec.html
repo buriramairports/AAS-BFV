@@ -2372,6 +2372,145 @@ function getInspectedZoneSubmissionInfo(formId, roundName, parentZoneName) {
   return null;
 }
 
+    // 1. ฟังก์ชันแอบดึงประวัติล่าสุดของฟอร์มที่เปิดอยู่แบบเงียบๆ (ไม่มี Loader บังหน้าจอ)
+async function refreshTodayFormLogsQuietly(formId) {
+  try {
+    const now = new Date();
+    const serverLogs = await patrolApi('getPatrolFilteredLogs', {
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+      formId: formId
+    });
+    if (Array.isArray(serverLogs)) {
+      const map = new Map();
+      (currentMonthRawLogs || []).forEach(l => map.set(String(l.id), l));
+      serverLogs.forEach(l => map.set(String(l.id), l));
+      currentMonthRawLogs = Array.from(map.values());
+
+      // อัปเดตเฉพาะป้ายบอกสถานะ "ส่งแล้วโดย..." โดยไม่รีเซ็ตติ๊กถูกของผู้ใช้
+      if (!editingLogItem && String(activeFormId) === String(formId)) {
+        renderPatrolZonePills();
+        renderStandaloneSubInfoBanner();
+      }
+    }
+  } catch (e) { /* เงียบไว้หากเน็ตช้า */ }
+}
+
+   // 2. ฟังก์ชันตรวจสอบการส่งซ้ำสำหรับฟอร์มที่ไม่มีโซนแม่ (จุดตรวจทั่วไป / พื้นที่หลัก)
+function getStandaloneInspectionInfo(formId, roundName, standaloneAreas) {
+  if (!formId || !roundName || !standaloneAreas || standaloneAreas.length === 0) return null;
+
+  const allRounds = patrolData.rounds || [];
+  const todayInfo = getPatrolBusinessDateInfo({ timestamp: getLocalDateTimeStr() }, allRounds);
+  const targetDateKey = todayInfo.dateKey;
+  const standaloneNamesLower = standaloneAreas.map(a => a.areaName.trim().toLowerCase());
+
+  const pool = [
+    ...(currentMonthRawLogs || []),
+    ...(patrolData.recentLogs || []),
+    ...(currentStaffFilteredLogs || [])
+  ];
+  const uniqueLogsMap = new Map();
+  pool.forEach(l => { if (l && l.id) uniqueLogsMap.set(String(l.id), l); });
+
+  const cleanCurrentCard = currentPatrolStaff ? String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase() : '';
+  const currentStaffName = currentPatrolStaff ? (currentPatrolStaff.name || '').trim().toLowerCase() : '';
+
+  const matches = [];
+  for (let l of uniqueLogsMap.values()) {
+    if (String(l.formId) !== String(formId)) continue;
+    const isRoundMatch = (l.roundName === roundName || l.roundName.startsWith(roundName + ' ') || roundName.startsWith(l.roundName + ' '));
+    if (!isRoundMatch) continue;
+
+    const bInfo = getPatrolBusinessDateInfo(l, allRounds);
+    if (bInfo.dateKey !== targetDateKey) continue;
+
+    let hasStandalone = false;
+    let dObj = {};
+    try { dObj = JSON.parse(l.detailsJson || '{}'); } catch(e){}
+    for (let k of Object.keys(dObj)) {
+      if (!k.includes(' > ') && standaloneNamesLower.includes(k.trim().toLowerCase())) {
+        hasStandalone = true; break;
+      }
+    }
+    if (!hasStandalone && l.inspectedAreas) {
+      if (standaloneNamesLower.some(sn => l.inspectedAreas.toLowerCase().includes(sn))) hasStandalone = true;
+    }
+
+    if (hasStandalone) {
+      const cleanLogCard = String(l.cardId || '').replace(/^'/, '').trim().toUpperCase();
+      const logOfficerName = (l.officerName || '').trim().toLowerCase();
+      const isSelf = (cleanLogCard && cleanCurrentCard && cleanLogCard === cleanCurrentCard) ||
+                     (logOfficerName && currentStaffName && logOfficerName === currentStaffName);
+      const timeOnly = l.timestamp ? (l.timestamp.split(' ')[1] || l.timestamp) : '';
+
+      matches.push({
+        logId: l.id,
+        officerName: l.officerName || 'เจ้าหน้าที่',
+        cardId: cleanLogCard || '-',
+        officerPosition: l.officerPosition || '-',
+        timeOnly: timeOnly,
+        timestamp: l.timestamp || '',
+        isSelf: isSelf,
+        log: l
+      });
+    }
+  }
+
+  if (matches.length === 0) return null;
+  // ให้ความสำคัญกับรายการที่ตนเองเคยส่งก่อน (เพื่อดักบล็อกแก้ไขเดิมได้แม่นยำ)
+  const selfMatch = matches.find(m => m.isSelf);
+  return selfMatch || matches[matches.length - 1];
+}
+
+    // 3. วาดแถบ "ส่งแล้วโดย..." ในกล่องจุดตรวจทั่วไป / พื้นที่หลัก
+function renderStandaloneSubInfoBanner() {
+  const banner = document.getElementById('standaloneSubInfoBanner');
+  if (!banner) return;
+
+  if (editingLogItem) {
+    banner.innerHTML = '';
+    banner.classList.add('hidden');
+    return;
+  }
+
+  const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
+  const areas = (patrolData.areas || []).filter(a => parseInt(a.formId) === parseInt(activeFormId));
+  const standaloneAreas = areas.filter(a => !a.parentAreaId && !areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+  const currentRoundVal = document.getElementById('selectPatrolRound')?.value || '';
+
+  const subInfo = getStandaloneInspectionInfo(activeFormId, currentRoundVal, standaloneAreas);
+  if (!subInfo) {
+    banner.innerHTML = '';
+    banner.classList.add('hidden');
+    return;
+  }
+
+  banner.classList.remove('hidden');
+  if (subInfo.isSelf) {
+    banner.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-[11px] text-blue-800">
+        <span class="flex items-center gap-1.5 font-bold">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-blue-600 shrink-0"></i>
+          คุณได้ส่งรายงานพื้นที่นี้ไปแล้วเมื่อเวลา ${subInfo.timeOnly} น.
+        </span>
+        <span class="text-[9px] font-black bg-white px-2 py-0.5 rounded border border-blue-200 shrink-0">รอบนี้</span>
+      </div>`;
+  } else {
+    banner.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-emerald-900">
+        <div class="flex items-center gap-1.5 font-bold text-emerald-800">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+          <span>ส่งแล้วโดย: ${subInfo.officerName} <span class="text-blue-700 font-mono">(${subInfo.cardId})</span></span>
+        </div>
+        <div class="text-[10px] text-slate-600 pl-5 sm:pl-0">
+          ตำแหน่ง: ${subInfo.officerPosition} • <span class="font-mono text-slate-500 font-bold">เวลา ${subInfo.timeOnly} น.</span>
+        </div>
+      </div>`;
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
     // ==========================================
 // 4. วาดปุ่มเลือกโซนพร้อมแสดงชื่อ-รหัส-ตำแหน่ง-เวลาใต้โซนที่ส่งแล้ว
 // ==========================================
@@ -2439,9 +2578,11 @@ function renderPatrolZonePills() {
 }
 
 // ผูกการเปลี่ยนรอบเวลา ให้ตรวจจับเวลาล่าช้าและรีเฟรชข้อมูลผู้ส่งใต้โซนอัตโนมัติ
+// 4. อัปเดต onPatrolRoundChanged ให้รีเฟรชป้ายในกล่องจุดตรวจทั่วไปด้วยเมื่อเปลี่ยนรอบเวลา
 function onPatrolRoundChanged() {
   checkSelectedRoundLateStatus();
   renderPatrolZonePills();
+  renderStandaloneSubInfoBanner();
 }
 
     // ========================================================
@@ -2810,14 +2951,16 @@ function toggleCheckpointStatus(cb) {
   document.getElementById('fillOfficerName').textContent = `${offName} (${offCard})`;
   document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${offPos}`;
 
-    const officerLabelEl = document.getElementById('fillOfficerLabel');
+  const officerLabelEl = document.getElementById('fillOfficerLabel');
   const officerBadgeEl = document.getElementById('fillOfficerBadge');
   if (existingLog) {
     if (officerLabelEl) officerLabelEl.textContent = 'ลงชื่อผู้ลาดตระเวน (ผู้ตรวจคนแรก)';
     if (officerBadgeEl) {
       const editorName = currentPatrolStaff ? currentPatrolStaff.name : 'ผู้ดูแลระบบ';
-      officerBadgeEl.className = 'text-[11px] font-black text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 text-right';
-      officerBadgeEl.textContent = `กำลังแก้ไขโดย: ${editorName}`;
+      const editorCard = currentPatrolStaff ? String(currentPatrolStaff.cardId || '-').replace(/^'/, '').trim() : '-';
+      const editorPos = currentPatrolStaff ? (currentPatrolStaff.position || '-') : 'ผู้ดูแลระบบ';
+      officerBadgeEl.className = 'text-[10px] font-bold text-amber-900 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 text-right leading-tight';
+      officerBadgeEl.innerHTML = `<span class="font-black block">กำลังแก้ไขโดย: ${editorName} (${editorCard})</span><span class="text-[9px] text-amber-700 block mt-0.5">ตำแหน่ง: ${editorPos}</span>`;
     }
   } else {
     if (officerLabelEl) officerLabelEl.textContent = 'ลงชื่อผู้ลาดตระเวน';
@@ -2825,6 +2968,8 @@ function toggleCheckpointStatus(cb) {
       officerBadgeEl.className = 'text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200';
       officerBadgeEl.textContent = 'ยืนยันตัวตนแล้ว';
     }
+    // แอบอัปเดตข้อมูลล่าสุดของฟอร์มนี้ในวันนี้จากเซิร์ฟเวอร์เงียบๆ เพื่อให้ป้าย "ส่งแล้วโดย..." แม่นยำแม้เปิดหน้าเว็บค้างไว้นาน
+    refreshTodayFormLogsQuietly(formId);
   }
 
   // 1. จัดการรอบเวลาตรวจ
@@ -3050,6 +3195,7 @@ function toggleZoneSelection(cb) {
           </span>
           <span class="text-[10px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">${standaloneList.length} จุดตรวจ</span>
         </div>
+        <div id="standaloneSubInfoBanner" class="hidden"></div>
         <div class="space-y-2">${standaloneHtml}</div>
       </div>
     `;
@@ -3131,6 +3277,7 @@ function toggleZoneSelection(cb) {
   }
 
   container.innerHTML = html;
+  renderStandaloneSubInfoBanner();
   lucide.createIcons();
 }
 
@@ -3266,55 +3413,61 @@ function toggleZoneSelection(cb) {
   // ==============================================================
   // ตรวจสอบการส่งซ้ำตามแนวทางที่ 2 (เฉพาะกรณีสร้างรายงานใหม่)
   // ==============================================================
+  // ==============================================================
+  // ตรวจสอบการส่งซ้ำตามแนวทางที่ 2 (รองรับทั้งแบบมีโซนแม่ และไม่มีโซนแม่)
+  // ==============================================================
   if (!editingLogItem) {
     const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
     const areas = (patrolData.areas || []).filter(a => parseInt(a.formId) === parseInt(activeFormId));
     const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+    const standaloneAreas = areas.filter(a => !a.parentAreaId && !areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
 
-    // รายชื่อโซนแม่ที่ผู้ใช้กำลังจะส่งในครั้งนี้
-    const zonesBeingSubmitted = parentZones.filter(pz => selectedZones.includes(cleanId(pz.id)));
+    const handleDuplicateMatch = (areaTitle, subInfo) => {
+      const carriedNewPhotos = [...selectedFormPhotos];
 
-    for (let pz of zonesBeingSubmitted) {
-      const subInfo = getInspectedZoneSubmissionInfo(activeFormId, roundName, pz.areaName);
-      if (subInfo) {
-        // กรณีที่ 1: ตนเองเคยส่งโซนนี้ไปแล้วในรอบนี้ -> บล็อกพร้อมปุ่มกดไปแก้ไขเดิมทันที
-        if (subInfo.isSelf) {
-          document.getElementById('dupSelfModalMsg').innerHTML = `
-            พื้นที่ <b>[${pz.areaName}]</b> ใน <b>${roundName}</b><br>
-            คุณได้ทำการส่งรายงานไปแล้วเมื่อเวลา <b>${subInfo.timeOnly} น.</b><br><br>
-            หากต้องการแก้ไขข้อมูลหรือเพิ่มเติมรูปภาพ กรุณากดปุ่ม <b>"แก้ไขรายงานเดิมทันที"</b> ด้านล่าง
-          `;
-          
-          // ส่ง subInfo.log (Object รายการ) เข้าไปตรงๆ แก้ปัญหาไม่พบข้อมูลรายการ 100%
-          // เก็บสำเนารูปภาพที่ผู้ใช้เลือกไว้ในหน้าฟอร์มใหม่ ส่งตามไปที่หน้าแก้ไขด้วย
-          const carriedNewPhotos = [...selectedFormPhotos];
-          document.getElementById('btnDupGoEdit').onclick = () => {
-            closeModal('modalDuplicateSelfReport');
-            openFullEditForm(subInfo.log, 'staff', carriedNewPhotos);
-          };
-          
-          openModal('modalDuplicateSelfReport');
-          lucide.createIcons();
-          return;
-        }
-
-        // กรณีที่ 2: ผู้อื่นส่งโซนนี้ไปแล้วในรอบนี้ -> แจ้งเตือน Soft Warning ให้กดยืนยันก่อนส่งซ้ำ
-        document.getElementById('dupOtherModalMsg').innerHTML = `
-          พื้นที่ <b>[${pz.areaName}]</b> ใน <b>${roundName}</b><br>
-          ได้รับการรายงานไปแล้วโดย:<br>
-          <span class="font-bold text-slate-800">• คุณ ${subInfo.officerName} (${subInfo.cardId})</span><br>
-          <span class="text-slate-500">• ตำแหน่ง: ${subInfo.officerPosition}</span><br>
-          <span class="text-slate-500">• เวลาที่ส่ง: ${subInfo.timeOnly} น.</span><br><br>
-          คุณต้องการ <b>ยืนยันที่จะส่งรายงานนี้ซ้ำ</b> อีกครั้งหรือไม่?
+      if (subInfo.isSelf) {
+        document.getElementById('dupSelfModalMsg').innerHTML = `
+          พื้นที่ <b>[${areaTitle}]</b> ใน <b>${roundName}</b><br>
+          คุณได้ทำการส่งรายงานไปแล้วเมื่อเวลา <b>${subInfo.timeOnly} น.</b><br><br>
+          หากต้องการแก้ไขข้อมูลหรือเพิ่มเติมรูปภาพ กรุณากดปุ่ม <b>"แก้ไขรายงานเดิมทันที"</b> ด้านล่าง
         `;
-        document.getElementById('btnDupConfirmOtherSubmit').onclick = () => {
-          closeModal('modalDuplicateOtherReport');
-          executeActualSubmitPatrolReport(); // ส่งข้อมูลต่อเมื่อกดยืนยัน
+        document.getElementById('btnDupGoEdit').onclick = () => {
+          closeModal('modalDuplicateSelfReport');
+          openFullEditForm(subInfo.log, 'staff', carriedNewPhotos);
         };
-        openModal('modalDuplicateOtherReport');
+        openModal('modalDuplicateSelfReport');
         lucide.createIcons();
-        return;
+        return true;
       }
+
+      document.getElementById('dupOtherModalMsg').innerHTML = `
+        พื้นที่ <b>[${areaTitle}]</b> ใน <b>${roundName}</b><br>
+        ได้รับการรายงานไปแล้วโดย:<br>
+        <span class="font-bold text-slate-800">• คุณ ${subInfo.officerName} (${subInfo.cardId})</span><br>
+        <span class="text-slate-500">• ตำแหน่ง: ${subInfo.officerPosition}</span><br>
+        <span class="text-slate-500">• เวลาที่ส่ง: ${subInfo.timeOnly} น.</span><br><br>
+        คุณต้องการ <b>ยืนยันที่จะส่งรายงานนี้ซ้ำ</b> อีกครั้งหรือไม่?
+      `;
+      document.getElementById('btnDupConfirmOtherSubmit').onclick = () => {
+        closeModal('modalDuplicateOtherReport');
+        executeActualSubmitPatrolReport();
+      };
+      openModal('modalDuplicateOtherReport');
+      lucide.createIcons();
+      return true;
+    };
+
+    if (parentZones.length > 0) {
+      // กรณีฟอร์มมีโซนแม่ (เช็คตามแต่ละโซนแม่ที่ติ๊กเลือก)
+      const zonesBeingSubmitted = parentZones.filter(pz => selectedZones.includes(cleanId(pz.id)));
+      for (let pz of zonesBeingSubmitted) {
+        const subInfo = getInspectedZoneSubmissionInfo(activeFormId, roundName, pz.areaName);
+        if (subInfo && handleDuplicateMatch(pz.areaName, subInfo)) return;
+      }
+    } else if (standaloneAreas.length > 0) {
+      // กรณีฟอร์มไม่มีโซนแม่ (เช่น นอกเขตการบิน / เขตการบิน -> เช็คจากจุดตรวจทั่วไป)
+      const subInfo = getStandaloneInspectionInfo(activeFormId, roundName, standaloneAreas);
+      if (subInfo && handleDuplicateMatch('จุดตรวจทั่วไป / พื้นที่หลัก', subInfo)) return;
     }
   }
 
