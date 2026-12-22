@@ -285,11 +285,11 @@
 
       <div id="officerSignBox" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between mb-8">
         <div>
-          <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider block">ลงชื่อผู้ลาดตระเวน</span>
+          <span id="fillOfficerLabel" class="text-[10px] font-black text-slate-400 uppercase tracking-wider block">ลงชื่อผู้ลาดตระเวน</span>
           <p id="fillOfficerName" class="font-black text-slate-800 text-sm mt-0.5">-</p>
           <p id="fillOfficerPosition" class="text-xs text-blue-600 font-bold mt-0.5">-</p>
         </div>
-        <span class="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">ยืนยันตัวตนแล้ว</span>
+        <span id="fillOfficerBadge" class="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">ยืนยันตัวตนแล้ว</span>
       </div>
 
       <div class="h-28 w-full"></div>
@@ -2802,12 +2802,30 @@ function toggleCheckpointStatus(cb) {
     document.getElementById('lblSubmitBtn').textContent = 'ส่งรายงานตรวจความปลอดภัย';
   }
 
-  const offName = currentPatrolStaff ? currentPatrolStaff.name : (existingLog ? existingLog.officerName : '-');
-  const offCard = currentPatrolStaff ? currentPatrolStaff.cardId : (existingLog ? existingLog.cardId : '-');
-  const offPos = currentPatrolStaff ? currentPatrolStaff.position : (existingLog ? existingLog.officerPosition : '-');
+ // ถ้าเป็นการแก้ไข (existingLog) ให้แสดงชื่อผู้ลาดตระเวนคนเดิม (นาย A) เสมอ
+  const offName = existingLog ? (existingLog.officerName || '-') : (currentPatrolStaff ? currentPatrolStaff.name : '-');
+  const offCard = existingLog ? String(existingLog.cardId || '-').replace(/^'/, '').trim() : (currentPatrolStaff ? currentPatrolStaff.cardId : '-');
+  const offPos = existingLog ? (existingLog.officerPosition || '-') : (currentPatrolStaff ? currentPatrolStaff.position : '-');
 
   document.getElementById('fillOfficerName').textContent = `${offName} (${offCard})`;
   document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${offPos}`;
+
+    const officerLabelEl = document.getElementById('fillOfficerLabel');
+  const officerBadgeEl = document.getElementById('fillOfficerBadge');
+  if (existingLog) {
+    if (officerLabelEl) officerLabelEl.textContent = 'ลงชื่อผู้ลาดตระเวน (ผู้ตรวจคนแรก)';
+    if (officerBadgeEl) {
+      const editorName = currentPatrolStaff ? currentPatrolStaff.name : 'ผู้ดูแลระบบ';
+      officerBadgeEl.className = 'text-[11px] font-black text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 text-right';
+      officerBadgeEl.textContent = `กำลังแก้ไขโดย: ${editorName}`;
+    }
+  } else {
+    if (officerLabelEl) officerLabelEl.textContent = 'ลงชื่อผู้ลาดตระเวน';
+    if (officerBadgeEl) {
+      officerBadgeEl.className = 'text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200';
+      officerBadgeEl.textContent = 'ยืนยันตัวตนแล้ว';
+    }
+  }
 
   // 1. จัดการรอบเวลาตรวจ
   const activeRounds = (patrolData.rounds || []).filter(r => r.status === 'active' || isTrue(r.status));
@@ -3326,10 +3344,11 @@ async function executeActualSubmitPatrolReport() {
     id: isEdit ? editingLogItem.id : undefined,
     formId: activeFormId,
     roundName,
-    cardId: currentPatrolStaff ? currentPatrolStaff.cardId : (editingLogItem ? editingLogItem.cardId : ''),
-    officerName: currentPatrolStaff ? currentPatrolStaff.name : (editingLogItem ? editingLogItem.officerName : ''),
-    officerPosition: currentPatrolStaff ? currentPatrolStaff.position : (editingLogItem ? editingLogItem.officerPosition : ''),
-    officerOrg: currentPatrolStaff ? currentPatrolStaff.organization : (editingLogItem ? editingLogItem.officerOrg : ''),
+    // ถ้าเป็นการแก้ไข ให้คงข้อมูลผู้ตรวจคนแรก (นาย A) ไว้เสมอ ไม่เอาคนแก้มาทับ!
+    cardId: isEdit ? editingLogItem.cardId : (currentPatrolStaff ? currentPatrolStaff.cardId : ''),
+    officerName: isEdit ? editingLogItem.officerName : (currentPatrolStaff ? currentPatrolStaff.name : ''),
+    officerPosition: isEdit ? editingLogItem.officerPosition : (currentPatrolStaff ? currentPatrolStaff.position : ''),
+    officerOrg: isEdit ? editingLogItem.officerOrg : (currentPatrolStaff ? currentPatrolStaff.organization : ''),
     inspectedAreas: inspectedNames.join(', '),
     overallStatus,
     abnormalDetails,
@@ -3339,7 +3358,8 @@ async function executeActualSubmitPatrolReport() {
     lateReason: currentRoundLateCheck.isLate ? lateReason : '',
     images: selectedFormPhotos.filter(p => p.startsWith('data:image')),
     existingUrls: selectedFormPhotos.filter(p => !p.startsWith('data:image')),
-    editedBy: currentPatrolStaff ? currentPatrolStaff.name : 'ผู้ดูแลระบบ'
+    // ส่วนผู้แก้ไขใน Audit Trail บันทึกเป็นคนที่กดแก้ไขจริง (นาย B พร้อมรหัสบัตร)
+    editedBy: currentPatrolStaff ? `${currentPatrolStaff.name} (${currentPatrolStaff.cardId})` : 'ผู้ดูแลระบบ'
   };
 
   const nowStr = getLocalDateTimeStr();
