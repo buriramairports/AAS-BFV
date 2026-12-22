@@ -1640,16 +1640,31 @@ function initHeaderProfileFromSession() {
     }
 
     // ฟังก์ชันช่วยดึงรายการรูปภาพ (แก้ปัญหานับรูป Base64 ผิดพลาด)
+// ฟังก์ชันดึงรูปภาพที่สมบูรณ์ (รองรับทั้งรูปที่เพิ่งส่ง Base64 และรูปลิงก์ Drive)
 function getLogImages(l) {
   if (!l) return [];
-  if (l.tempImages && Array.isArray(l.tempImages)) return l.tempImages;
+  // 1. ถ้ามี Array รูปภาพชั่วคราวในเครื่อง ให้ใช้ทันที
+  if (l.tempImages && Array.isArray(l.tempImages) && l.tempImages.length > 0) {
+    return [...l.tempImages];
+  }
   if (!l.imageUrls) return [];
   if (Array.isArray(l.imageUrls)) return l.imageUrls;
-  // ถ้าเป็น Base64 ที่ยังไม่อัปโหลด
-  if (l.imageUrls.includes('data:image')) {
-    return l.imageUrls.match(/data:image\/[^;]+;base64,[^,]+(,[^,]+)*/g) || [];
+
+  const rawStr = String(l.imageUrls).trim();
+  if (!rawStr) return [];
+
+  // 2. ถ้าคั่นด้วย semicolon (;) จากการบันทึกชั่วคราว
+  if (rawStr.includes(';')) {
+    return rawStr.split(';').filter(Boolean);
   }
-  return l.imageUrls.split(',').filter(Boolean);
+
+  // 3. ถ้าเป็นข้อความ Base64 ให้ตัดแยกโดยไม่หั่น comma ภายใน data url
+  if (rawStr.includes('data:image')) {
+    return rawStr.split(/(?=data:image)/g).map(s => s.replace(/^,|,$/g, '').trim()).filter(Boolean);
+  }
+
+  // 4. กรณีเป็นลิงก์ Google Drive คั่นด้วย comma (,)
+  return rawStr.split(',').map(s => s.trim()).filter(Boolean);
 }
 
 // ฟังก์ชันจัดรูปแบบสรุปพื้นที่ตรวจ (ใช้ร่วมกันทั้ง PDF, Excel และหน้าเว็บ)
@@ -2717,12 +2732,12 @@ function toggleCheckpointStatus(cb) {
   if (existingLog) {
     document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
     document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
-    if (existingLog.imageUrls) {
-      selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
-    }
+    // แก้ไข: ดึงรูปภาพผ่าน getLogImages ป้องกันรูป Base64 เสียหาย
+    selectedFormPhotos = getLogImages(existingLog);
   } else {
-    document.querySelector('input[name="overallStatus"][value="NORMAL"]').checked = true;
+    document.querySelector(`input[name="overallStatus"][value="NORMAL"]').checked = true;
     document.getElementById('txtAbnormalDetails').value = '';
+    selectedFormPhotos = [];
   }
 
   // 4. ตรวจสอบสถานะการรายงานล่าช้า
@@ -2977,27 +2992,30 @@ function toggleZoneSelection(cb) {
 }
 
     function renderPhotoThumbnails() {
-      const container = document.getElementById('photoPreviewContainer');
-      const addBtn = document.getElementById('btnAddPhoto');
-      document.getElementById('photoCountBadge').textContent = `${selectedFormPhotos.length} / 5 รูป`;
+  const container = document.getElementById('photoPreviewContainer');
+  const addBtn = document.getElementById('btnAddPhoto');
+  document.getElementById('photoCountBadge').textContent = `${selectedFormPhotos.length} / 5 รูป`;
 
-      container.querySelectorAll('.photo-thumb-item').forEach(x => x.remove());
+  container.querySelectorAll('.photo-thumb-item').forEach(x => x.remove());
 
-      selectedFormPhotos.forEach((src, idx) => {
-        const div = document.createElement('div');
-        div.className = 'photo-thumb-item relative aspect-square rounded-2xl overflow-hidden border border-slate-200 shadow-sm group';
-        div.innerHTML = `
-          <img src="${src}" class="w-full h-full object-cover">
-          <button onclick="removePatrolPhoto(${idx})" class="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full shadow hover:bg-red-700 transition">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        `;
-        container.insertBefore(div, addBtn);
-      });
+  selectedFormPhotos.forEach((src, idx) => {
+    // ถ้ารูปเป็นลิงก์ Drive ให้ดึงผ่าน CDN เพื่อความเร็ว แต่ถ้าเป็น Base64 ให้แสดงผลทันที
+    const displaySrc = (src && src.startsWith('data:image')) ? src : getPatrolThumbUrl(src, 300);
 
-      addBtn.style.display = selectedFormPhotos.length >= 5 ? 'none' : 'flex';
-      lucide.createIcons();
-    }
+    const div = document.createElement('div');
+    div.className = 'photo-thumb-item relative aspect-square rounded-2xl overflow-hidden border border-slate-200 shadow-sm group bg-slate-100';
+    div.innerHTML = `
+      <img src="${displaySrc}" class="w-full h-full object-cover">
+      <button onclick="removePatrolPhoto(${idx})" class="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full shadow hover:bg-red-700 transition" title="ลบรูปนี้">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    `;
+    container.insertBefore(div, addBtn);
+  });
+
+  addBtn.style.display = selectedFormPhotos.length >= 5 ? 'none' : 'flex';
+  lucide.createIcons();
+}
 
     function removePatrolPhoto(idx) {
       selectedFormPhotos.splice(idx, 1);
