@@ -2089,7 +2089,7 @@ async function evaluateImmediateAuth() {
       document.getElementById('staffProfilePosition').textContent = currentPatrolStaff.position;
       document.getElementById('staffProfileOrg').textContent = `${currentPatrolStaff.organization} (${currentPatrolStaff.cardId})`;
 
-      filterStaffLogs();
+      filterStaffLogs(true);
       lucide.createIcons();
     }
 
@@ -2166,9 +2166,11 @@ function populateStaffDaySelect() {
   else dSel.value = '';
 }
 
+let staffMonthCache = {}; // เก็บแคชข้อมูลรายเดือนของเจ้าหน้าที่
+
 function onStaffMonthYearChange() {
   populateStaffDaySelect();
-  filterStaffLogs();
+  filterStaffLogs(true); // โหลดข้อมูลใหม่จาก Server เฉพาะตอนเปลี่ยนเดือนหรือปี
 }
     
    // ==========================================
@@ -2178,50 +2180,56 @@ function onStaffMonthYearChange() {
 // 2. ปรับปรุง filterStaffLogs ให้รองรับการกรองวันที่
 // ==========================================
 // (ในฟังก์ชัน filterStaffLogs ตรงท่อนกรอง myLogs ให้เพิ่มการเช็ควันที่ดังนี้):
-// ค้นหาฟังก์ชัน filterStaffLogs แล้วแทนที่ด้วยชุดนี้:
-async function filterStaffLogs() {
+async function filterStaffLogs(forceFetch = false) {
   if (!currentPatrolStaff) return;
 
   const m = document.getElementById('staffFilterMonth')?.value || '';
   const y = document.getElementById('staffFilterYear')?.value || '';
-  const d = document.getElementById('staffFilterDay')?.value || ''; // อ่านค่าวันที่
+  const d = document.getElementById('staffFilterDay')?.value || '';
   const f = document.getElementById('staffFilterForm')?.value || '';
   const lateFilter = document.getElementById('staffFilterLate')?.value || '';
 
-  const historyContainer = document.getElementById('staffRecentLogs');
-  if (historyContainer) {
-    historyContainer.innerHTML = `
-      <div class="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2.5 animate-fadeIn">
-        <div class="w-7 h-7 border-3 border-blue-500/30 border-t-blue-600 rounded-full animate-spin"></div>
-        <p class="text-xs font-bold text-slate-500">กำลังค้นหาประวัติการส่งรายงาน...</p>
-      </div>
-    `;
-  }
-
   const cleanCurrentCard = String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase();
   const currentStaffName = (currentPatrolStaff.name || '').trim();
+  const cacheKey = `${y}_${m}_${cleanCurrentCard}`;
+  const historyContainer = document.getElementById('staffRecentLogs');
 
   try {
-    let myLogs = await patrolApi('getPatrolFilteredLogs', { 
-      month: m, year: y, formId: f,
-      cardId: cleanCurrentCard, officerName: currentStaffName
-    });
-    if (!Array.isArray(myLogs)) myLogs = [];
+    let baseLogs = staffMonthCache[cacheKey];
 
-    // ผสานรายการที่กำลังอัปโหลดรูปค้างอยู่ในคิวเบื้องหลังเข้าไปด้วย เพื่อไม่ให้หายไปจากหน้าประวัติ
-    if (backgroundUploadQueue && backgroundUploadQueue.length > 0) {
+    // ดึงจาก Server เฉพาะเมื่อเปิดหน้าครั้งแรก เปลี่ยนเดือน/ปี หรือยังไม่มีใน Cache
+    if (forceFetch || !Array.isArray(baseLogs)) {
+      if (historyContainer) {
+        historyContainer.innerHTML = `
+          <div class="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2.5 animate-fadeIn">
+            <div class="w-7 h-7 border-2 border-blue-500/30 border-t-blue-600 rounded-full animate-spin"></div>
+            <p class="text-xs font-bold text-slate-500">กำลังค้นหาประวัติการส่งรายงาน...</p>
+          </div>
+        `;
+      }
+
+      const serverLogs = await patrolApi('getPatrolFilteredLogs', { 
+        month: m, year: y, formId: '',
+        cardId: cleanCurrentCard, officerName: currentStaffName
+      });
+      baseLogs = Array.isArray(serverLogs) ? serverLogs : [];
+      staffMonthCache[cacheKey] = baseLogs;
+    }
+
+    // ผสานรายการที่ยังกำลังอัปโหลดรูปค้างอยู่ในคิวเบื้องหลังเข้าไปด้วย
+    let myLogs = [...baseLogs];
+    if (typeof backgroundUploadQueue !== 'undefined' && backgroundUploadQueue.length > 0) {
       backgroundUploadQueue.forEach(q => {
         if (!q.record) return;
         const rec = q.record;
         const rCard = String(rec.cardId || '').replace(/^'/, '').trim().toUpperCase();
         const rName = (rec.officerName || '').trim().toLowerCase();
         const isSameStaff = (rCard && rCard === cleanCurrentCard) || (rName && rName === currentStaffName.toLowerCase());
-        const isSameForm = (!f || String(rec.formId) === String(f));
         const parsed = parseLogYearMonth(rec.timestamp);
         const isSameMonth = (!m || parsed.month === String(parseInt(m)).padStart(2, '0'));
         const isSameYear = (!y || parsed.year === String(parseInt(y) > 2400 ? parseInt(y) - 543 : y));
 
-        if (isSameStaff && isSameForm && isSameMonth && isSameYear) {
+        if (isSameStaff && isSameMonth && isSameYear) {
           if (!myLogs.some(x => String(x.id) === String(rec.id))) {
             myLogs.unshift(rec);
           }
@@ -2231,9 +2239,11 @@ async function filterStaffLogs() {
 
     currentStaffFilteredLogs = myLogs;
 
+    // กรองแบบฟอร์ม, วันที่, และสถานะส่งล่าช้า ในหน่วยความจำทันที (0 วินาที)
     let displayLogs = [...currentStaffFilteredLogs];
-
-    // กรองเจาะจงวันที่ (ถ้าเลือกวันที่)
+    if (f) {
+      displayLogs = displayLogs.filter(l => String(l.formId) === String(f));
+    }
     if (d) {
       const targetDay = parseInt(d);
       displayLogs = displayLogs.filter(l => {
@@ -2242,15 +2252,15 @@ async function filterStaffLogs() {
         return dt.getDate() === targetDay;
       });
     }
-
-    // กรองสถานะส่งล่าช้า
     if (lateFilter === 'late') displayLogs = displayLogs.filter(l => isTrue(l.isLate));
     else if (lateFilter === 'ontime') displayLogs = displayLogs.filter(l => !isTrue(l.isLate));
 
     renderStaffRecentLogsList(displayLogs);
   } catch(e) {
     console.error("Filter staff logs error:", e);
-    renderStaffRecentLogsList([]);
+    if (historyContainer) {
+      historyContainer.innerHTML = `<p class="text-xs text-red-500 py-6 text-center font-medium">ไม่สามารถโหลดประวัติได้: ${e.message}</p>`;
+    }
   }
 }
 
@@ -2415,113 +2425,113 @@ function onPatrolRoundChanged() {
     // 1. ปรับปรุงการ์ดประวัติเจ้าหน้าที่ (สถานะเด่น มุมขวาบน ไม่ตกขอบ)
     // ========================================================
     function renderStaffRecentLogsList(logs) {
-      const container = document.getElementById('staffRecentLogs');
-      const countText = document.getElementById('staffPageCountText');
-      const btnContainer = document.getElementById('staffPageButtons');
+  const container = document.getElementById('staffRecentLogs');
+  const countText = document.getElementById('staffPageCountText');
+  const btnContainer = document.getElementById('staffPageButtons');
 
-      // ตรวจสอบว่ารายการนี้ยังกำลังอัปโหลดเบื้องหลังอยู่หรือไม่
-        const isUploadingNow = l._isUploading || backgroundUploadQueue.some(q => String(q.tempId) === String(l.id));
+  if (!container) return;
 
-      if (logs.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center font-medium">ไม่พบประวัติการส่งรายงานตรวจตามช่วงเวลาที่เลือก</p>';
-        countText.textContent = 'แสดง 0 รายการ';
-        btnContainer.innerHTML = '';
-        return;
-      }
+  if (!logs || logs.length === 0) {
+    container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center font-medium">ไม่พบประวัติการส่งรายงานตรวจตามช่วงเวลาที่เลือก</p>';
+    if (countText) countText.textContent = 'แสดง 0 รายการ';
+    if (btnContainer) btnContainer.innerHTML = '';
+    return;
+  }
 
-      const totalItems = logs.length;
-      const pageSize = staffHistoryPagination.size;
-      const totalPages = Math.ceil(totalItems / pageSize) || 1;
-      if (staffHistoryPagination.page > totalPages) staffHistoryPagination.page = totalPages;
+  const totalItems = logs.length;
+  const pageSize = staffHistoryPagination.size || 5;
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  if (staffHistoryPagination.page > totalPages) staffHistoryPagination.page = totalPages;
 
-      const startIndex = (staffHistoryPagination.page - 1) * pageSize;
-      const pagedLogs = logs.slice(startIndex, startIndex + pageSize);
+  const startIndex = (staffHistoryPagination.page - 1) * pageSize;
+  const pagedLogs = logs.slice(startIndex, startIndex + pageSize);
 
-      countText.textContent = `แสดง ${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} จาก ${totalItems} รายการ (หน้า ${staffHistoryPagination.page}/${totalPages})`;
+  if (countText) {
+    countText.textContent = `แสดง ${startIndex + 1} - ${Math.min(startIndex + pageSize, totalItems)} จาก ${totalItems} รายการ (หน้า ${staffHistoryPagination.page}/${totalPages})`;
+  }
 
-      container.innerHTML = pagedLogs.map(l => {
-        const isNorm = l.overallStatus === 'NORMAL';
-        const imgUrls = getLogImages(l);
-        const formObj = (patrolData.forms || []).find(f => String(f.id) === String(l.formId));
-        const formName = formObj ? formObj.formName : 'แบบฟอร์มตรวจความปลอดภัย';
+  container.innerHTML = pagedLogs.map(l => {
+    const isNorm = l.overallStatus === 'NORMAL';
+    const imgUrls = getLogImages(l);
+    const formObj = (patrolData.forms || []).find(f => String(f.id) === String(l.formId));
+    const formName = formObj ? formObj.formName : (l.formName || 'แบบฟอร์มตรวจความปลอดภัย');
 
-        // >>> วางตรงนี้ครับ: ตรวจสอบว่ารายการนี้ยังกำลังอัปโหลดเบื้องหลังอยู่หรือไม่ <<<
-        const isUploadingNow = l._isUploading || backgroundUploadQueue.some(q => String(q.tempId) === String(l.id));
+    const isUploadingNow = l._isUploading || (typeof backgroundUploadQueue !== 'undefined' && backgroundUploadQueue.some(q => String(q.tempId) === String(l.id)));
 
-        return `
-        <div class="p-4 bg-slate-50 border border-slate-200 hover:border-blue-400 rounded-2xl shadow-sm transition space-y-2.5 relative">
-          <!-- แถวบน: ชื่อฟอร์ม, รอบเวลา และสถานะเด่นมุมขวาบน -->
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0 flex-1 space-y-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-200 shrink-0">${formName}</span>
-                ${l.editCount > 0 ? `
-                  <button onclick="openAuditHistoryModal(${l.id})" class="text-[9px] font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded cursor-pointer transition inline-flex items-center gap-1 shadow-sm" title="คลิกดูประวัติการแก้ไข">
-                    <i data-lucide="history" class="w-3 h-3 text-amber-600"></i> แก้ ${l.editCount} ครั้ง
-                  </button>` : ''}
-              </div>
-              <p class="font-black text-xs text-slate-800 leading-tight">${l.roundName}</p>
-            </div>
-
-            <div class="flex flex-col items-end gap-1 shrink-0">
-              <span class="px-3 py-1 rounded-xl text-xs font-black shadow-sm flex items-center gap-1 ${isNorm ? 'bg-emerald-500 text-white shadow-emerald-200' : 'bg-amber-500 text-white shadow-amber-200'}">
-                <i data-lucide="${isNorm ? 'check-circle-2' : 'alert-triangle'}" class="w-3.5 h-3.5"></i>
-                <span>${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</span>
-              </span>
-              ${isTrue(l.isLate) ? `
-                <button onclick="openLateReasonModal(${l.id})" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 flex items-center gap-1 transition shadow-sm" title="คลิกดูเหตุผลความล่าช้า">
-                  <i data-lucide="clock" class="w-3 h-3"></i> ส่งล่าช้า
-                </button>` : ''}
-            </div>
+    return `
+    <div class="p-4 bg-slate-50 border border-slate-200 hover:border-blue-400 rounded-2xl shadow-sm transition space-y-2.5 relative">
+      <!-- แถวบน: ชื่อฟอร์ม, รอบเวลา และสถานะเด่นมุมขวาบน -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-200 shrink-0">${formName}</span>
+            ${l.editCount > 0 ? `
+              <button onclick="openAuditHistoryModal(${l.id})" class="text-[9px] font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded cursor-pointer transition inline-flex items-center gap-1 shadow-sm" title="คลิกดูประวัติการแก้ไข">
+                <i data-lucide="history" class="w-3 h-3 text-amber-600"></i> แก้ ${l.editCount} ครั้ง
+              </button>` : ''}
           </div>
+          <p class="font-black text-xs text-slate-800 leading-tight">${l.roundName}</p>
+        </div>
 
-          <!-- แถวกลาง: ข้อมูลพื้นที่และเวลาส่ง -->
-          <div class="text-[11px] text-slate-600 leading-relaxed bg-white/70 p-2.5 rounded-xl border border-slate-100">
-            <p class="truncate"><span class="font-bold text-slate-700">พื้นที่:</span> ${l.inspectedAreas || '-'}</p>
-            ${!isNorm && l.abnormalDetails ? `<p class="text-amber-700 font-bold truncate mt-0.5"><span class="text-amber-900 font-bold">เหตุไม่ปกติ:</span> ${l.abnormalDetails}</p>` : ''}
-            <p class="text-[10px] text-slate-400 font-mono mt-1">ส่งเมื่อ: ${l.timestamp}</p>
-          </div>
+        <div class="flex flex-col items-end gap-1 shrink-0">
+          <span class="px-3 py-1 rounded-xl text-xs font-black shadow-sm flex items-center gap-1 ${isNorm ? 'bg-emerald-500 text-white shadow-emerald-200' : 'bg-amber-500 text-white shadow-amber-200'}">
+            <i data-lucide="${isNorm ? 'check-circle-2' : 'alert-triangle'}" class="w-3.5 h-3.5"></i>
+            <span>${isNorm ? 'ปกติ' : 'ไม่ปกติ'}</span>
+          </span>
+          ${isTrue(l.isLate) ? `
+            <button onclick="openLateReasonModal(${l.id})" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 flex items-center gap-1 transition shadow-sm" title="คลิกดูเหตุผลความล่าช้า">
+              <i data-lucide="clock" class="w-3 h-3"></i> ส่งล่าช้า
+            </button>` : ''}
+        </div>
+      </div>
 
-          <!-- แถวล่าง: ปุ่มการจัดการ -->
-          <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200/60">
-            ${isUploadingNow ? `
-              <span class="px-2.5 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center gap-1.5 animate-pulse">
-                <span class="w-3 h-3 border-2 border-blue-500/30 border-t-blue-600 rounded-full animate-spin inline-block"></span>
-                กำลังอัปโหลดรูป (${imgUrls.length} รูป)...
-              </span>
-            ` : (imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length} รูป</button>` : '')}
-            <button onclick="reopenPatrolSummaryModal(${l.id})" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold text-xs transition flex items-center gap-1" title="เปิดหน้าสรุปผลเพื่อแคปหน้าจอ"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> สรุปผล</button>
-            <button onclick="openFullEditForm(${l.id}, 'staff')" class="px-2.5 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข</button>
-            <button onclick="deletePatrolLogItem(${l.id})" class="px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ</button>
-          </div>
-        </div>`;
-      }).join('');
+      <!-- แถวกลาง: ข้อมูลพื้นที่และเวลาส่ง -->
+      <div class="text-[11px] text-slate-600 leading-relaxed bg-white/70 p-2.5 rounded-xl border border-slate-100">
+        <p class="truncate"><span class="font-bold text-slate-700">พื้นที่:</span> ${l.inspectedAreas || '-'}</p>
+        ${!isNorm && l.abnormalDetails ? `<p class="text-amber-700 font-bold truncate mt-0.5"><span class="text-amber-900 font-bold">เหตุไม่ปกติ:</span> ${l.abnormalDetails}</p>` : ''}
+        <p class="text-[10px] text-slate-400 font-mono mt-1">ส่งเมื่อ: ${l.timestamp}</p>
+      </div>
 
-      let btnsHtml = '';
-      if (totalPages > 1) {
+      <!-- แถวล่าง: ปุ่มการจัดการ -->
+      <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200/60">
+        ${isUploadingNow ? `
+          <span class="px-2.5 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center gap-1.5 animate-pulse">
+            <span class="w-3 h-3 border-2 border-blue-500/30 border-t-blue-600 rounded-full animate-spin inline-block"></span>
+            กำลังอัปโหลดรูป (${imgUrls.length} รูป)...
+          </span>
+        ` : (imgUrls.length > 0 ? `<button onclick='openLightboxForUrls(${JSON.stringify(imgUrls)}, "${l.roundName}", 0)' class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center gap-1 transition"><i data-lucide="image" class="w-3.5 h-3.5"></i> ${imgUrls.length} รูป</button>` : '')}
+        <button onclick="reopenPatrolSummaryModal(${l.id})" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl font-bold text-xs transition flex items-center gap-1" title="เปิดหน้าสรุปผลเพื่อแคปหน้าจอ"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> สรุปผล</button>
+        <button onclick="openFullEditForm(${l.id}, 'staff')" class="px-2.5 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข</button>
+        <button onclick="deletePatrolLogItem(${l.id})" class="px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl font-bold text-xs transition flex items-center gap-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  let btnsHtml = '';
+  if (totalPages > 1) {
+    btnsHtml += `
+      <button onclick="changeStaffPage(${staffHistoryPagination.page - 1})" ${staffHistoryPagination.page <= 1 ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-slate-100 border text-slate-600 font-bold">
+        <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+      </button>
+    `;
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || (i >= staffHistoryPagination.page - 1 && i <= staffHistoryPagination.page + 1)) {
         btnsHtml += `
-          <button onclick="changeStaffPage(${staffHistoryPagination.page - 1})" ${staffHistoryPagination.page <= 1 ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-slate-100 border text-slate-600 font-bold">
-            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
-          </button>
+          <button onclick="changeStaffPage(${i})" class="px-2.5 py-1 rounded font-bold text-xs ${i === staffHistoryPagination.page ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${i}</button>
         `;
-        for (let i = 1; i <= totalPages; i++) {
-          if (i === 1 || i === totalPages || (i >= staffHistoryPagination.page - 1 && i <= staffHistoryPagination.page + 1)) {
-            btnsHtml += `
-              <button onclick="changeStaffPage(${i})" class="px-2.5 py-1 rounded font-bold text-xs ${i === staffHistoryPagination.page ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${i}</button>
-            `;
-          } else if (i === staffHistoryPagination.page - 2 || i === staffHistoryPagination.page + 2) {
-            btnsHtml += `<span class="px-1 text-slate-400">...</span>`;
-          }
-        }
-        btnsHtml += `
-          <button onclick="changeStaffPage(${staffHistoryPagination.page + 1})" ${staffHistoryPagination.page >= totalPages ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-slate-100 border text-slate-600 font-bold">
-            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-          </button>
-        `;
+      } else if (i === staffHistoryPagination.page - 2 || i === staffHistoryPagination.page + 2) {
+        btnsHtml += `<span class="px-1 text-slate-400">...</span>`;
       }
-      btnContainer.innerHTML = btnsHtml;
-      lucide.createIcons();
     }
+    btnsHtml += `
+      <button onclick="changeStaffPage(${staffHistoryPagination.page + 1})" ${staffHistoryPagination.page >= totalPages ? 'disabled class="opacity-40 cursor-not-allowed"' : 'class="hover:bg-slate-200"'} class="px-2 py-1 rounded bg-slate-100 border text-slate-600 font-bold">
+        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+      </button>
+    `;
+  }
+  if (btnContainer) btnContainer.innerHTML = btnsHtml;
+  if (window.lucide) lucide.createIcons();
+}
 
     function changeStaffPage(p) {
       staffHistoryPagination.page = p;
@@ -3183,17 +3193,20 @@ async function executeActualSubmitPatrolReport() {
 
   const nowStr = getLocalDateTimeStr();
 
- if (isEdit) {
+  // --- กรณีแก้ไขรายการเดิม ---
+  if (isEdit) {
     const btnSub = document.getElementById('btnSubmitPatrol');
     if (btnSub) { btnSub.disabled = true; btnSub.classList.add('opacity-50', 'cursor-not-allowed'); }
     showPatrolLoader('กำลังบันทึกการแก้ไขรายงานและอัปโหลดรูปภาพ...');
+
     try {
+      // ถ้ารายการนี้เพิ่งสร้างใหม่และกำลังซิงค์ ID จริงอยู่ ให้รอจนได้ ID จริงก่อน
       while (String(editingLogItem.id).length >= 13 && (isProcessingQueue || backgroundUploadQueue.length > 0)) {
         await new Promise(r => setTimeout(r, 300));
       }
       payload.id = editingLogItem.id;
+
       const res = await patrolApi('updatePatrolReport', payload);
-      
       hidePatrolLoader();
 
       const targetId = parseInt(editingLogItem.id);
@@ -3201,16 +3214,36 @@ async function executeActualSubmitPatrolReport() {
       const updatedImageUrls = res.imageUrls || selectedFormPhotos.join(',');
 
       const patchLog = (arr) => {
-        if (!arr) return;
+        if (!Array.isArray(arr)) return;
         const idx = arr.findIndex(l => parseInt(l.id) === targetId);
         if (idx !== -1) {
-          arr[idx] = { ...arr[idx], ...payload, imageUrls: updatedImageUrls, detailsJson: JSON.stringify(details), editCount: newEditCount, lastEditedAt: nowStr };
+          arr[idx] = {
+            ...arr[idx],
+            ...payload,
+            imageUrls: updatedImageUrls,
+            detailsJson: JSON.stringify(details),
+            editCount: newEditCount,
+            lastEditedAt: res.lastEditedAt || nowStr,
+            isLate: res.isLate !== undefined ? res.isLate : payload.isLate,
+            lateMinutes: res.lateMinutes !== undefined ? res.lateMinutes : payload.lateMinutes,
+            lateReason: res.lateReason !== undefined ? res.lateReason : payload.lateReason
+          };
+          delete arr[idx].tempImages;
         }
       };
+
       patchLog(patrolData.recentLogs);
       patchLog(currentMonthRawLogs);
       patchLog(currentAdminFilteredLogs);
       patchLog(currentStaffFilteredLogs);
+
+      if (typeof staffMonthCache !== 'undefined') {
+        Object.keys(staffMonthCache).forEach(k => patchLog(staffMonthCache[k]));
+      }
+      if (typeof matrixState !== 'undefined') {
+        Object.keys(matrixState.monthCache || {}).forEach(k => patchLog(matrixState.monthCache[k]));
+        Object.keys(matrixState.yearCache || {}).forEach(k => patchLog(matrixState.yearCache[k]));
+      }
 
       showPatrolToast(`แก้ไขรายงาน #${targetId} เรียบร้อยแล้ว`, 'success');
       backToPreviousOrigin();
@@ -3223,17 +3256,32 @@ async function executeActualSubmitPatrolReport() {
     return;
   }
 
-  // กรณีเพิ่มรายงานใหม่
+  // --- กรณีเพิ่มรายงานใหม่ ---
   const tempId = Date.now();
   const newRecord = { 
-    ...payload, id: tempId, timestamp: nowStr, 
-    tempImages: [...selectedFormPhotos], imageUrls: selectedFormPhotos.join(';'), 
-    detailsJson: JSON.stringify(details), editCount: 0,
-    _isUploading: true // มาร์คสถานะว่ากำลังอัปโหลด
+    ...payload,
+    id: tempId,
+    timestamp: nowStr,
+    tempImages: [...selectedFormPhotos],
+    imageUrls: selectedFormPhotos.join(';'),
+    detailsJson: JSON.stringify(details),
+    editCount: 0,
+    _isUploading: true
   };
+
   patrolData.recentLogs.unshift(newRecord);
   currentMonthRawLogs.unshift(newRecord);
   currentStaffFilteredLogs.unshift(newRecord);
+
+  // อัปเดตเข้า Cache เดือนปัจจุบันของเจ้าหน้าที่ด้วย
+  if (typeof staffMonthCache !== 'undefined') {
+    const dNow = new Date();
+    const cleanCard = String(newRecord.cardId || '').replace(/^'/, '').trim().toUpperCase();
+    const curKey = `${dNow.getFullYear()}_${dNow.getMonth() + 1}_${cleanCard}`;
+    if (Array.isArray(staffMonthCache[curKey])) {
+      staffMonthCache[curKey].unshift(newRecord);
+    }
+  }
 
   isSummaryOpenedFromHistory = false;
   showPatrolSuccessSummaryModal(payload, tempId, nowStr);
@@ -3259,24 +3307,31 @@ async function processBackgroundQueue() {
       const res = await patrolApi(task.action, task.payload);
       backgroundUploadQueue.shift();
 
-      // เมื่อเซิร์ฟเวอร์บันทึกเสร็จสมบูรณ์ ให้นำข้อมูลจริง (ID จริง + ลิงก์รูป Drive) มาสวมแทน tempId
       if (res && res.data && res.data.id) {
         const realLog = res.data;
-        realLog._isUploading = false; // ปิดสถานะกำลังอัปโหลด
+        realLog._isUploading = false;
 
         const matchTemp = (l) => String(l.id) === String(task.tempId) ||
           (l.cardId === realLog.cardId && l.roundName === realLog.roundName && l.inspectedAreas === realLog.inspectedAreas && String(l.id).length >= 13);
 
         const replaceTempId = (arr) => {
-          if (!arr) return;
+          if (!Array.isArray(arr)) return;
           const idx = arr.findIndex(matchTemp);
           if (idx !== -1) arr[idx] = realLog;
         };
+
         replaceTempId(patrolData.recentLogs);
         replaceTempId(currentMonthRawLogs);
         replaceTempId(currentStaffFilteredLogs);
+        if (typeof staffMonthCache !== 'undefined') {
+          Object.keys(staffMonthCache).forEach(k => replaceTempId(staffMonthCache[k]));
+        }
+        if (typeof matrixState !== 'undefined') {
+          Object.keys(matrixState.monthCache || {}).forEach(k => replaceTempId(matrixState.monthCache[k]));
+          Object.keys(matrixState.yearCache || {}).forEach(k => replaceTempId(matrixState.yearCache[k]));
+        }
 
-        // ถ้าผู้ใช้เปิดฟอร์มแก้ไขรายการนี้อยู่พอดี ให้สวม ID จริงเข้าไปแทนทันที
+        // ถ้าผู้ใช้กำลังเปิดฟอร์มแก้ไขรายการนี้อยู่ ให้สวม ID จริงเข้าไปแทนทันที
         if (editingLogItem && matchTemp(editingLogItem)) {
           editingLogItem.id = realLog.id;
           editingLogItem.timestamp = realLog.timestamp;
@@ -3287,7 +3342,7 @@ async function processBackgroundQueue() {
         }
       }
 
-      // ถ้ากำลังเปิดหน้าประวัติเจ้าหน้าที่อยู่ ให้วาดการ์ดใหม่ทันที (ป้าย "กำลังอัปโหลด" จะเปลี่ยนเป็น [X รูป] ทันทีโดยไม่กระพริบ)
+      // ถ้ากำลังเปิดหน้าประวัติเจ้าหน้าที่อยู่ ให้วาดการ์ดใหม่ทันที (ป้ายกำลังอัปโหลดจะเปลี่ยนเป็น [X รูป])
       if (!document.getElementById('viewStaffHome').classList.contains('hidden')) {
         const lateFilter = document.getElementById('staffFilterLate')?.value || '';
         const dFilter = document.getElementById('staffFilterDay')?.value || '';
@@ -3303,7 +3358,6 @@ async function processBackgroundQueue() {
         renderStaffRecentLogsList(displayLogs);
       }
 
-      // เมื่อคิวอัปโหลดว่างแล้ว ค่อยซิงค์ข้อมูลโครงสร้างระบบในเบื้องหลัง
       if (backgroundUploadQueue.length === 0) {
         await loadPatrolSystemData();
         if (!document.getElementById('viewAdminDashboard').classList.contains('hidden')) {
@@ -3321,7 +3375,7 @@ async function processBackgroundQueue() {
   widget.classList.add('hidden');
 }
 
-    async function deletePatrolLogItem(id) {
+  async function deletePatrolLogItem(id) {
   if (String(id).length >= 13 && (isProcessingQueue || backgroundUploadQueue.length > 0)) {
     return showPatrolToast('กำลังอัปโหลดรูปภาพรายการนี้เข้าสู่ระบบ กรุณารอสักครู่...', 'warning');
   }
@@ -3329,16 +3383,33 @@ async function processBackgroundQueue() {
   if (!ok) return;
 
   const targetId = parseInt(id);
+  const removeById = (arr) => Array.isArray(arr) ? arr.filter(l => parseInt(l.id) !== targetId) : arr;
 
-  // Optimistic UI: ลบออกจากทุก Cache และอัปเดตตารางทันที (ไม่เรียก filterStaffLogs ซ้ำก่อนลบเสร็จ)
-  patrolData.recentLogs = (patrolData.recentLogs || []).filter(l => parseInt(l.id) !== targetId);
-  currentMonthRawLogs = (currentMonthRawLogs || []).filter(l => parseInt(l.id) !== targetId);
-  currentAdminFilteredLogs = (currentAdminFilteredLogs || []).filter(l => parseInt(l.id) !== targetId);
-  currentStaffFilteredLogs = (currentStaffFilteredLogs || []).filter(l => parseInt(l.id) !== targetId);
+  // ลบออกจากทุก Cache ในหน้าเว็บทันที
+  patrolData.recentLogs = removeById(patrolData.recentLogs);
+  currentMonthRawLogs = removeById(currentMonthRawLogs);
+  currentAdminFilteredLogs = removeById(currentAdminFilteredLogs);
+  currentStaffFilteredLogs = removeById(currentStaffFilteredLogs);
 
+  if (typeof staffMonthCache !== 'undefined') {
+    Object.keys(staffMonthCache).forEach(k => { staffMonthCache[k] = removeById(staffMonthCache[k]); });
+  }
+  if (typeof matrixState !== 'undefined') {
+    Object.keys(matrixState.monthCache || {}).forEach(k => { matrixState.monthCache[k] = removeById(matrixState.monthCache[k]); });
+    Object.keys(matrixState.yearCache || {}).forEach(k => { matrixState.yearCache[k] = removeById(matrixState.yearCache[k]); });
+  }
+
+  // วาดหน้าจอใหม่ทันทีใน 0 วินาที
   if (!document.getElementById('viewStaffHome').classList.contains('hidden')) {
     const lateFilter = document.getElementById('staffFilterLate')?.value || '';
+    const dFilter = document.getElementById('staffFilterDay')?.value || '';
+    const fFilter = document.getElementById('staffFilterForm')?.value || '';
     let displayLogs = [...currentStaffFilteredLogs];
+    if (fFilter) displayLogs = displayLogs.filter(l => String(l.formId) === String(fFilter));
+    if (dFilter) {
+      const td = parseInt(dFilter);
+      displayLogs = displayLogs.filter(l => l.timestamp && parsePatrolTimestampToDate(l.timestamp).getDate() === td);
+    }
     if (lateFilter === 'late') displayLogs = displayLogs.filter(l => isTrue(l.isLate));
     else if (lateFilter === 'ontime') displayLogs = displayLogs.filter(l => !isTrue(l.isLate));
     renderStaffRecentLogsList(displayLogs);
@@ -3361,7 +3432,7 @@ async function processBackgroundQueue() {
     hidePatrolLoader();
     showPatrolToast(e.message, 'error');
     await loadPatrolSystemData();
-    filterStaffLogs();
+    filterStaffLogs(true);
   }
 }
 
@@ -6705,38 +6776,37 @@ async function deleteMatrixLogFromPopup(logId, fromSummaryModal = false) {
   if (!ok) return;
 
   const targetId = parseInt(logId);
+  const removeById = (arr) => Array.isArray(arr) ? arr.filter(l => parseInt(l.id) !== targetId) : arr;
 
-  // 1. ลบออกจาก Cache ทุกชุดในหน้าเว็บทันที
-  const removeFromArr = (arr) => Array.isArray(arr) ? arr.filter(l => parseInt(l.id) !== targetId) : arr;
-  patrolData.recentLogs = removeFromArr(patrolData.recentLogs);
-  currentMonthRawLogs = removeFromArr(currentMonthRawLogs);
-  currentAdminFilteredLogs = removeFromArr(currentAdminFilteredLogs);
-  currentStaffFilteredLogs = removeFromArr(currentStaffFilteredLogs);
+  // ลบออกจาก Cache ทุกชุด
+  patrolData.recentLogs = removeById(patrolData.recentLogs);
+  currentMonthRawLogs = removeById(currentMonthRawLogs);
+  currentAdminFilteredLogs = removeById(currentAdminFilteredLogs);
+  currentStaffFilteredLogs = removeById(currentStaffFilteredLogs);
 
-  Object.keys(matrixState.monthCache).forEach(k => {
-    matrixState.monthCache[k] = removeFromArr(matrixState.monthCache[k]);
-  });
-  Object.keys(matrixState.yearCache).forEach(k => {
-    matrixState.yearCache[k] = removeFromArr(matrixState.yearCache[k]);
-  });
+  if (typeof staffMonthCache !== 'undefined') {
+    Object.keys(staffMonthCache).forEach(k => { staffMonthCache[k] = removeById(staffMonthCache[k]); });
+  }
+  if (typeof matrixState !== 'undefined') {
+    Object.keys(matrixState.monthCache || {}).forEach(k => { matrixState.monthCache[k] = removeById(matrixState.monthCache[k]); });
+    Object.keys(matrixState.yearCache || {}).forEach(k => { matrixState.yearCache[k] = removeById(matrixState.yearCache[k]); });
+  }
 
-  // 2. อัปเดตหน้าต่าง Popup และตาราง Matrix ทันที
+  // จัดการ Popup ที่เปิดอยู่
   if (fromSummaryModal) {
     closeModal('modalPatrolSuccessSummary');
   } else if (lastMatrixCellContext) {
     lastMatrixCellContext.logIds = lastMatrixCellContext.logIds.filter(id => parseInt(id) !== targetId);
     if (lastMatrixCellContext.logIds.length > 0) {
-      // ส่ง false เพื่ออัปเดตการ์ดที่เหลือในหน้านี้เฉยๆ ไม่เด้งหน้าสรุปขึ้นมาทับ
       openMatrixCellLogsModal(lastMatrixCellContext.logIds, lastMatrixCellContext.title, lastMatrixCellContext.optionalDay, false);
     } else {
       closeModal('modalMatrixCellDetail');
     }
   }
 
-  renderMatrixView(); // วาดตาราง Matrix ใหม่ทันที (ป้าย "ส่ง 2 ครั้ง" หายไปทันที)
-  applyAdminClientFilters(); // ซิงค์ตารางหน้าหลักด้วย
+  renderMatrixView();
+  applyAdminClientFilters();
 
-  // 3. ส่งคำสั่งลบจริงไปที่ Google Apps Script
   showPatrolLoader('กำลังลบข้อมูลและรูปภาพใน Google Drive...');
   try {
     const res = await patrolApi('deletePatrolReport', { id: targetId });
@@ -6752,7 +6822,7 @@ async function deleteMatrixLogFromPopup(logId, fromSummaryModal = false) {
     showPatrolToast('ลบข้อมูลล้มเหลว: ' + e.message, 'error');
     await refreshMatrixData();
   }
-}   
+}
 
 // =========================================================================
 // ระบบ Export PDF / Print / Excel สำหรับแท็บสรุปความครบถ้วน (เฉพาะชั้นปัจจุบัน vs ทุกชั้น)
