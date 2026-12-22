@@ -1237,11 +1237,11 @@
       <div class="grid grid-cols-1 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
         <div>
           <label class="block text-xs font-black text-slate-700 mb-1">ชื่อแบบฟอร์ม <span class="text-red-500">*</span></label>
-          <input type="text" id="inputFormName" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="เช่น แบบฟอร์มตรวจอาคารผู้โดยสาร">
+          <input type="text" id="inputFormName" oninput="updateFormStylePreview()" class="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="เช่น แบบฟอร์มตรวจอาคารผู้โดยสาร">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-500 mb-1">รายละเอียด / คำอธิบาย</label>
-          <input type="text" id="inputFormDesc" class="w-full p-2 rounded-xl border border-slate-200 text-xs bg-white outline-none" placeholder="เช่น อาคาร 1 และ 2 ทุกชั้น">
+          <input type="text" id="inputFormDesc" oninput="updateFormStylePreview()" class="w-full p-2 rounded-xl border border-slate-200 text-xs bg-white outline-none" placeholder="เช่น อาคาร 1 และ 2 ทุกชั้น">
         </div>
         <!-- เพิ่มช่องสถานะเปิด/ปิดใช้งาน -->
         <div>
@@ -1254,6 +1254,29 @@
               <input type="radio" name="inputFormStatus" value="inactive" class="w-4 h-4 text-slate-600"> ปิดใช้งาน (Inactive)
             </label>
           </div>
+        </div>
+        <!-- เลือกสีพื้นหลัง & ไอคอนกำกับแบบฟอร์ม -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/80">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">สีพื้นหลังการ์ดแบบฟอร์ม</label>
+            <div class="flex flex-wrap items-center gap-1.5 mb-2" id="formColorPresetsBox"></div>
+            <div class="flex items-center gap-2">
+              <input type="color" id="inputFormBgColor" value="#ffffff" oninput="updateFormStylePreview()" class="w-9 h-8 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white">
+              <span class="text-[10px] text-slate-500 font-medium">หรือจิ้มเลือกสีเองได้ตามต้องการ</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">เลือกไอคอนกำกับแบบฟอร์ม</label>
+            <input type="hidden" id="inputFormIcon" value="clipboard-check">
+            <div class="grid grid-cols-6 gap-1.5 bg-white p-2 rounded-xl border border-slate-200" id="formIconPresetsBox"></div>
+          </div>
+        </div>
+
+        <!-- กล่องตัวอย่างการ์ดที่หน้าเจ้าหน้าที่ -->
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">ตัวอย่างการแสดงผลในหน้าเจ้าหน้าที่</label>
+          <div id="formStylePreviewCard" class="p-3.5 rounded-2xl border-2 shadow-sm flex items-center justify-between transition"></div>
         </div>
       </div>
 
@@ -2538,10 +2561,135 @@ function onPatrolRoundChanged() {
       filterStaffLogs();
     }
 
-  function renderFormSelectors() {
+  // ชุดสีแนะนำที่อ่านง่าย สบายตา และแยกความแตกต่างได้ชัดเจน
+const FORM_COLOR_PRESETS = [
+  { color: '#ffffff', border: '#e2e8f0', iconBg: '#eff6ff', iconText: '#2563eb', name: 'ขาวมาตรฐาน' },
+  { color: '#eff6ff', border: '#93c5fd', iconBg: '#2563eb', iconText: '#ffffff', name: 'ฟ้า' },
+  { color: '#ecfdf5', border: '#6ee7b7', iconBg: '#059669', iconText: '#ffffff', name: 'เขียว' },
+  { color: '#fffbeb', border: '#fcd34d', iconBg: '#d97706', iconText: '#ffffff', name: 'เหลือง/ส้ม' },
+  { color: '#fff1f2', border: '#fda4af', iconBg: '#e11d48', iconText: '#ffffff', name: 'ชมพู/แดง' },
+  { color: '#faf5ff', border: '#d8b4fe', iconBg: '#7c3aed', iconText: '#ffffff', name: 'ม่วง' },
+  { color: '#ecfeff', border: '#67e8f9', iconBg: '#0891b2', iconText: '#ffffff', name: 'ฟ้าน้ำทะเล' },
+  { color: '#fef3c7', border: '#f59e0b', iconBg: '#b45309', iconText: '#ffffff', name: 'ทองเข้ม' }
+];
+
+// ชุดไอคอนมาตรฐาน (รองรับ Lucide 0.263.0 ครบทุกตัว)
+const FORM_ICON_PRESETS = [
+  { name: 'clipboard-check', label: 'แบบตรวจ' },
+  { name: 'plane', label: 'เขตการบิน' },
+  { name: 'building-2', label: 'อาคาร' },
+  { name: 'car', label: 'ลานจอดรถ' },
+  { name: 'shield-check', label: 'รปภ.' },
+  { name: 'map-pin', label: 'จุดตรวจ' },
+  { name: 'eye', label: 'เฝ้าระวัง' },
+  { name: 'truck', label: 'ยานพาหนะ' },
+  { name: 'camera', label: 'กล้อง' },
+  { name: 'users', label: 'ผู้โดยสาร' },
+  { name: 'clock', label: 'รอบเวลา' },
+  { name: 'alert-triangle', label: 'จุดเสี่ยง' }
+];
+
+// คำนวณสีตัวอักษรและกรอบอัตโนมัติให้ตัดกับพื้นหลังชัดเจนเสมอ
+function getFormCardVisualTheme(bgColor, iconName) {
+  const bg = (bgColor || '#ffffff').toLowerCase();
+  const icon = iconName || 'clipboard-check';
+  const preset = FORM_COLOR_PRESETS.find(p => p.color.toLowerCase() === bg);
+
+  if (preset) {
+    return {
+      bg: preset.color, border: preset.border,
+      iconBg: preset.iconBg, iconText: preset.iconText,
+      titleColor: '#1e293b', descColor: '#64748b', arrowColor: '#94a3b8',
+      icon
+    };
+  }
+
+  // กรณีผู้ใช้เลือกสีเองจาก Color Picker: คำนวณความสว่างเพื่อเลือกสีตัวอักษรให้อ่านชัด
+  let hex = bg.replace('#', '');
+  if (hex.length === 3) hex = hex.split('').map(x => x + x).join('');
+  const r = parseInt(hex.substr(0, 2), 16) || 255;
+  const g = parseInt(hex.substr(2, 2), 16) || 255;
+  const b = parseInt(hex.substr(4, 2), 16) || 255;
+  const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+  const isDark = yiq < 140;
+
+  return {
+    bg: bg,
+    border: isDark ? 'rgba(255,255,255,0.25)' : 'rgba(15,23,42,0.18)',
+    iconBg: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.08)',
+    iconText: isDark ? '#ffffff' : '#1e293b',
+    titleColor: isDark ? '#ffffff' : '#0f172a',
+    descColor: isDark ? 'rgba(255,255,255,0.85)' : '#475569',
+    arrowColor: isDark ? 'rgba(255,255,255,0.7)' : '#64748b',
+    icon
+  };
+}
+
+function initFormStylePickers() {
+  const colorBox = document.getElementById('formColorPresetsBox');
+  if (colorBox) {
+    colorBox.innerHTML = FORM_COLOR_PRESETS.map(p => `
+      <button type="button" onclick="selectFormColorPreset('${p.color}')" title="${p.name}"
+        style="background-color:${p.color}; border-color:${p.border};"
+        class="w-7 h-7 rounded-lg border-2 shadow-sm hover:scale-110 transition"></button>
+    `).join('');
+  }
+
+  const iconBox = document.getElementById('formIconPresetsBox');
+  const curIcon = document.getElementById('inputFormIcon')?.value || 'clipboard-check';
+  if (iconBox) {
+    iconBox.innerHTML = FORM_ICON_PRESETS.map(ic => {
+      const active = ic.name === curIcon;
+      return `
+      <button type="button" onclick="selectFormIconPreset('${ic.name}')" title="${ic.label}"
+        class="p-1.5 rounded-lg border flex items-center justify-center transition ${active ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-blue-50'}">
+        <i data-lucide="${ic.name}" class="w-4 h-4"></i>
+      </button>`;
+    }).join('');
+  }
+  lucide.createIcons();
+}
+
+function selectFormColorPreset(hex) {
+  document.getElementById('inputFormBgColor').value = hex;
+  updateFormStylePreview();
+}
+
+function selectFormIconPreset(iconName) {
+  document.getElementById('inputFormIcon').value = iconName;
+  initFormStylePickers();
+  updateFormStylePreview();
+}
+
+function updateFormStylePreview() {
+  const preview = document.getElementById('formStylePreviewCard');
+  if (!preview) return;
+  const name = document.getElementById('inputFormName').value.trim() || 'ชื่อแบบฟอร์มตรวจความปลอดภัย';
+  const desc = document.getElementById('inputFormDesc').value.trim() || 'รายละเอียดพื้นที่ที่ทำการตรวจ';
+  const bg = document.getElementById('inputFormBgColor').value || '#ffffff';
+  const icon = document.getElementById('inputFormIcon').value || 'clipboard-check';
+  const th = getFormCardVisualTheme(bg, icon);
+
+  preview.style.backgroundColor = th.bg;
+  preview.style.borderColor = th.border;
+  preview.innerHTML = `
+    <div class="flex items-center gap-3.5 min-w-0">
+      <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm" style="background-color:${th.iconBg}; color:${th.iconText};">
+        <i data-lucide="${th.icon}" class="w-6 h-6"></i>
+      </div>
+      <div class="min-w-0">
+        <h5 class="font-black text-sm leading-tight truncate" style="color:${th.titleColor};">${name}</h5>
+        <p class="text-xs mt-0.5 truncate" style="color:${th.descColor};">${desc}</p>
+      </div>
+    </div>
+    <i data-lucide="chevron-right" class="w-5 h-5 shrink-0" style="color:${th.arrowColor};"></i>
+  `;
+  lucide.createIcons();
+}
+
+// อัปเดต: renderFormSelectors() บนหน้าเจ้าหน้าที่ (แสดงสีและไอคอนของแต่ละฟอร์มให้แยกชัดเจน)
+function renderFormSelectors() {
   const container = document.getElementById('formsContainer');
-  
-  // กรองเฉพาะแบบฟอร์มที่เปิดใช้งาน (status === 'active')
   const activeForms = (patrolData.forms || []).filter(f => f.status === 'active' || f.status === 'TRUE' || f.status === true);
 
   if (activeForms.length === 0) {
@@ -2555,20 +2703,23 @@ function onPatrolRoundChanged() {
     return;
   }
 
-  container.innerHTML = activeForms.map(f => `
-    <div onclick="openPatrolForm(${f.id})" class="p-4 bg-white rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm transition cursor-pointer flex items-center justify-between group active:scale-[0.99]">
-      <div class="flex items-center gap-3.5">
-        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
-          <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+  container.innerHTML = activeForms.map(f => {
+    const th = getFormCardVisualTheme(f.bgColor, f.iconName);
+    return `
+    <div onclick="openPatrolForm(${f.id})" style="background-color:${th.bg}; border-color:${th.border};"
+      class="p-4 rounded-2xl border-2 hover:brightness-95 shadow-sm transition cursor-pointer flex items-center justify-between group active:scale-[0.99]">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm transition group-hover:scale-105" style="background-color:${th.iconBg}; color:${th.iconText};">
+          <i data-lucide="${th.icon}" class="w-6 h-6"></i>
         </div>
-        <div>
-          <h5 class="font-black text-sm text-slate-800 leading-tight">${f.formName}</h5>
-          <p class="text-xs text-slate-400 mt-0.5">${f.description || ''}</p>
+        <div class="min-w-0">
+          <h5 class="font-black text-sm leading-tight" style="color:${th.titleColor};">${f.formName}</h5>
+          <p class="text-xs mt-0.5" style="color:${th.descColor};">${f.description || ''}</p>
         </div>
       </div>
-      <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 group-hover:text-blue-600 transition shrink-0"></i>
-    </div>
-  `).join('');
+      <i data-lucide="chevron-right" class="w-5 h-5 shrink-0 transition group-hover:translate-x-0.5" style="color:${th.arrowColor};"></i>
+    </div>`;
+  }).join('');
   lucide.createIcons();
 }
 
@@ -5015,24 +5166,33 @@ async function exportPatrolExcelReport() {
 }
 
     // จัดการแบบฟอร์ม & จุดตรวจ
-    function renderBuilderForms() {
+  function renderBuilderForms() {
   const container = document.getElementById('builderFormsList');
   if (!patrolData.forms || patrolData.forms.length === 0) {
     container.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">ยังไม่มีแบบฟอร์มในระบบ</p>';
     return;
   }
 
+  const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
+
   container.innerHTML = patrolData.forms.map(f => {
-    const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(f.id));
+    const areas = (patrolData.areas || []).filter(a => parseInt(a.formId) === parseInt(f.id));
     const isCollapsed = formCollapseState[f.id] !== false;
     const isActive = (f.status === 'active' || f.status === 'TRUE' || f.status === true);
+    const th = getFormCardVisualTheme(f.bgColor, f.iconName);
 
     return `
     <div class="bg-slate-50 border ${isActive ? 'border-slate-200' : 'border-slate-300 opacity-80'} rounded-3xl p-4 sm:p-5 space-y-3 transition">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
         <div>
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <!-- แสดงไอคอนและสีธีมของแบบฟอร์ม -->
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border shadow-sm" style="background-color:${th.iconBg}; color:${th.iconText}; border-color:${th.border};">
+              <i data-lucide="${th.icon}" class="w-4 h-4"></i>
+            </div>
             <h5 class="font-black text-sm text-slate-800">${f.formName}</h5>
+            <span class="w-4 h-4 rounded-full border shadow-inner inline-block shrink-0" style="background-color:${th.bg}; border-color:${th.border};" title="สีพื้นหลังฟอร์ม"></span>
+            
             <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">${areas.length} จุดตรวจ</span>
             
             <!-- ป้ายแสดงสถานะ เปิด/ปิด -->
@@ -5040,7 +5200,7 @@ async function exportPatrolExcelReport() {
               ${isActive ? 'เปิดใช้งาน (Active)' : 'ปิดใช้งาน (Inactive)'}
             </span>
           </div>
-          <p class="text-xs text-slate-500 mt-0.5">${f.description || '-'}</p>
+          <p class="text-xs text-slate-500 mt-1">${f.description || '-'}</p>
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
@@ -5048,7 +5208,7 @@ async function exportPatrolExcelReport() {
           <button onclick="toggleFormStatusQuick(${f.id}, '${isActive ? 'inactive' : 'active'}')" 
             class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm ${isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 border border-slate-300'}"
             title="${isActive ? 'คลิกเพื่อปิดใช้งาน' : 'คลิกเพื่อเปิดใช้งาน'}">
-            <i data-lucide="${isActive ? 'toggle-right' : 'toggle-left'}" class="w-4 h-4 text-${isActive ? 'emerald-600' : 'slate-500'}"></i>
+            <i data-lucide="${isActive ? 'toggle-right' : 'toggle-left'}" class="w-4 h-4 ${isActive ? 'text-emerald-600' : 'text-slate-500'}"></i>
             <span>${isActive ? 'เปิดอยู่' : 'ปิดอยู่'}</span>
           </button>
 
@@ -5070,7 +5230,7 @@ async function exportPatrolExcelReport() {
       <div id="formAreasBox_${f.id}" class="${isCollapsed ? 'hidden' : 'block'} space-y-2 pt-1 animate-fadeIn">
         ${areas.length === 0 ? '<p class="text-xs text-slate-400 py-3 text-center">ยังไม่มีจุดตรวจในฟอร์มนี้</p>' : ''}
         ${areas.map(a => {
-          const parentObj = patrolData.areas.find(p => String(p.id) === String(a.parentAreaId));
+          const parentObj = a.parentAreaId ? patrolData.areas.find(p => cleanId(p.id) === cleanId(a.parentAreaId)) : null;
           const parentTag = parentObj ? `<span class="bg-blue-50 text-blue-600 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-100 mr-1.5">โซน: ${parentObj.areaName}</span>` : '';
           return `
           <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs">
@@ -5132,6 +5292,9 @@ function openFormModal(formId = null) {
     document.getElementById('inputFormName').value = form.formName;
     document.getElementById('inputFormDesc').value = form.description || '';
 
+    document.getElementById('inputFormBgColor').value = form.bgColor || '#ffffff';
+    document.getElementById('inputFormIcon').value = form.iconName || 'clipboard-check';
+
     const curStatus = (form.status === 'inactive' || form.status === false) ? 'inactive' : 'active';
   const rad = document.querySelector(`input[name="inputFormStatus"][value="${curStatus}"]`);
   if (rad) rad.checked = true;
@@ -5173,12 +5336,16 @@ function openFormModal(formId = null) {
     document.getElementById('inputFormName').value = '';
     document.getElementById('inputFormDesc').value = '';
 
+    document.getElementById('inputFormBgColor').value = '#ffffff';
+    document.getElementById('inputFormIcon').value = 'clipboard-check';
+
     const rad = document.querySelector('input[name="inputFormStatus"][value="active"]');
     if (rad) rad.checked = true;
     // เริ่มต้นให้มี 1 จุด
     builderItems = [{ id: Date.now(), name: '', isParent: false, isMandatory: true, children: [] }];
   }
-
+  initFormStylePickers();
+  updateFormStylePreview();
   renderFormBuilderItems();
   openModal('modalFormBuilder');
   lucide.createIcons();
@@ -5284,6 +5451,8 @@ async function submitSaveFullForm() {
   const formId = document.getElementById('editFormId').value;
   const formName = document.getElementById('inputFormName').value.trim();
   const description = document.getElementById('inputFormDesc').value.trim();
+
+
   
   // 1. ดึงค่าสถานะจาก Radio (เปิดใช้งาน / ปิดใช้งาน)
   const formStatus = document.querySelector('input[name="inputFormStatus"]:checked')?.value || 'active';
@@ -5319,13 +5488,18 @@ async function submitSaveFullForm() {
   
   // 4. ส่งข้อมูลไปยัง Backend เพียงรอบเดียวพร้อมสถานะ status
   try {
-    const res = await patrolApi('savePatrolFormFull', {
-      formId: formId ? parseInt(formId) : undefined,
-      formName,
-      description,
-      status: formStatus, // ส่งค่าสถานะไปยัง Backend ตรงนี้
-      structure: cleanStructure
-    });
+    const bgColor = document.getElementById('inputFormBgColor')?.value || '#ffffff';
+const iconName = document.getElementById('inputFormIcon')?.value || 'clipboard-check';
+
+const res = await patrolApi('savePatrolFormFull', {
+  formId: formId ? parseInt(formId) : undefined,
+  formName,
+  description,
+  status: formStatus,
+  bgColor: bgColor,     // <-- เพิ่มบรรทัดนี้
+  iconName: iconName,   // <-- เพิ่มบรรทัดนี้
+  structure: cleanStructure
+});
 
     hidePatrolLoader();
     closeModal('modalFormBuilder');
