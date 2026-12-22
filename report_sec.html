@@ -7,11 +7,11 @@
   <title>ระบบรายงานการลาดตระเวนความปลอดภัย ท่าอากาศยานบุรีรัมย์</title>
   
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
-  <script src="https://unpkg.com/@zxing/library@latest"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/lucide@0.263.0/dist/umd/lucide.min.js';s.onload=function(){if(window.safeCreateIcons)window.safeCreateIcons();};document.head.appendChild(s);"></script>
+  <script defer src="https://unpkg.com/@zxing/library@latest"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800;900&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <style>
@@ -23,7 +23,17 @@
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
     /* จัดการหน้ากระดาษสำหรับการสั่งพิมพ์ด่วน (Native Print) */
+    /* จัดการหน้ากระดาษสำหรับการสั่งพิมพ์ด่วน (Native Print) */
     @media print {
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        display: block !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
       body > *:not(#patrolNativePrintArea) { display: none !important; }
       #patrolNativePrintArea { 
         display: block !important; 
@@ -163,8 +173,12 @@
           <select id="staffFilterForm" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
             <option value="">ทุกแบบฟอร์ม</option>
           </select>
-          <select id="staffFilterMonth" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
-          <select id="staffFilterYear" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+          <select id="staffFilterYear" onchange="staffHistoryPagination.page=1; onStaffMonthYearChange();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+          <select id="staffFilterMonth" onchange="staffHistoryPagination.page=1; onStaffMonthYearChange();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
+          <!-- เพิ่มตัวกรองวันที่ในหน้าเจ้าหน้าที่ -->
+          <select id="staffFilterDay" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
+            <option value="">ทุกวัน</option>
+          </select>
           <select id="staffFilterLate" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
             <option value="">การส่งตรวจ (ทั้งหมด)</option>
             <option value="ontime">ตรงเวลา</option>
@@ -203,7 +217,7 @@
         <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
           <i data-lucide="clock" class="w-4 h-4 text-blue-600"></i> 1. รอบเวลาการลาดตระเวน <span class="text-red-500">*</span>
         </label>
-        <select id="selectPatrolRound" onchange="checkSelectedRoundLateStatus()" class="w-full p-3 rounded-xl border-2 border-slate-200 font-bold text-slate-800 text-sm outline-none focus:border-blue-600 bg-slate-50 focus:bg-white"></select>
+        <select id="selectPatrolRound" onchange="onPatrolRoundChanged()" class="w-full p-3 rounded-xl border-2 border-slate-200 font-bold text-slate-800 text-sm outline-none focus:border-blue-600 bg-slate-50 focus:bg-white"></select>
       </div>
 
       <!-- กล่องเตือนและช่องกรอกเหตุผลเมื่อส่งรายงานล่าช้า -->
@@ -894,6 +908,44 @@
   </div>
 </div>
 
+  <!-- Modal เตือนตนเองส่งซ้ำ (พร้อมปุ่มกดไปแก้ไขรายงานเดิมทันที) -->
+  <div id="modalDuplicateSelfReport" class="fixed inset-0 z-[130] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn text-center space-y-3.5 border-t-4 border-blue-600">
+      <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+        <i data-lucide="info" class="w-7 h-7"></i>
+      </div>
+      <h3 class="font-black text-slate-800 text-base">คุณได้ส่งรายงานตรวจนี้ไปแล้ว</h3>
+      <p id="dupSelfModalMsg" class="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200 text-left">-</p>
+      <div class="flex flex-col gap-2 pt-1">
+        <button id="btnDupGoEdit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-xs shadow-md transition flex items-center justify-center gap-1.5">
+          <i data-lucide="pencil" class="w-4 h-4"></i> แก้ไขรายงานเดิมทันที
+        </button>
+        <button onclick="closeModal('modalDuplicateSelfReport')" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs transition">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal เตือนผู้อื่นส่งแล้ว (Soft Warning ให้ยืนยันก่อนส่งซ้ำ) -->
+  <div id="modalDuplicateOtherReport" class="fixed inset-0 z-[130] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn text-center space-y-3.5 border-t-4 border-amber-500">
+      <div class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+        <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+      </div>
+      <h3 class="font-black text-slate-800 text-base">มีเจ้าหน้าที่ท่านอื่นส่งรายงานแล้ว</h3>
+      <p id="dupOtherModalMsg" class="text-xs text-slate-600 leading-relaxed bg-amber-50/70 p-3 rounded-xl border border-amber-200 text-left">-</p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="closeModal('modalDuplicateOtherReport')" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition">
+          ยกเลิก
+        </button>
+        <button id="btnDupConfirmOtherSubmit" class="py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-xl text-xs shadow transition">
+          ยืนยันส่งซ้ำ
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal เลือกตัวเลือกการ Export หน้าสรุปความครบถ้วน -->
   <div id="modalMatrixExportOptions" class="fixed inset-0 z-[110] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="bg-white w-full max-w-md rounded-[2rem] p-6 shadow-2xl animate-fadeIn border-t-4 border-blue-600 space-y-4">
@@ -1561,17 +1613,51 @@ function checkSelectedRoundLateStatus() {
 }
 
  // 1. ปรับปรุง window.onload ให้โหลดแบบฟอร์มให้เสร็จก่อน 100% ป้องกันการโหลดซ้ำ 2 รอบ
-window.onload = async () => {
-  lucide.createIcons();
+// ป้องกัน Error กรณี CDN ของ Lucide โหลดช้าหรือถูกบล็อก
+if (!window.lucide) {
+  window.lucide = { createIcons: function() {} };
+}
+function safeCreateIcons() {
+  try {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  } catch (e) {}
+}
+function invalidateMatrixCache() {
+  if (typeof matrixState !== 'undefined') {
+    matrixState.yearCache = {};
+    matrixState.monthCache = {};
+  }
+}
+
+let appBooted = false;
+async function bootPatrolApp() {
+  if (appBooted) return;
+  appBooted = true;
+  safeCreateIcons();
   setupStaffFilters();
   setupAdminFilters();
 
-  // โหลดแบบฟอร์มและรอบตรวจให้เรียบร้อยก่อนเปิดหน้าจอ
-  await loadPatrolSystemData();
+  try {
+    await loadPatrolSystemData();
+  } catch (e) {
+    console.error('Boot load error:', e);
+  }
 
-  // ตรวจสอบสิทธิ์ผู้ใช้
-  await evaluateImmediateAuth();
-};
+  try {
+    await evaluateImmediateAuth();
+  } catch (e) {
+    console.error('Auth boot error:', e);
+    document.getElementById('viewAuthSplash')?.classList.add('hidden');
+    document.getElementById('viewLogin')?.classList.remove('hidden');
+  } finally {
+    safeCreateIcons();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', bootPatrolApp);
+window.addEventListener('load', safeCreateIcons);
 
     // ฟังก์ชันช่วยแสดงชื่อ Header ทันทีจากความจำเครื่อง
 function initHeaderProfileFromSession() {
@@ -1598,16 +1684,31 @@ function initHeaderProfileFromSession() {
     }
 
     // ฟังก์ชันช่วยดึงรายการรูปภาพ (แก้ปัญหานับรูป Base64 ผิดพลาด)
+// ฟังก์ชันดึงรูปภาพที่สมบูรณ์ (รองรับทั้งรูปที่เพิ่งส่ง Base64 และรูปลิงก์ Drive)
 function getLogImages(l) {
   if (!l) return [];
-  if (l.tempImages && Array.isArray(l.tempImages)) return l.tempImages;
+  // 1. ถ้ามี Array รูปภาพชั่วคราวในเครื่อง ให้ใช้ทันที
+  if (l.tempImages && Array.isArray(l.tempImages) && l.tempImages.length > 0) {
+    return [...l.tempImages];
+  }
   if (!l.imageUrls) return [];
   if (Array.isArray(l.imageUrls)) return l.imageUrls;
-  // ถ้าเป็น Base64 ที่ยังไม่อัปโหลด
-  if (l.imageUrls.includes('data:image')) {
-    return l.imageUrls.match(/data:image\/[^;]+;base64,[^,]+(,[^,]+)*/g) || [];
+
+  const rawStr = String(l.imageUrls).trim();
+  if (!rawStr) return [];
+
+  // 2. ถ้าคั่นด้วย semicolon (;) จากการบันทึกชั่วคราว
+  if (rawStr.includes(';')) {
+    return rawStr.split(';').filter(Boolean);
   }
-  return l.imageUrls.split(',').filter(Boolean);
+
+  // 3. ถ้าเป็นข้อความ Base64 ให้ตัดแยกโดยไม่หั่น comma ภายใน data url
+  if (rawStr.includes('data:image')) {
+    return rawStr.split(/(?=data:image)/g).map(s => s.replace(/^,|,$/g, '').trim()).filter(Boolean);
+  }
+
+  // 4. กรณีเป็นลิงก์ Google Drive คั่นด้วย comma (,)
+  return rawStr.split(',').map(s => s.trim()).filter(Boolean);
 }
 
 // ฟังก์ชันจัดรูปแบบสรุปพื้นที่ตรวจ (ใช้ร่วมกันทั้ง PDF, Excel และหน้าเว็บ)
@@ -1795,15 +1896,25 @@ function closeSuccessSummaryModal() {
 
 
 
-    async function patrolApi(action, data = {}) {
-      const res = await fetch(GAS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, data })
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'การเชื่อมต่อล้มเหลว');
-      return json.data;
+    async function patrolApi(action, data = {}, timeoutMs = 25000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, data }),
+          signal: controller.signal
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || 'การเชื่อมต่อล้มเหลว');
+        return json.data;
+      } catch (err) {
+        if (err.name === 'AbortError') throw new Error('การเชื่อมต่อเซิร์ฟเวอร์หมดเวลา กรุณาลองใหม่');
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     async function loadPatrolSystemData() {
@@ -1827,76 +1938,75 @@ function closeSuccessSummaryModal() {
     // 2. ปรับปรุง evaluateImmediateAuth: แก้ปัญหาบั๊กรูปไม่ขึ้น + แยกสิทธิ์แอดมินกับเจ้าหน้าที่เด็ดขาด
 async function evaluateImmediateAuth() {
   const splash = document.getElementById('viewAuthSplash');
-  const urlParams = new URLSearchParams(window.location.search);
-  const isFromMainAdmin = urlParams.get('adminAuth') === '1';
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const isFromMainAdmin = urlParams.get('adminAuth') === '1';
 
-  let aacUser = null;
-  const aacUserStr = localStorage.getItem('aac_currentUser');
-  if (aacUserStr) {
-    try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
-  }
+    let aacUser = null;
+    const aacUserStr = localStorage.getItem('aac_currentUser');
+    if (aacUserStr) {
+      try { aacUser = JSON.parse(aacUserStr); } catch(e) {}
+    }
 
-  // กรณีที่ 1: แอดมินกดเปิดแท็บมาจากหน้าหลักโดยตรง (index.html?adminAuth=1)
-  if (isFromMainAdmin && aacUser && aacUser.role === 'admin') {
-    sessionStorage.setItem('bfv_admin_logged', 'true');
-    // ล้าง URL parameter เพื่อความปลอดภัย
-    window.history.replaceState({}, document.title, window.location.pathname);
+    if (isFromMainAdmin && aacUser && aacUser.role === 'admin') {
+      sessionStorage.setItem('bfv_admin_logged', 'true');
+      window.history.replaceState({}, document.title, window.location.pathname);
 
-    // ดึงข้อมูลรูปภาพและตำแหน่งจริงของแอดมินจากหลังบ้าน
-    let adminProfile = null;
-    try {
-      adminProfile = await patrolApi('patrolGetAdminProfile', {
-        username: aacUser.username,
-        firstName: aacUser.firstName,
-        lastName: aacUser.lastName
-      });
-    } catch(e){}
+      let adminProfile = null;
+      try {
+        adminProfile = await patrolApi('patrolGetAdminProfile', {
+          username: aacUser.username,
+          firstName: aacUser.firstName,
+          lastName: aacUser.lastName
+        }, 10000);
+      } catch(e){}
 
-    currentPatrolStaff = {
-      cardId: adminProfile ? adminProfile.cardId : (aacUser.username || 'ADMIN'),
-      name: adminProfile ? adminProfile.name : `${aacUser.firstName} ${aacUser.lastName}`,
-      position: adminProfile ? adminProfile.position : 'ผู้ดูแลระบบ (Admin)',
-      organization: adminProfile ? adminProfile.organization : (aacUser.organization || 'ท่าอากาศยานบุรีรัมย์'),
-      imageUrl: adminProfile ? adminProfile.imageUrl : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
-      isAdminAccount: true
-    };
+      currentPatrolStaff = {
+        cardId: adminProfile ? adminProfile.cardId : (aacUser.username || 'ADMIN'),
+        name: adminProfile ? adminProfile.name : `${aacUser.firstName} ${aacUser.lastName}`,
+        position: adminProfile ? adminProfile.position : 'ผู้ดูแลระบบ (Admin)',
+        organization: adminProfile ? adminProfile.organization : (aacUser.organization || 'ท่าอากาศยานบุรีรัมย์'),
+        imageUrl: adminProfile ? adminProfile.imageUrl : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png',
+        isAdminAccount: true
+      };
 
-    localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
-      staff: currentPatrolStaff, 
-      expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
-    }));
-    
-    updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position, currentPatrolStaff.imageUrl);
-    if (splash) splash.classList.add('hidden');
-    showAdminDashboardDirectly();
-    return;
-  }
+      localStorage.setItem('bfv_patrol_session', JSON.stringify({ 
+        staff: currentPatrolStaff, 
+        expiresAt: Date.now() + (12 * 60 * 60 * 1000) 
+      }));
+      
+      updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position, currentPatrolStaff.imageUrl);
+      if (splash) splash.classList.add('hidden');
+      showAdminDashboardDirectly();
+      return;
+    }
 
-  // กรณีที่ 2: มีเซสชันเจ้าหน้าที่ รปภ. ล็อกอินค้างไว้อยู่ในเครื่องนี้
-  const savedStr = localStorage.getItem('bfv_patrol_session');
-  if (savedStr) {
-    try {
-      const session = JSON.parse(savedStr);
-      if (Date.now() < session.expiresAt && session.staff) {
-        currentPatrolStaff = session.staff;
-        updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
-        if (splash) splash.classList.add('hidden');
-        
-        // ถ้าเป็นแอดมินที่ล็อกอินไว้ให้ไปแดชบอร์ด ถ้าเป็น รปภ. ให้ไปหน้าส่งตรวจ
-        if (currentPatrolStaff.isAdminAccount && sessionStorage.getItem('bfv_admin_logged') === 'true') {
-          showAdminDashboardDirectly();
-        } else {
-          showStaffDashboard();
+    const savedStr = localStorage.getItem('bfv_patrol_session');
+    if (savedStr) {
+      try {
+        const session = JSON.parse(savedStr);
+        if (Date.now() < session.expiresAt && session.staff) {
+          currentPatrolStaff = session.staff;
+          updateHeaderProfileUI(currentPatrolStaff.name, currentPatrolStaff.position || 'เจ้าหน้าที่', currentPatrolStaff.imageUrl);
+          if (splash) splash.classList.add('hidden');
+          
+          if (currentPatrolStaff.isAdminAccount && sessionStorage.getItem('bfv_admin_logged') === 'true') {
+            showAdminDashboardDirectly();
+          } else {
+            showStaffDashboard();
+          }
+          return;
         }
-        return;
-      }
-    } catch(e) {}
-  }
+      } catch(e) {}
+    }
 
-  // กรณีที่ 3: ไม่มีเซสชัน ให้เข้าหน้าล็อกอิน
-  localStorage.removeItem('bfv_patrol_session');
-  if (splash) splash.classList.add('hidden');
-  document.getElementById('viewLogin').classList.remove('hidden');
+    localStorage.removeItem('bfv_patrol_session');
+    if (splash) splash.classList.add('hidden');
+    document.getElementById('viewLogin').classList.remove('hidden');
+  } finally {
+    if (splash) splash.classList.add('hidden');
+    safeCreateIcons();
+  }
 }
 
     function updateHeaderProfileUI(name, roleOrPos, imgUrl) {
@@ -2048,16 +2158,19 @@ async function evaluateImmediateAuth() {
     }
 
     function setupStaffFilters() {
-      const mSel = document.getElementById('staffFilterMonth');
-      const ySel = document.getElementById('staffFilterYear');
-      const thaiMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-      mSel.innerHTML = '<option value="">ทุกเดือน</option>' + thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
-      mSel.value = new Date().getMonth() + 1;
+  const mSel = document.getElementById('staffFilterMonth');
+  const ySel = document.getElementById('staffFilterYear');
+  const thaiMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  mSel.innerHTML = '<option value="">ทุกเดือน</option>' + thaiMonths.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
+  mSel.value = new Date().getMonth() + 1;
 
-      const cy = new Date().getFullYear();
-      ySel.innerHTML = [cy - 1, cy].map(y => `<option value="${y}">${y + 543}</option>`).join('');
-      ySel.value = cy;
-    }
+  const cy = new Date().getFullYear();
+  ySel.innerHTML = [cy - 1, cy].map(y => `<option value="${y}">${y + 543}</option>`).join('');
+  ySel.value = cy;
+
+  // เพิ่มแค่บรรทัดนี้บรรทัดเดียวเลยครับ!
+  populateStaffDaySelect();
+}
 
     function changeStaffPageSize(sizeVal) {
       staffHistoryPagination.size = sizeVal === 'all' ? 99999 : parseInt(sizeVal);
@@ -2096,15 +2209,43 @@ function parseLogYearMonth(timestampStr) {
 
   return { year: '', month: '' };
 }
-    
-   // ==========================================
-// filterStaffLogs (ส่งรหัสไปดึงเฉพาะของเจ้าหน้าที่โดยตรง ไม่มีวันตกหล่น)
+    // ==========================================
+// 1. ฟังก์ชันจัดการตัวกรองวันที่ในหน้าเจ้าหน้าที่
 // ==========================================
+function populateStaffDaySelect() {
+  const m = parseInt(document.getElementById('staffFilterMonth')?.value) || (new Date().getMonth() + 1);
+  const y = parseInt(document.getElementById('staffFilterYear')?.value) || new Date().getFullYear();
+  const dSel = document.getElementById('staffFilterDay');
+  if (!dSel) return;
+
+  const prevVal = dSel.value;
+  const daysInMonth = new Date(y, m, 0).getDate();
+  let html = '<option value="">ทุกวัน</option>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    html += `<option value="${d}">วันที่ ${d}</option>`;
+  }
+  dSel.innerHTML = html;
+
+  if (prevVal && parseInt(prevVal) <= daysInMonth) dSel.value = prevVal;
+  else dSel.value = '';
+}
+
+function onStaffMonthYearChange() {
+  populateStaffDaySelect();
+  filterStaffLogs();
+}
+    
+ // ==========================================
+// 2. ปรับปรุง filterStaffLogs ให้รองรับการกรองวันที่
+// ==========================================
+// (ในฟังก์ชัน filterStaffLogs ตรงท่อนกรอง myLogs ให้เพิ่มการเช็ควันที่ดังนี้):
+// ค้นหาฟังก์ชัน filterStaffLogs แล้วแทนที่ด้วยชุดนี้:
 async function filterStaffLogs() {
   if (!currentPatrolStaff) return;
 
   const m = document.getElementById('staffFilterMonth')?.value || '';
   const y = document.getElementById('staffFilterYear')?.value || '';
+  const d = document.getElementById('staffFilterDay')?.value || ''; // อ่านค่าวันที่
   const f = document.getElementById('staffFilterForm')?.value || '';
   const lateFilter = document.getElementById('staffFilterLate')?.value || '';
 
@@ -2128,11 +2269,21 @@ async function filterStaffLogs() {
     });
     if (!Array.isArray(myLogs)) myLogs = [];
 
-    // เก็บลง Cache ของหน้าเจ้าหน้าที่ เพื่อให้กดดู/แก้ไข/ลบได้ 100%
     currentStaffFilteredLogs = myLogs;
 
-    // กรองสถานะล่าช้าฝั่งหน้าเว็บ
     let displayLogs = [...currentStaffFilteredLogs];
+
+    // กรองเจาะจงวันที่ (ถ้าเลือกวันที่)
+    if (d) {
+      const targetDay = parseInt(d);
+      displayLogs = displayLogs.filter(l => {
+        if (!l.timestamp) return false;
+        const dt = parsePatrolTimestampToDate(l.timestamp);
+        return dt.getDate() === targetDay;
+      });
+    }
+
+    // กรองสถานะส่งล่าช้า
     if (lateFilter === 'late') displayLogs = displayLogs.filter(l => isTrue(l.isLate));
     else if (lateFilter === 'ontime') displayLogs = displayLogs.filter(l => !isTrue(l.isLate));
 
@@ -2143,6 +2294,163 @@ async function filterStaffLogs() {
   }
 }
 
+    // ==========================================
+// 3. ฟังก์ชันตรวจสอบการส่งตรวจซ้ำในวัน-รอบ-โซนนั้นๆ (Approach 2 Engine)
+// ==========================================
+function getInspectedZoneSubmissionInfo(formId, roundName, parentZoneName) {
+  if (!formId || !roundName || !parentZoneName) return null;
+
+  const allRounds = patrolData.rounds || [];
+  const todayInfo = getPatrolBusinessDateInfo({ timestamp: getLocalDateTimeStr(), roundName }, allRounds);
+  const targetDateKey = todayInfo.dateKey;
+  const pLower = parentZoneName.trim().toLowerCase();
+
+  // รวม Logs ทั้งหมดที่อยู่ในแคชขณะนั้น
+  const pool = [
+    ...(currentMonthRawLogs || []),
+    ...(patrolData.recentLogs || []),
+    ...(currentStaffFilteredLogs || [])
+  ];
+
+  // ตัดรายการซ้ำด้วย ID
+  const uniqueLogsMap = new Map();
+  pool.forEach(l => { if (l && l.id) uniqueLogsMap.set(String(l.id), l); });
+
+  for (let l of uniqueLogsMap.values()) {
+    if (String(l.formId) !== String(formId)) continue;
+
+    // เช็ครอบเวลา
+    const isRoundMatch = (l.roundName === roundName || l.roundName.startsWith(roundName + ' ') || roundName.startsWith(l.roundName + ' '));
+    if (!isRoundMatch) continue;
+
+    // เช็ค Business Date (รอบดึกที่ส่งหลังเที่ยงคืนจะถูกนับเป็นของวันก่อนหน้า)
+    const bInfo = getPatrolBusinessDateInfo(l, allRounds);
+    if (bInfo.dateKey !== targetDateKey) continue;
+
+    // ตรวจสอบว่าใน Log นี้ มีการตรวจโซนแม่นี้หรือไม่
+    let isZoneInspected = false;
+    let dObj = {};
+    try { dObj = JSON.parse(l.detailsJson || '{}'); } catch(e){}
+
+    for (let k of Object.keys(dObj)) {
+      if (k.includes(' > ')) {
+        if (k.split(' > ')[0].trim().toLowerCase() === pLower) {
+          isZoneInspected = true; break;
+        }
+      } else {
+        const areaObj = (patrolData.areas || []).find(a => a.areaName.trim().toLowerCase() === k.trim().toLowerCase());
+        if (areaObj && areaObj.parentAreaId) {
+          const pObj = (patrolData.areas || []).find(p => String(p.id).replace(/^'/,'').trim() === String(areaObj.parentAreaId).replace(/^'/,'').trim());
+          if (pObj && pObj.areaName.trim().toLowerCase() === pLower) {
+            isZoneInspected = true; break;
+          }
+        }
+      }
+    }
+
+    if (!isZoneInspected && l.inspectedAreas) {
+      if (l.inspectedAreas.toLowerCase().includes(pLower)) isZoneInspected = true;
+    }
+
+    if (isZoneInspected) {
+      const cleanLogCard = String(l.cardId || '').replace(/^'/, '').trim().toUpperCase();
+      const cleanCurrentCard = currentPatrolStaff ? String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase() : '';
+      const currentStaffName = currentPatrolStaff ? (currentPatrolStaff.name || '').trim().toLowerCase() : '';
+      const logOfficerName = (l.officerName || '').trim().toLowerCase();
+
+      const isSelf = (cleanLogCard && cleanCurrentCard && cleanLogCard === cleanCurrentCard) ||
+                     (logOfficerName && currentStaffName && logOfficerName === currentStaffName);
+
+      const timeOnly = l.timestamp ? (l.timestamp.split(' ')[1] || l.timestamp) : '';
+
+      return {
+        logId: l.id,
+        officerName: l.officerName || 'เจ้าหน้าที่',
+        cardId: cleanLogCard || '-',
+        officerPosition: l.officerPosition || '-',
+        timeOnly: timeOnly,
+        timestamp: l.timestamp || '',
+        isSelf: isSelf,
+        log: l
+      };
+    }
+  }
+
+  return null;
+}
+
+    // ==========================================
+// 4. วาดปุ่มเลือกโซนพร้อมแสดงชื่อ-รหัส-ตำแหน่ง-เวลาใต้โซนที่ส่งแล้ว
+// ==========================================
+function renderPatrolZonePills() {
+  const zoneBox = document.getElementById('zoneSelectionBox');
+  const zoneContainer = document.getElementById('zonePillsContainer');
+  if (!zoneBox || !zoneContainer) return;
+
+  const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
+  const areas = (patrolData.areas || []).filter(a => parseInt(a.formId) === parseInt(activeFormId));
+  const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+
+  if (parentZones.length === 0) {
+    zoneBox.classList.add('hidden');
+    selectedZones = [];
+    return;
+  }
+
+  zoneBox.classList.remove('hidden');
+  const currentRoundVal = document.getElementById('selectPatrolRound')?.value || '';
+
+  zoneContainer.innerHTML = parentZones.map(pz => {
+    const isChecked = selectedZones.includes(cleanId(pz.id));
+    
+    // ตรวจสอบว่าโซนนี้มีใครส่งแล้วหรือยังในรอบนี้
+    const subInfo = !editingLogItem ? getInspectedZoneSubmissionInfo(activeFormId, currentRoundVal, pz.areaName) : null;
+
+    let subBadgeHtml = '';
+    if (subInfo) {
+      if (subInfo.isSelf) {
+        subBadgeHtml = `
+          <div class="mt-2 pt-1.5 border-t border-blue-200/60 flex items-center justify-between text-[10px] text-blue-800 bg-blue-50/90 px-2.5 py-1 rounded-xl">
+            <span class="flex items-center gap-1 font-bold">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-blue-600"></i> คุณส่งรายงานแล้วเมื่อ ${subInfo.timeOnly} น.
+            </span>
+            <span class="text-[9px] font-black text-blue-700 bg-white px-1.5 py-0.5 rounded border border-blue-200">รอบนี้</span>
+          </div>`;
+      } else {
+        subBadgeHtml = `
+          <div class="mt-2 pt-1.5 border-t border-emerald-200/60 flex flex-col gap-0.5 text-[10px] text-emerald-900 bg-emerald-50/90 px-2.5 py-1.5 rounded-xl">
+            <div class="flex items-center gap-1 font-bold text-emerald-800">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+              <span class="truncate">ส่งแล้วโดย: ${subInfo.officerName}</span>
+              <span class="text-blue-700 font-mono font-bold">(${subInfo.cardId})</span>
+            </div>
+            <div class="text-[9px] text-slate-500 pl-4.5 flex justify-between items-center">
+              <span class="truncate">ตำแหน่ง: ${subInfo.officerPosition}</span>
+              <span class="font-mono text-slate-400 font-bold">เวลา ${subInfo.timeOnly} น.</span>
+            </div>
+          </div>`;
+      }
+    }
+
+    return `
+      <label class="p-3 bg-white rounded-xl border-2 cursor-pointer flex flex-col justify-between transition ${isChecked ? 'border-blue-600 bg-blue-50/40' : 'border-slate-200'}">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-slate-800">${pz.areaName}</span>
+          <input type="checkbox" value="${cleanId(pz.id)}" ${isChecked ? 'checked' : ''} onchange="toggleZoneSelection(this)" class="w-4 h-4 text-blue-600 rounded">
+        </div>
+        ${subBadgeHtml}
+      </label>`;
+  }).join('');
+
+  lucide.createIcons();
+}
+
+    // ผูกการเปลี่ยนรอบเวลา ให้ตรวจจับเวลาล่าช้าและรีเฟรชข้อมูลผู้ส่งใต้โซนอัตโนมัติ
+function onPatrolRoundChanged() {
+  checkSelectedRoundLateStatus();
+  renderPatrolZonePills();
+}
+    
     // ========================================================
     // 1. ปรับปรุงการ์ดประวัติเจ้าหน้าที่ (สถานะเด่น มุมขวาบน ไม่ตกขอบ)
     // ========================================================
@@ -2285,20 +2593,41 @@ async function filterStaffLogs() {
   lucide.createIcons();
 }
 
-   function findPatrolLogById(logId) {
-  const idNum = parseInt(logId);
-  return (currentStaffFilteredLogs && currentStaffFilteredLogs.find(l => parseInt(l.id) === idNum)) ||
-         (currentAdminFilteredLogs && currentAdminFilteredLogs.find(l => parseInt(l.id) === idNum)) ||
-         (patrolData.recentLogs && patrolData.recentLogs.find(l => parseInt(l.id) === idNum));
+// ค้นหารายการจากทุก Cache อย่างครอบคลุม
+function findPatrolLogById(logId) {
+  if (!logId) return null;
+  const idStr = String(logId).trim();
+  const idNum = parseInt(idStr);
+
+  const pool = [
+    ...(currentStaffFilteredLogs || []),
+    ...(currentMonthRawLogs || []),
+    ...(patrolData.recentLogs || []),
+    ...(currentAdminFilteredLogs || [])
+  ];
+
+  for (let l of pool) {
+    if (!l) continue;
+    if (String(l.id) === idStr || (idNum && parseInt(l.id) === idNum)) return l;
+  }
+  return null;
 }
 
-function openFullEditForm(logId, origin = 'staff') {
-  // ป้องกันการกดแก้ไขรายการที่กำลังอัปโหลดรูปเข้า Drive อยู่
-  if (String(logId).length >= 13 && (isProcessingQueue || backgroundUploadQueue.length > 0)) {
+// เปิดหน้าฟอร์มแก้ไข (รองรับทั้งส่ง ID หรือส่ง Object ของ Log เข้ามาโดยตรง)
+function openFullEditForm(logOrId, origin = 'staff') {
+  let log = null;
+
+  // ถ้าส่ง Object ของ Log เข้ามาโดยตรง ให้ใช้งานได้ทันทีไม่ต้องค้นหา
+  if (logOrId && typeof logOrId === 'object') {
+    log = logOrId;
+  } else {
+    log = findPatrolLogById(logOrId);
+  }
+
+  if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
+  if (String(log.id).length >= 13 && (isProcessingQueue || backgroundUploadQueue.length > 0)) {
     return showPatrolToast('กำลังอัปโหลดรูปภาพรายการนี้เข้าสู่ระบบ กรุณารอสักครู่...', 'warning');
   }
-  const log = findPatrolLogById(logId);
-  if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
 
   editOrigin = origin;
   editingLogItem = log;
@@ -2356,6 +2685,7 @@ function toggleCheckpointStatus(cb) {
   document.getElementById('fillOfficerName').textContent = `${offName} (${offCard})`;
   document.getElementById('fillOfficerPosition').textContent = `ตำแหน่ง: ${offPos}`;
 
+  // 1. จัดการรอบเวลาตรวจ
   const activeRounds = (patrolData.rounds || []).filter(r => r.status === 'active' || isTrue(r.status));
   let roundsToShow = [...activeRounds];
   if (existingLog && existingLog.roundName) {
@@ -2370,10 +2700,11 @@ function toggleCheckpointStatus(cb) {
   }
   roundsToShow.sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
 
-  // ถ้ารายงานใหม่ ให้ Smart Auto-Select รอบที่ตรงกับเวลาปัจจุบันให้อัตโนมัติ
   const smartRoundId = !existingLog ? findSmartDefaultRoundId(roundsToShow) : null;
 
   const roundSelect = document.getElementById('selectPatrolRound');
+  // จุดที่ 1: กำหนดให้เรียก onPatrolRoundChanged() เมื่อเปลี่ยนรอบเวลา
+  roundSelect.setAttribute('onchange', 'onPatrolRoundChanged()');
   roundSelect.innerHTML = roundsToShow.map(r => {
     const fullVal = `${r.roundName} (${r.timeRange})`;
     const isSelected = existingLog
@@ -2382,22 +2713,12 @@ function toggleCheckpointStatus(cb) {
     return `<option value="${fullVal}" data-round-id="${r.id}" ${isSelected ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>`;
   }).join('');
 
-  document.getElementById('txtLateReason').value = existingLog ? (existingLog.lateReason || '') : '';
-  checkSelectedRoundLateStatus();
-  if (formLateCheckTimer) clearInterval(formLateCheckTimer);
-  // ตรวจจับเวลาอัตโนมัติเฉพาะตอนสร้างรายการใหม่ (ตอนแก้ไขยึดเวลาส่งครั้งแรกเป็นหลัก)
-  if (!existingLog) {
-    formLateCheckTimer = setInterval(checkSelectedRoundLateStatus, 15000);
-  }
-
-  // ฟังก์ชัน Clean ID ตัด single quote และ space
+  // 2. จัดการพื้นที่/โซนตรวจ
   const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
-
   const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
   const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
 
   const zoneBox = document.getElementById('zoneSelectionBox');
-  const zoneContainer = document.getElementById('zonePillsContainer');
 
   if (parentZones.length > 0) {
     zoneBox.classList.remove('hidden');
@@ -2405,7 +2726,6 @@ function toggleCheckpointStatus(cb) {
     if (existingLog) {
       selectedZones = [];
 
-      // ใช้สูตรเดียวกับหน้าดูรายละเอียด (รูปที่ 2) ในการสกัดชื่อโซนทั้งหมด
       let savedDetails = {};
       if (existingLog.detailsJson) {
         try { savedDetails = JSON.parse(existingLog.detailsJson); } catch(e){}
@@ -2413,12 +2733,10 @@ function toggleCheckpointStatus(cb) {
 
       const inspectedZoneNames = new Set();
 
-      // สกัดจาก detailsJson
       Object.keys(savedDetails).forEach(k => {
         if (k.includes(' > ')) {
           inspectedZoneNames.add(k.split(' > ')[0].trim().toLowerCase());
         } else {
-          // หากคีย์ไม่มี " > " ให้ค้นหาจากฐานข้อมูลว่าจุดนี้สังกัดโซนแม่ใด
           const matchedArea = patrolData.areas.find(a => a.areaName.trim().toLowerCase() === k.trim().toLowerCase());
           if (matchedArea && matchedArea.parentAreaId) {
             const pObj = patrolData.areas.find(p => cleanId(p.id) === cleanId(matchedArea.parentAreaId));
@@ -2427,7 +2745,6 @@ function toggleCheckpointStatus(cb) {
         }
       });
 
-      // สกัดจาก inspectedAreas เสริม
       if (existingLog.inspectedAreas) {
         existingLog.inspectedAreas.split(',').forEach(item => {
           const cleanItem = item.replace(/[\[\]]/g, '').trim().toLowerCase();
@@ -2435,7 +2752,6 @@ function toggleCheckpointStatus(cb) {
         });
       }
 
-      // นำโซนที่สกัดได้มาจับคู่กับ parentZones ของแบบฟอร์มนี้
       parentZones.forEach(pz => {
         const pzName = pz.areaName.trim().toLowerCase();
         const pzIdStr = cleanId(pz.id);
@@ -2453,7 +2769,6 @@ function toggleCheckpointStatus(cb) {
         }
       });
 
-      // ถ้ายังไม่พบโซนใดเลย ให้เลือกโซนแรกเป็นค่าเริ่มต้น
       if (selectedZones.length === 0 && parentZones.length > 0) {
         selectedZones = [cleanId(parentZones[0].id)];
       }
@@ -2461,26 +2776,35 @@ function toggleCheckpointStatus(cb) {
       selectedZones = [cleanId(parentZones[0].id)];
     }
 
-    zoneContainer.innerHTML = parentZones.map(pz => `
-      <label class="p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${selectedZones.includes(cleanId(pz.id)) ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}">
-        <span class="text-xs font-black text-slate-800">${pz.areaName}</span>
-        <input type="checkbox" value="${cleanId(pz.id)}" ${selectedZones.includes(cleanId(pz.id)) ? 'checked' : ''} onchange="toggleZoneSelection(this)" class="w-4 h-4 text-blue-600 rounded">
-      </label>
-    `).join('');
+    // จุดที่ 2: เรียกใช้ renderPatrolZonePills() เพื่อวาดโซนพร้อมแสดงชื่อ/รหัส/ตำแหน่งใต้การ์ด
+    renderPatrolZonePills();
+
   } else {
     zoneBox.classList.add('hidden');
     selectedZones = [];
   }
 
+  // 3. กำหนดค่าสถานะเหตุการณ์และข้อความ
   if (existingLog) {
-    document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
+    const statusRad = document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`) ||
+                      document.querySelector('input[name="overallStatus"][value="NORMAL"]');
+    if (statusRad) statusRad.checked = true;
     document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
-    if (existingLog.imageUrls) {
-      selectedFormPhotos = existingLog.imageUrls.split(',').filter(x => x);
-    }
+    // แก้ไข: ดึงรูปภาพผ่าน getLogImages ป้องกันรูป Base64 เสียหาย
+    selectedFormPhotos = getLogImages(existingLog);
   } else {
-    document.querySelector('input[name="overallStatus"][value="NORMAL"]').checked = true;
+    document.querySelector(`input[name="overallStatus"][value="NORMAL"]').checked = true;
     document.getElementById('txtAbnormalDetails').value = '';
+    selectedFormPhotos = [];
+  }
+
+  // 4. ตรวจสอบสถานะการรายงานล่าช้า
+  document.getElementById('txtLateReason').value = existingLog ? (existingLog.lateReason || '') : '';
+  checkSelectedRoundLateStatus();
+
+  if (formLateCheckTimer) clearInterval(formLateCheckTimer);
+  if (!existingLog) {
+    formLateCheckTimer = setInterval(checkSelectedRoundLateStatus, 15000);
   }
 
   renderCheckpointsUI(existingLog);
@@ -2489,15 +2813,24 @@ function toggleCheckpointStatus(cb) {
   lucide.createIcons();
 }
 
-    function toggleZoneSelection(cb) {
+ // ==========================================
+// แก้ไข: toggleZoneSelection (คงเลย์เอาต์แนวตั้ง flex-col ไว้เสมอ ไม่เพี้ยนเมื่อคลิก)
+// ==========================================
+function toggleZoneSelection(cb) {
   if (cb.checked) {
     if (!selectedZones.includes(cb.value)) selectedZones.push(cb.value);
   } else {
     selectedZones = selectedZones.filter(z => z !== cb.value);
   }
-  cb.closest('label').className = `p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${cb.checked ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}`;
-  
-  // ส่ง editingLogItem เข้าไปเสมอ เพื่อให้คงสถานะติ๊กถูก/ผิดปกติของจุดตรวจไว้
+
+  // เปลี่ยนสีขอบและพื้นหลังโดยไม่ไปแตะต้องโครงสร้าง flex-col เดิม
+  const lbl = cb.closest('label');
+  if (lbl) {
+    lbl.classList.toggle('border-blue-600', cb.checked);
+    lbl.classList.toggle('bg-blue-50/40', cb.checked);
+    lbl.classList.toggle('border-slate-200', !cb.checked);
+  }
+
   renderCheckpointsUI(editingLogItem);
 }
 
@@ -2717,27 +3050,30 @@ function toggleCheckpointStatus(cb) {
 }
 
     function renderPhotoThumbnails() {
-      const container = document.getElementById('photoPreviewContainer');
-      const addBtn = document.getElementById('btnAddPhoto');
-      document.getElementById('photoCountBadge').textContent = `${selectedFormPhotos.length} / 5 รูป`;
+  const container = document.getElementById('photoPreviewContainer');
+  const addBtn = document.getElementById('btnAddPhoto');
+  document.getElementById('photoCountBadge').textContent = `${selectedFormPhotos.length} / 5 รูป`;
 
-      container.querySelectorAll('.photo-thumb-item').forEach(x => x.remove());
+  container.querySelectorAll('.photo-thumb-item').forEach(x => x.remove());
 
-      selectedFormPhotos.forEach((src, idx) => {
-        const div = document.createElement('div');
-        div.className = 'photo-thumb-item relative aspect-square rounded-2xl overflow-hidden border border-slate-200 shadow-sm group';
-        div.innerHTML = `
-          <img src="${src}" class="w-full h-full object-cover">
-          <button onclick="removePatrolPhoto(${idx})" class="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full shadow hover:bg-red-700 transition">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        `;
-        container.insertBefore(div, addBtn);
-      });
+  selectedFormPhotos.forEach((src, idx) => {
+    // ถ้ารูปเป็นลิงก์ Drive ให้ดึงผ่าน CDN เพื่อความเร็ว แต่ถ้าเป็น Base64 ให้แสดงผลทันที
+    const displaySrc = (src && src.startsWith('data:image')) ? src : getPatrolThumbUrl(src, 300);
 
-      addBtn.style.display = selectedFormPhotos.length >= 5 ? 'none' : 'flex';
-      lucide.createIcons();
-    }
+    const div = document.createElement('div');
+    div.className = 'photo-thumb-item relative aspect-square rounded-2xl overflow-hidden border border-slate-200 shadow-sm group bg-slate-100';
+    div.innerHTML = `
+      <img src="${displaySrc}" class="w-full h-full object-cover">
+      <button onclick="removePatrolPhoto(${idx})" class="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full shadow hover:bg-red-700 transition" title="ลบรูปนี้">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    `;
+    container.insertBefore(div, addBtn);
+  });
+
+  addBtn.style.display = selectedFormPhotos.length >= 5 ? 'none' : 'flex';
+  lucide.createIcons();
+}
 
     function removePatrolPhoto(idx) {
       selectedFormPhotos.splice(idx, 1);
@@ -2755,7 +3091,6 @@ function toggleCheckpointStatus(cb) {
   const overallStatus = document.querySelector('input[name="overallStatus"]:checked').value;
   const abnormalDetails = document.getElementById('txtAbnormalDetails').value.trim();
 
-  // อัปเดตเช็คเวลาล่าช้าล่าสุดก่อนกดส่ง
   checkSelectedRoundLateStatus();
   const lateReason = document.getElementById('txtLateReason').value.trim();
 
@@ -2769,6 +3104,70 @@ function toggleCheckpointStatus(cb) {
   if (overallStatus === 'ABNORMAL' && !abnormalDetails) {
     return showPatrolToast('กรุณาระบุรายละเอียดเหตุการณ์ที่ไม่ปกติ', 'error');
   }
+
+  // ==============================================================
+  // ตรวจสอบการส่งซ้ำตามแนวทางที่ 2 (เฉพาะกรณีสร้างรายงานใหม่)
+  // ==============================================================
+  if (!editingLogItem) {
+    const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
+    const areas = (patrolData.areas || []).filter(a => parseInt(a.formId) === parseInt(activeFormId));
+    const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
+
+    // รายชื่อโซนแม่ที่ผู้ใช้กำลังจะส่งในครั้งนี้
+    const zonesBeingSubmitted = parentZones.filter(pz => selectedZones.includes(cleanId(pz.id)));
+
+    for (let pz of zonesBeingSubmitted) {
+      const subInfo = getInspectedZoneSubmissionInfo(activeFormId, roundName, pz.areaName);
+      if (subInfo) {
+        // กรณีที่ 1: ตนเองเคยส่งโซนนี้ไปแล้วในรอบนี้ -> บล็อกพร้อมปุ่มกดไปแก้ไขเดิมทันที
+        if (subInfo.isSelf) {
+          document.getElementById('dupSelfModalMsg').innerHTML = `
+            พื้นที่ <b>[${pz.areaName}]</b> ใน <b>${roundName}</b><br>
+            คุณได้ทำการส่งรายงานไปแล้วเมื่อเวลา <b>${subInfo.timeOnly} น.</b><br><br>
+            หากต้องการแก้ไขข้อมูลหรือเพิ่มเติมรูปภาพ กรุณากดปุ่ม <b>"แก้ไขรายงานเดิมทันที"</b> ด้านล่าง
+          `;
+          
+          // ส่ง subInfo.log (Object รายการ) เข้าไปตรงๆ แก้ปัญหาไม่พบข้อมูลรายการ 100%
+          document.getElementById('btnDupGoEdit').onclick = () => {
+            closeModal('modalDuplicateSelfReport');
+            openFullEditForm(subInfo.log, 'staff');
+          };
+          
+          openModal('modalDuplicateSelfReport');
+          lucide.createIcons();
+          return;
+        }
+
+        // กรณีที่ 2: ผู้อื่นส่งโซนนี้ไปแล้วในรอบนี้ -> แจ้งเตือน Soft Warning ให้กดยืนยันก่อนส่งซ้ำ
+        document.getElementById('dupOtherModalMsg').innerHTML = `
+          พื้นที่ <b>[${pz.areaName}]</b> ใน <b>${roundName}</b><br>
+          ได้รับการรายงานไปแล้วโดย:<br>
+          <span class="font-bold text-slate-800">• คุณ ${subInfo.officerName} (${subInfo.cardId})</span><br>
+          <span class="text-slate-500">• ตำแหน่ง: ${subInfo.officerPosition}</span><br>
+          <span class="text-slate-500">• เวลาที่ส่ง: ${subInfo.timeOnly} น.</span><br><br>
+          คุณต้องการ <b>ยืนยันที่จะส่งรายงานนี้ซ้ำ</b> อีกครั้งหรือไม่?
+        `;
+        document.getElementById('btnDupConfirmOtherSubmit').onclick = () => {
+          closeModal('modalDuplicateOtherReport');
+          executeActualSubmitPatrolReport(); // ส่งข้อมูลต่อเมื่อกดยืนยัน
+        };
+        openModal('modalDuplicateOtherReport');
+        lucide.createIcons();
+        return;
+      }
+    }
+  }
+
+  // หากไม่มีการส่งซ้ำ ให้ดำเนินการบันทึกตามปกติ
+  executeActualSubmitPatrolReport();
+}
+
+// ฟังก์ชันดำเนินการบันทึกข้อมูลจริง
+async function executeActualSubmitPatrolReport() {
+  const roundName = document.getElementById('selectPatrolRound').value;
+  const overallStatus = document.querySelector('input[name="overallStatus"]:checked').value;
+  const abnormalDetails = document.getElementById('txtAbnormalDetails').value.trim();
+  const lateReason = document.getElementById('txtLateReason').value.trim();
 
   const inspectedNames = [];
   const details = {};
@@ -2801,7 +3200,6 @@ function toggleCheckpointStatus(cb) {
     editedBy: currentPatrolStaff ? currentPatrolStaff.name : 'ผู้ดูแลระบบ'
   };
 
-  // ใช้เวลาท้องถิ่นประเทศไทย (แก้ปัญหาเวลาเร็ว/ช้า 7 ชม.)
   const nowStr = getLocalDateTimeStr();
 
   if (isEdit) {
@@ -2825,8 +3223,10 @@ function toggleCheckpointStatus(cb) {
       patchLog(currentMonthRawLogs);
       patchLog(currentAdminFilteredLogs);
       patchLog(currentStaffFilteredLogs);
+      invalidateMatrixCache();
 
       showPatrolToast(`แก้ไขรายงาน #${targetId} เรียบร้อยแล้ว`, 'success');
+      
       backToPreviousOrigin();
     } catch (e) {
       hidePatrolLoader();
@@ -2849,7 +3249,7 @@ function toggleCheckpointStatus(cb) {
   isSummaryOpenedFromHistory = false;
   showPatrolSuccessSummaryModal(payload, tempId, nowStr);
 
-  backgroundUploadQueue.push({ action: 'savePatrolReport', payload });
+  backgroundUploadQueue.push({ action: 'savePatrolReport', payload, tempId });
   processBackgroundQueue();
 }
 
@@ -2867,8 +3267,24 @@ async function processBackgroundQueue() {
     widgetTxt.textContent = `กำลังอัปโหลดรูปภาพและบันทึกข้อมูล (${backgroundUploadQueue.length} รายการ)...`;
 
     try {
-      await patrolApi(task.action, task.payload);
+      const res = await patrolApi(task.action, task.payload);
       backgroundUploadQueue.shift();
+
+      // เมื่อเซิร์ฟเวอร์บันทึกเสร็จและได้ ID จริง ให้นำมาแทนที่รหัสชั่วคราวในความจำทันที
+      if (res && res.data && res.data.id) {
+        const realLog = res.data;
+        const replaceTempId = (arr) => {
+          if (!arr) return;
+          const idx = arr.findIndex(l => String(l.id) === String(task.tempId) ||
+            (l.timestamp === realLog.timestamp && l.cardId === realLog.cardId && l.roundName === realLog.roundName));
+          if (idx !== -1) arr[idx] = realLog;
+        };
+        replaceTempId(patrolData.recentLogs);
+        replaceTempId(currentMonthRawLogs);
+        replaceTempId(currentStaffFilteredLogs);
+        invalidateMatrixCache();
+      }
+
       await loadPatrolSystemData();
       if (!document.getElementById('viewStaffHome').classList.contains('hidden')) {
         await filterStaffLogs();
@@ -2916,6 +3332,7 @@ async function processBackgroundQueue() {
   try {
     const res = await patrolApi('deletePatrolReport', { id: targetId });
     hidePatrolLoader();
+    invalidateMatrixCache();
     showPatrolToast('ลบรายงานเรียบร้อยแล้ว', 'success');
 
     if (res && res.availableYears) {
@@ -3805,7 +4222,7 @@ function populateAdminDaySelect() {
   if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
 
       const isNorm = log.overallStatus === 'NORMAL';
-      const imgUrls = log.imageUrls ? log.imageUrls.split(',').filter(x => x) : [];
+      const imgUrls = getLogImages(log);
       let detailsObj = {};
       try { detailsObj = JSON.parse(log.detailsJson || '{}'); } catch(e){}
 
@@ -3947,7 +4364,8 @@ function populateAdminDaySelect() {
         const res = await patrolApi('purgePatrolLogsByMonthYear', { month, year, formId });
         hidePatrolLoader();
         showPatrolToast(`ลบข้อมูลสำเร็จ ${res.count} รายการ`, 'success');
-        
+
+        invalidateMatrixCache();
         await loadPatrolSystemData();
         fetchAdminMonthData();
       } catch (e) {
@@ -4079,6 +4497,16 @@ function splitLogsIntoSafePages(logsList) {
     const periodShort = dayFilter ? `วันที่ ${dayFilter} ${monthText} ${yearThai}` : `ประจำเดือน ${monthText} ${yearThai}`;
     const fileDateSuffix = dayFilter ? `${year}_${month}_${String(dayFilter).padStart(2, '0')}` : `${year}_${month}`;
 
+    const allPdfUrls = [];
+ currentAdminFilteredLogs.forEach(l => {
+   getLogImages(l).forEach(u => {
+     if (u && !u.startsWith('data:image') && !allPdfUrls.includes(u)) allPdfUrls.push(u);
+   });
+ });
+ for (let b = 0; b < allPdfUrls.length; b += 25) {
+   showPatrolLoader(`กำลังเตรียมรูปภาพลง PDF (${Math.min(b + 25, allPdfUrls.length)}/${allPdfUrls.length})...`);
+   await getImagesBase64Fast(allPdfUrls.slice(b, b + 25));
+ }
     // แบ่งหน้าสมดุล (~8-11 รายการต่อหน้า ทำให้ลดจาก 57 หน้าเหลือเพียง ~18 หน้า!)
     const pagesData = splitLogsIntoSafePages(currentAdminFilteredLogs);
     const totalReportPages = pagesData.length + 1;
@@ -4108,10 +4536,11 @@ function splitLogsIntoSafePages(logsList) {
       let rowsHtml = '';
       pageRows.forEach(l => {
         const isNorm = l.overallStatus === 'NORMAL';
-        const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
+        const urls = getLogImages(l);
         const imgTags = urls.map(u => {
-          const src = getPatrolThumbUrl(u, 150);
-          return `<img src="${src}" crossorigin="anonymous" style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
+          const src = u.startsWith('data:image') ? u : (imageBase64Cache[u] || getPatrolThumbUrl(u, 150));
+          const corsAttr = src.startsWith('data:image') ? '' : 'crossorigin="anonymous"';
+          return `<img src="${src}" ${corsAttr} style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
         }).join(' ');
 
         rowsHtml += `
@@ -4305,23 +4734,37 @@ async function exportPatrolExcelReport() {
 
     // 1. รวบรวมรูปภาพทั้งหมดทุกแถว (ปลดล็อคขีดจำกัด 120 รูปทิ้ง ดึงครบ 100%)
     const allUniqueUrls = [];
-    currentAdminFilteredLogs.forEach(l => {
-      if (l.imageUrls) l.imageUrls.split(',').filter(Boolean).forEach(u => {
-        if (!allUniqueUrls.includes(u)) allUniqueUrls.push(u);
-      });
-    });
+ currentAdminFilteredLogs.forEach(l => {
+   getLogImages(l).forEach(u => {
+     if (u && !allUniqueUrls.includes(u)) allUniqueUrls.push(u);
+   });
+ });
 
-    // 2. ดึงภาพผ่าน CDN เข้าเครื่องผู้ใช้แบบคู่ขนาน (เร็วมาก ไม่พึ่ง Apps Script)
-    const b64Map = {};
-    const chunkSize = 15; // ดาวน์โหลดครั้งละ 15 ภาพพร้อมกัน
-    for (let i = 0; i < allUniqueUrls.length; i += chunkSize) {
-      const chunk = allUniqueUrls.slice(i, i + chunkSize);
-      await Promise.all(chunk.map(async u => {
-        const b64 = await fetchThumbBase64Client(u);
-        if (b64) b64Map[u] = b64;
-      }));
-      showPatrolLoader(`กำลังเตรียมรูปภาพลง Excel (${Math.min(i + chunkSize, allUniqueUrls.length)} / ${allUniqueUrls.length} รูป)...`);
-    }
+ const b64Map = {};
+ const missingUrls = [];
+ const chunkSize = 15;
+ for (let i = 0; i < allUniqueUrls.length; i += chunkSize) {
+   const chunk = allUniqueUrls.slice(i, i + chunkSize);
+   await Promise.all(chunk.map(async u => {
+     if (u.startsWith('data:image')) {
+       b64Map[u] = u.split('base64,')[1];
+       return;
+     }
+     const b64 = await fetchThumbBase64Client(u);
+     if (b64) b64Map[u] = b64;
+     else missingUrls.push(u);
+   }));
+   showPatrolLoader(`กำลังเตรียมรูปภาพลง Excel (${Math.min(i + chunkSize, allUniqueUrls.length)} / ${allUniqueUrls.length} รูป)...`);
+ }
+ // Fallback ผ่าน GAS Drive สำหรับรูปที่ติด CORS
+ if (missingUrls.length > 0) {
+   for (let b = 0; b < missingUrls.length; b += 20) {
+     await getImagesBase64Fast(missingUrls.slice(b, b + 20));
+   }
+   missingUrls.forEach(u => {
+     if (imageBase64Cache[u]) b64Map[u] = imageBase64Cache[u].split('base64,')[1];
+   });
+ }
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'ท่าอากาศยานบุรีรัมย์';
@@ -4374,7 +4817,7 @@ async function exportPatrolExcelReport() {
       const rowIdx = idx + 3;
       const row = wsReport.getRow(rowIdx);
       const isNorm = l.overallStatus === 'NORMAL';
-      const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
+      const urls = getLogImages(l);
       const cleanAreaText = formatPatrolDetailsSummary(l.detailsJson, l.inspectedAreas, false);
 
       //row.height = urls.length > 0 ? 52 : 28;
@@ -5148,10 +5591,10 @@ async function executeNativePrint() {
       let rowsHtml = '';
       pageRows.forEach(l => {
         const isNorm = l.overallStatus === 'NORMAL';
-        const urls = l.imageUrls ? l.imageUrls.split(',').filter(Boolean) : [];
+        const urls = getLogImages(l);
         
         const imgTags = urls.map(u => {
-          const src = getPatrolThumbUrl(u, 150);
+          const src = u.startsWith('data:image') ? u : getPatrolThumbUrl(u, 150);
           return `<img src="${src}" crossorigin="anonymous" style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px; display: inline-block; border: 1px solid #cbd5e1;">`;
         }).join(' ');
 
