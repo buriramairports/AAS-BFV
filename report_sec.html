@@ -2525,19 +2525,37 @@ function onPatrolRoundChanged() {
   lucide.createIcons();
 }
 
-   function findPatrolLogById(logId) {
-  const idNum = parseInt(logId);
-  return (currentStaffFilteredLogs && currentStaffFilteredLogs.find(l => parseInt(l.id) === idNum)) ||
-         (currentAdminFilteredLogs && currentAdminFilteredLogs.find(l => parseInt(l.id) === idNum)) ||
-         (patrolData.recentLogs && patrolData.recentLogs.find(l => parseInt(l.id) === idNum));
+// ค้นหารายการจากทุก Cache อย่างครอบคลุม
+function findPatrolLogById(logId) {
+  if (!logId) return null;
+  const idStr = String(logId).trim();
+  const idNum = parseInt(idStr);
+
+  const pool = [
+    ...(currentStaffFilteredLogs || []),
+    ...(currentMonthRawLogs || []),
+    ...(patrolData.recentLogs || []),
+    ...(currentAdminFilteredLogs || [])
+  ];
+
+  for (let l of pool) {
+    if (!l) continue;
+    if (String(l.id) === idStr || (idNum && parseInt(l.id) === idNum)) return l;
+  }
+  return null;
 }
 
-function openFullEditForm(logId, origin = 'staff') {
-  // ป้องกันการกดแก้ไขรายการที่กำลังอัปโหลดรูปเข้า Drive อยู่
-  if (String(logId).length >= 13 && (isProcessingQueue || backgroundUploadQueue.length > 0)) {
-    return showPatrolToast('กำลังอัปโหลดรูปภาพรายการนี้เข้าสู่ระบบ กรุณารอสักครู่...', 'warning');
+// เปิดหน้าฟอร์มแก้ไข (รองรับทั้งส่ง ID หรือส่ง Object ของ Log เข้ามาโดยตรง)
+function openFullEditForm(logOrId, origin = 'staff') {
+  let log = null;
+
+  // ถ้าส่ง Object ของ Log เข้ามาโดยตรง ให้ใช้งานได้ทันทีไม่ต้องค้นหา
+  if (logOrId && typeof logOrId === 'object') {
+    log = logOrId;
+  } else {
+    log = findPatrolLogById(logOrId);
   }
-  const log = findPatrolLogById(logId);
+
   if (!log) return showPatrolToast('ไม่พบข้อมูลรายการ', 'error');
 
   editOrigin = origin;
@@ -2722,15 +2740,24 @@ function toggleCheckpointStatus(cb) {
   lucide.createIcons();
 }
 
-    function toggleZoneSelection(cb) {
+ // ==========================================
+// แก้ไข: toggleZoneSelection (คงเลย์เอาต์แนวตั้ง flex-col ไว้เสมอ ไม่เพี้ยนเมื่อคลิก)
+// ==========================================
+function toggleZoneSelection(cb) {
   if (cb.checked) {
     if (!selectedZones.includes(cb.value)) selectedZones.push(cb.value);
   } else {
     selectedZones = selectedZones.filter(z => z !== cb.value);
   }
-  cb.closest('label').className = `p-3 bg-white rounded-xl border-2 cursor-pointer flex items-center justify-between transition ${cb.checked ? 'border-blue-600 bg-blue-50/50' : 'border-slate-200'}`;
-  
-  // ส่ง editingLogItem เข้าไปเสมอ เพื่อให้คงสถานะติ๊กถูก/ผิดปกติของจุดตรวจไว้
+
+  // เปลี่ยนสีขอบและพื้นหลังโดยไม่ไปแตะต้องโครงสร้าง flex-col เดิม
+  const lbl = cb.closest('label');
+  if (lbl) {
+    lbl.classList.toggle('border-blue-600', cb.checked);
+    lbl.classList.toggle('bg-blue-50/40', cb.checked);
+    lbl.classList.toggle('border-slate-200', !cb.checked);
+  }
+
   renderCheckpointsUI(editingLogItem);
 }
 
@@ -3023,10 +3050,13 @@ function toggleCheckpointStatus(cb) {
             คุณได้ทำการส่งรายงานไปแล้วเมื่อเวลา <b>${subInfo.timeOnly} น.</b><br><br>
             หากต้องการแก้ไขข้อมูลหรือเพิ่มเติมรูปภาพ กรุณากดปุ่ม <b>"แก้ไขรายงานเดิมทันที"</b> ด้านล่าง
           `;
+          
+          // ส่ง subInfo.log (Object รายการ) เข้าไปตรงๆ แก้ปัญหาไม่พบข้อมูลรายการ 100%
           document.getElementById('btnDupGoEdit').onclick = () => {
             closeModal('modalDuplicateSelfReport');
-            openFullEditForm(subInfo.logId, 'staff');
+            openFullEditForm(subInfo.log, 'staff');
           };
+          
           openModal('modalDuplicateSelfReport');
           lucide.createIcons();
           return;
@@ -3159,8 +3189,23 @@ async function processBackgroundQueue() {
     widgetTxt.textContent = `กำลังอัปโหลดรูปภาพและบันทึกข้อมูล (${backgroundUploadQueue.length} รายการ)...`;
 
     try {
-      await patrolApi(task.action, task.payload);
+      const res = await patrolApi(task.action, task.payload);
       backgroundUploadQueue.shift();
+
+      // เมื่อเซิร์ฟเวอร์บันทึกเสร็จและได้ ID จริง ให้นำมาแทนที่รหัสชั่วคราวในความจำทันที
+      if (res && res.data && res.data.id) {
+        const realLog = res.data;
+        const replaceTempId = (arr) => {
+          if (!arr) return;
+          const idx = arr.findIndex(l => String(l.id) === String(task.payload.id) || 
+            (l.timestamp === realLog.timestamp && l.cardId === realLog.cardId && l.roundName === realLog.roundName));
+          if (idx !== -1) arr[idx] = realLog;
+        };
+        replaceTempId(patrolData.recentLogs);
+        replaceTempId(currentMonthRawLogs);
+        replaceTempId(currentStaffFilteredLogs);
+      }
+
       await loadPatrolSystemData();
       if (!document.getElementById('viewStaffHome').classList.contains('hidden')) {
         await filterStaffLogs();
