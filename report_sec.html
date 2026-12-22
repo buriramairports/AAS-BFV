@@ -203,6 +203,27 @@
         </div>
       </div>
 
+      <!-- กล่องสลับวันที่ของรอบตรวจ (แสดงอัตโนมัติช่วง 00:00 - ก่อนเริ่มรอบแรกของวัน) -->
+      <div id="patrolDateSelectionBox" class="hidden bg-indigo-50/80 p-4 rounded-2xl border-2 border-indigo-200 shadow-sm space-y-2 animate-fadeIn">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-black text-indigo-900 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i> วันที่ของรอบการตรวจ
+          </label>
+          <span id="lblPatrolFirstRoundHint" class="text-[10px] font-bold text-indigo-600 bg-white px-2 py-0.5 rounded-lg border border-indigo-200">ก่อนเวลาเริ่มรอบแรก</span>
+        </div>
+        <div id="patrolDateToggleBtns" class="grid grid-cols-2 gap-2">
+          <button type="button" id="btnSelectPatrolYesterday" onclick="switchFormPatrolDate('yesterday')" class="p-2.5 rounded-xl border-2 font-bold text-xs transition flex flex-col items-center">
+            <span>ย้อนหลัง (เมื่อวาน)</span>
+            <span id="lblYesterdayDateText" class="text-[10px] opacity-80 mt-0.5">-</span>
+          </button>
+          <button type="button" id="btnSelectPatrolToday" onclick="switchFormPatrolDate('today')" class="p-2.5 rounded-xl border-2 font-bold text-xs transition flex flex-col items-center">
+            <span>รอบของวันนี้</span>
+            <span id="lblTodayDateText" class="text-[10px] opacity-80 mt-0.5">-</span>
+          </button>
+        </div>
+        <div id="patrolDateReadonlyBadge" class="hidden text-xs font-bold text-indigo-800 bg-white px-3 py-2 rounded-xl border border-indigo-200"></div>
+      </div>
+      
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
           <i data-lucide="clock" class="w-4 h-4 text-blue-600"></i> 1. รอบเวลาการลาดตระเวน <span class="text-red-500">*</span>
@@ -824,6 +845,36 @@
         </button>
         <button onclick="closeModal('modalDuplicateSelfReport')" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl text-xs transition">
           ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ถามเลือกวันที่ของรอบตรวจ (เด้งอัตโนมัติเฉพาะช่วง 00:00 - ก่อนเริ่มรอบแรกของวัน) -->
+  <div id="modalSelectPatrolDate" class="fixed inset-0 z-[135] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl animate-fadeIn text-center space-y-4 border-t-4 border-indigo-600">
+      <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+        <i data-lucide="calendar" class="w-7 h-7"></i>
+      </div>
+      <div>
+        <h3 class="font-black text-slate-800 text-base">เลือกวันที่ของรอบการตรวจ</h3>
+        <p id="modalPatrolDateSubMsg" class="text-xs text-slate-500 mt-1 leading-relaxed">-</p>
+      </div>
+      <div class="space-y-2.5 pt-1 text-left">
+        <button onclick="confirmPopupPatrolDate('yesterday')" class="w-full p-3.5 rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 transition flex items-center justify-between group">
+          <div>
+            <p class="font-black text-xs text-amber-900">รายงานย้อนหลังของ "เมื่อวาน"</p>
+            <p id="popYesterdayDesc" class="text-[11px] text-amber-700 font-bold mt-0.5">-</p>
+          </div>
+          <i data-lucide="history" class="w-5 h-5 text-amber-600 shrink-0"></i>
+        </button>
+
+        <button onclick="confirmPopupPatrolDate('today')" class="w-full p-3.5 rounded-2xl border-2 border-blue-300 bg-blue-50 hover:bg-blue-100 transition flex items-center justify-between group">
+          <div>
+            <p class="font-black text-xs text-blue-900">รายงานล่วงหน้าของ "วันนี้"</p>
+            <p id="popTodayDesc" class="text-[11px] text-blue-700 font-bold mt-0.5">-</p>
+          </div>
+          <i data-lucide="sun" class="w-5 h-5 text-blue-600 shrink-0"></i>
         </button>
       </div>
     </div>
@@ -1482,7 +1533,7 @@ function parsePatrolTimestampToDate(tsStr) {
 }
 
 // ฟังก์ชันกลาง: คำนวณวัน-เวลาเริ่มต้น/สิ้นสุด และกำหนดส่งของรอบเทียบกับเวลาอ้างอิง (refDate)
-function calculateLateStatusForRound(round, refDate = new Date()) {
+function calculateLateStatusForRound(round, refDate = new Date(), targetDateStr = null) {
   if (!round || round.lateLimitMinutes === '' || round.lateLimitMinutes === undefined || round.lateLimitMinutes === null || parseInt(round.lateLimitMinutes) < 0) {
     return { isLate: false, lateMinutes: 0, deadlineStr: '' };
   }
@@ -1494,23 +1545,27 @@ function calculateLateStatusForRound(round, refDate = new Date()) {
   const [eH, eM] = end.split(':').map(Number);
   const limitMins = parseInt(round.lateLimitMinutes) || 0;
 
-  const refH = refDate.getHours();
-  const startTotal = sH * 60 + sM;
-  const endTotal = eH * 60 + eM;
+  let baseY = refDate.getFullYear(), baseM = refDate.getMonth() + 1, baseD = refDate.getDate();
+  if (targetDateStr && /^\d{4}-\d{2}-\d{2}$/.test(targetDateStr)) {
+    [baseY, baseM, baseD] = targetDateStr.split('-').map(Number);
+  } else {
+    const firstStartMins = getFirstRoundStartMinutes();
+    const refMins = refDate.getHours() * 60 + refDate.getMinutes();
+    if (refMins < firstStartMins && (sH * 60 + sM >= 12 * 60 || (eH * 60 + eM < sH * 60 + sM))) {
+      const prev = new Date(baseY, baseM - 1, baseD - 1);
+      baseY = prev.getFullYear(); baseM = prev.getMonth() + 1; baseD = prev.getDate();
+    }
+  }
 
-  const endDate = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate(), eH, eM, 0);
-  if (endTotal < startTotal) {
-    // รอบคร่อมเที่ยงคืน (เช่น 22:00 - 02:00)
-    if (refH >= sH - 2) endDate.setDate(endDate.getDate() + 1);
-  } else if (sH >= 18 && refH < 5) {
-    // รอบค่ำที่รายงานหลังเที่ยงคืน (00:00 - 04:59) -> เป็นรอบของเมื่อวาน
-    endDate.setDate(endDate.getDate() - 1);
+  const endDate = new Date(baseY, baseM - 1, baseD, eH, eM, 0);
+  if (eH * 60 + eM < sH * 60 + sM) {
+    endDate.setDate(endDate.getDate() + 1);
   }
 
   const deadlineDate = new Date(endDate.getTime() + (limitMins * 60000));
   const diffMs = refDate.getTime() - deadlineDate.getTime();
   const pad = (n) => String(n).padStart(2, '0');
-  const deadlineStr = `${pad(deadlineDate.getHours())}.${pad(deadlineDate.getMinutes())} น.`;
+  const deadlineStr = `${pad(deadlineDate.getHours())}.${pad(deadlineDate.getMinutes())} น. (${formatThaiDateShort(formatDateKeyStr(deadlineDate))})`;
 
   if (diffMs > 0) {
     return { isLate: true, lateMinutes: Math.ceil(diffMs / 60000), deadlineStr };
@@ -1519,12 +1574,19 @@ function calculateLateStatusForRound(round, refDate = new Date()) {
 }
 
     // Smart Auto-Select Round: เลือกรอบที่ตรงกับเวลาปัจจุบันให้อัตโนมัติ (เมื่อเปิดฟอร์มใหม่)
-function findSmartDefaultRoundId(roundsList) {
+function findSmartDefaultRoundId(roundsList, targetDateStr = null) {
   if (!roundsList || roundsList.length === 0) return null;
   const now = new Date();
-  const nowMs = now.getTime();
-  const nowH = now.getHours();
+  const todayStr = formatDateKeyStr(now);
 
+  if (targetDateStr && targetDateStr < todayStr) {
+    return roundsList[roundsList.length - 1].id;
+  }
+  if (isCurrentlyBeforeFirstRound()) {
+    return roundsList[0].id;
+  }
+
+  const nowMs = now.getTime();
   const getRoundWindow = (r) => {
     const { start, end } = parseRoundTimes(r);
     if (!start || !end) return null;
@@ -1534,13 +1596,8 @@ function findSmartDefaultRoundId(roundsList) {
     const eDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), eH, eM, 0);
 
     if (eH * 60 + eM < sH * 60 + sM) {
-      if (nowH < eH + 4) sDate.setDate(sDate.getDate() - 1);
-      else eDate.setDate(eDate.getDate() + 1);
-    } else if (sH >= 18 && nowH < 5) {
-      sDate.setDate(sDate.getDate() - 1);
-      eDate.setDate(eDate.getDate() - 1);
+      eDate.setDate(eDate.getDate() + 1);
     }
-
     const limitMins = (r.lateLimitMinutes !== '' && r.lateLimitMinutes !== undefined && r.lateLimitMinutes !== null && parseInt(r.lateLimitMinutes) >= 0)
       ? parseInt(r.lateLimitMinutes) : 90;
     const graceDate = new Date(eDate.getTime() + (limitMins * 60000));
@@ -1549,29 +1606,95 @@ function findSmartDefaultRoundId(roundsList) {
 
   const windows = roundsList.map(r => getRoundWindow(r)).filter(Boolean);
 
-  // 1. อยู่ในช่วงเวลาของรอบนั้นพอดี (startTime <= now <= endTime)
   const activeMatches = windows.filter(w => nowMs >= w.sMs && nowMs <= w.eMs);
   if (activeMatches.length > 0) {
-    // ถ้าเวลาทับซ้อนรอยต่อรอบ ให้เลือกรอบที่เริ่มล่าสุด
     activeMatches.sort((a, b) => b.sMs - a.sMs);
     return activeMatches[0].id;
   }
 
-  // 2. อยู่ในช่วงผ่อนผันของรอบที่เพิ่งจบไป (endTime < now <= deadline)
   const graceMatches = windows.filter(w => nowMs > w.eMs && nowMs <= w.gMs);
   if (graceMatches.length > 0) {
     graceMatches.sort((a, b) => b.eMs - a.eMs);
     return graceMatches[0].id;
   }
 
-  // 3. นอกช่วงเวลาทั้งหมด: เลือกรอบที่เพิ่งสิ้นสุดไปล่าสุดภายใน 6 ชั่วโมง
-  const pastMatches = windows.filter(w => nowMs > w.eMs && (nowMs - w.eMs) <= (6 * 3600000));
+  const pastMatches = windows.filter(w => nowMs > w.eMs);
   if (pastMatches.length > 0) {
     pastMatches.sort((a, b) => b.eMs - a.eMs);
     return pastMatches[0].id;
   }
 
   return roundsList[0].id;
+}
+
+    function updatePatrolDateToggleUI() {
+  const now = new Date();
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const todayStr = formatDateKeyStr(now);
+  const yestStr = formatDateKeyStr(yest);
+
+  const box = document.getElementById('patrolDateSelectionBox');
+  const toggleBtns = document.getElementById('patrolDateToggleBtns');
+  const roBadge = document.getElementById('patrolDateReadonlyBadge');
+  const hintLbl = document.getElementById('lblPatrolFirstRoundHint');
+
+  if (!box) return;
+// โหมดแก้ไข: แสดงเฉพาะกรณีวันที่รอบตรวจต่างจากวันที่ timestamp
+  if (editingLogItem) {
+    const tsDate = formatDateKeyStr(parsePatrolTimestampToDate(editingLogItem.timestamp));
+    if (selectedPatrolDateStr && selectedPatrolDateStr !== tsDate) {
+      box.classList.remove('hidden');
+      toggleBtns.classList.add('hidden');
+      roBadge.classList.remove('hidden');
+      roBadge.textContent = `รายงานนี้บันทึกไว้สำหรับรอบวันที่: ${formatThaiDateShort(selectedPatrolDateStr)}`;
+      if (hintLbl) hintLbl.textContent = 'ข้อมูลย้อนหลัง 1 วัน';
+    } else {
+      box.classList.add('hidden');
+    }
+    return;
+  }
+
+  if (isCurrentlyBeforeFirstRound()) {
+    box.classList.remove('hidden');
+    toggleBtns.classList.remove('hidden');
+    roBadge.classList.add('hidden');
+    if (hintLbl) hintLbl.textContent = `ก่อนเริ่มรอบแรก (${getFirstRoundStartStr()} น.)`;
+
+    document.getElementById('lblYesterdayDateText').textContent = formatThaiDateShort(yestStr);
+    document.getElementById('lblTodayDateText').textContent = formatThaiDateShort(todayStr);
+
+    const isYest = (selectedPatrolDateStr === yestStr);
+    document.getElementById('btnSelectPatrolYesterday').className = isYest
+      ? 'p-2.5 rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-900 font-black text-xs transition flex flex-col items-center shadow-sm'
+      : 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs transition flex flex-col items-center hover:bg-slate-50';
+    document.getElementById('btnSelectPatrolToday').className = !isYest
+      ? 'p-2.5 rounded-xl border-2 border-blue-600 bg-blue-100 text-blue-900 font-black text-xs transition flex flex-col items-center shadow-sm'
+      : 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs transition flex flex-col items-center hover:bg-slate-50';
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+    function switchFormPatrolDate(choice) {
+  const now = new Date();
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  selectedPatrolDateStr = (choice === 'yesterday') ? formatDateKeyStr(yest) : formatDateKeyStr(now);
+
+  const roundSelect = document.getElementById('selectPatrolRound');
+  const activeRounds = (patrolData.rounds || []).filter(r => r.status === 'active' || isTrue(r.status))
+    .sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
+  const smartId = findSmartDefaultRoundId(activeRounds, selectedPatrolDateStr);
+  const opt = Array.from(roundSelect.options).find(o => String(o.dataset.roundId) === String(smartId));
+  if (opt) roundSelect.value = opt.value;
+
+  updatePatrolDateToggleUI();
+  onPatrolRoundChanged(); // คำนวณล่าช้า + โหลดป้าย "ส่งแล้วโดย..." ของวันที่เลือกทันที
+  refreshTodayFormLogsQuietly(activeFormId);
+}
+
+    function confirmPopupPatrolDate(choice) {
+  closeModal('modalSelectPatrolDate');
+  switchFormPatrolDate(choice);
 }
 
     // ตรวจสอบสถานะล่าช้า (รองรับทั้งสร้างใหม่ และ แนวทางที่ A ตอนแก้ไขรอบ)
@@ -1586,11 +1709,9 @@ function checkSelectedRoundLateStatus() {
   const roundId = selectedOpt?.dataset?.roundId;
   const round = (patrolData.rounds || []).find(r => String(r.id) === String(roundId));
 
-  // กรณีแก้ไขรายการเดิม (แนวทางที่ A)
   if (editingLogItem) {
     const isSameRound = (selectedValue === editingLogItem.roundName);
     if (isSameRound) {
-      // ยังไม่ได้เปลี่ยนรอบ: คงสถานะและเวลาล่าช้าเดิมไว้
       const wasLate = isTrue(editingLogItem.isLate);
       currentRoundLateCheck = { isLate: wasLate, lateMinutes: parseInt(editingLogItem.lateMinutes) || 0, deadlineStr: '' };
       if (wasLate) {
@@ -1600,9 +1721,8 @@ function checkSelectedRoundLateStatus() {
         box.classList.add('hidden');
       }
     } else {
-      // มีการเปลี่ยนเป็นรอบอื่น: คำนวณใหม่โดยอิงจาก "เวลาที่ส่งรายงานครั้งแรก (timestamp)"
       const originalSubmitDate = parsePatrolTimestampToDate(editingLogItem.timestamp);
-      const result = calculateLateStatusForRound(round, originalSubmitDate);
+      const result = calculateLateStatusForRound(round, originalSubmitDate, selectedPatrolDateStr);
       currentRoundLateCheck = result;
       if (result.isLate) {
         box.classList.remove('hidden');
@@ -1614,8 +1734,7 @@ function checkSelectedRoundLateStatus() {
     return;
   }
 
-  // กรณีสร้างรายงานใหม่: เทียบกับเวลาปัจจุบัน
-  const result = calculateLateStatusForRound(round, new Date());
+  const result = calculateLateStatusForRound(round, new Date(), selectedPatrolDateStr);
   currentRoundLateCheck = result;
   if (result.isLate) {
     box.classList.remove('hidden');
@@ -1781,17 +1900,25 @@ function reopenPatrolSummaryModal(logId, allowMatrixDelete = false) {
 }
 
 function showPatrolSuccessSummaryModal(payload, recordId, timestampStr, customPhotos = null) {
+  if (customPhotos === null) {
+    document.getElementById('btnSumModalDelete')?.classList.add('hidden');
+  }
+
   const form = (patrolData.forms || []).find(f => parseInt(f.id) === parseInt(payload.formId));
   const isNorm = payload.overallStatus === 'NORMAL';
-
-  if (customPhotos === null) { document.getElementById('btnSumModalDelete')?.classList.add('hidden'); }
 
   document.getElementById('sumModalFormName').textContent = form ? form.formName : (payload.formName || 'แบบฟอร์มตรวจความปลอดภัย');
   document.getElementById('sumModalOfficerName').textContent = payload.officerName || '-';
   document.getElementById('sumModalOfficerPos').textContent = payload.officerPosition || '-';
   document.getElementById('sumModalOfficerCard').textContent = String(payload.cardId || '-').replace(/^'/, '').trim();
-  document.getElementById('sumModalRound').textContent = payload.roundName || '-';
-  document.getElementById('sumModalTime').textContent = timestampStr || payload.timestamp || '-';
+
+  const finalTs = timestampStr || payload.timestamp || '-';
+  const tsDateOnly = finalTs.slice(0, 10);
+  const pdDateOnly = payload.patrolDate || '';
+  document.getElementById('sumModalRound').textContent = (pdDateOnly && tsDateOnly && pdDateOnly !== tsDateOnly)
+    ? `${payload.roundName} (รอบวันที่ ${formatThaiDateShort(pdDateOnly)})`
+    : (payload.roundName || '-');
+  document.getElementById('sumModalTime').textContent = finalTs;
 
   const statusBox = document.getElementById('sumModalStatusBox');
   const statusIcon = document.getElementById('sumModalStatusIcon');
@@ -1812,7 +1939,6 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr, customPh
     document.getElementById('sumModalAbnormalDetailText').textContent = payload.abnormalDetails || '-';
   }
 
-  // แสดงข้อมูลการส่งรายงานล่าช้า (ถ้ามี) ในกรอบผลการลาดตระเวน
   const lateInfoEl = document.getElementById('sumModalLateInfo');
   if (lateInfoEl) {
     if (isTrue(payload.isLate)) {
@@ -1833,7 +1959,6 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr, customPh
     }
   }
 
-  // รองรับทั้ง detailsJson (เมื่อเปิดจากประวัติ) และ details object (เมื่อเพิ่งกดส่งใหม่)
   const detailsData = payload.detailsJson || JSON.stringify(payload.details || {});
   document.getElementById('sumModalAreasText').innerHTML = formatPatrolDetailsSummary(detailsData, payload.inspectedAreas, true);
 
@@ -2294,33 +2419,31 @@ function getInspectedZoneSubmissionInfo(formId, roundName, parentZoneName) {
   if (!formId || !roundName || !parentZoneName) return null;
 
   const allRounds = patrolData.rounds || [];
-  const todayInfo = getPatrolBusinessDateInfo({ timestamp: getLocalDateTimeStr() }, allRounds);
-  const targetDateKey = todayInfo.dateKey;
+  const targetDateKey = selectedPatrolDateStr || formatDateKeyStr(new Date());
   const pLower = parentZoneName.trim().toLowerCase();
 
-  // รวม Logs ทั้งหมดที่อยู่ในแคชขณะนั้น
   const pool = [
     ...(currentMonthRawLogs || []),
     ...(patrolData.recentLogs || []),
     ...(currentStaffFilteredLogs || [])
   ];
 
-  // ตัดรายการซ้ำด้วย ID
   const uniqueLogsMap = new Map();
   pool.forEach(l => { if (l && l.id) uniqueLogsMap.set(String(l.id), l); });
 
+  const cleanCurrentCard = currentPatrolStaff ? String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase() : '';
+  const currentStaffName = currentPatrolStaff ? (currentPatrolStaff.name || '').trim().toLowerCase() : '';
+
+  const matches = [];
   for (let l of uniqueLogsMap.values()) {
     if (String(l.formId) !== String(formId)) continue;
 
-    // เช็ครอบเวลา
     const isRoundMatch = (l.roundName === roundName || l.roundName.startsWith(roundName + ' ') || roundName.startsWith(l.roundName + ' '));
     if (!isRoundMatch) continue;
 
-    // เช็ค Business Date (รอบดึกที่ส่งหลังเที่ยงคืนจะถูกนับเป็นของวันก่อนหน้า)
     const bInfo = getPatrolBusinessDateInfo(l, allRounds);
     if (bInfo.dateKey !== targetDateKey) continue;
 
-    // ตรวจสอบว่าใน Log นี้ มีการตรวจโซนแม่นี้หรือไม่
     let isZoneInspected = false;
     let dObj = {};
     try { dObj = JSON.parse(l.detailsJson || '{}'); } catch(e){}
@@ -2347,16 +2470,12 @@ function getInspectedZoneSubmissionInfo(formId, roundName, parentZoneName) {
 
     if (isZoneInspected) {
       const cleanLogCard = String(l.cardId || '').replace(/^'/, '').trim().toUpperCase();
-      const cleanCurrentCard = currentPatrolStaff ? String(currentPatrolStaff.cardId || '').replace(/^'/, '').trim().toUpperCase() : '';
-      const currentStaffName = currentPatrolStaff ? (currentPatrolStaff.name || '').trim().toLowerCase() : '';
       const logOfficerName = (l.officerName || '').trim().toLowerCase();
-
       const isSelf = (cleanLogCard && cleanCurrentCard && cleanLogCard === cleanCurrentCard) ||
                      (logOfficerName && currentStaffName && logOfficerName === currentStaffName);
-
       const timeOnly = l.timestamp ? (l.timestamp.split(' ')[1] || l.timestamp) : '';
 
-      return {
+      matches.push({
         logId: l.id,
         officerName: l.officerName || 'เจ้าหน้าที่',
         cardId: cleanLogCard || '-',
@@ -2365,20 +2484,23 @@ function getInspectedZoneSubmissionInfo(formId, roundName, parentZoneName) {
         timestamp: l.timestamp || '',
         isSelf: isSelf,
         log: l
-      };
+      });
     }
   }
 
-  return null;
+  if (matches.length === 0) return null;
+  const selfMatch = matches.find(m => m.isSelf);
+  return selfMatch || matches[matches.length - 1];
 }
 
     // 1. ฟังก์ชันแอบดึงประวัติล่าสุดของฟอร์มที่เปิดอยู่แบบเงียบๆ (ไม่มี Loader บังหน้าจอ)
 async function refreshTodayFormLogsQuietly(formId) {
   try {
-    const now = new Date();
+    const refDateStr = selectedPatrolDateStr || formatDateKeyStr(new Date());
+    const [sY, sM] = refDateStr.split('-').map(Number);
     const serverLogs = await patrolApi('getPatrolFilteredLogs', {
-      month: now.getMonth() + 1,
-      year: now.getFullYear(),
+      month: sM,
+      year: sY,
       formId: formId
     });
     if (Array.isArray(serverLogs)) {
@@ -2387,7 +2509,6 @@ async function refreshTodayFormLogsQuietly(formId) {
       serverLogs.forEach(l => map.set(String(l.id), l));
       currentMonthRawLogs = Array.from(map.values());
 
-      // อัปเดตเฉพาะป้ายบอกสถานะ "ส่งแล้วโดย..." โดยไม่รีเซ็ตติ๊กถูกของผู้ใช้
       if (!editingLogItem && String(activeFormId) === String(formId)) {
         renderPatrolZonePills();
         renderStandaloneSubInfoBanner();
@@ -2401,8 +2522,7 @@ function getStandaloneInspectionInfo(formId, roundName, standaloneAreas) {
   if (!formId || !roundName || !standaloneAreas || standaloneAreas.length === 0) return null;
 
   const allRounds = patrolData.rounds || [];
-  const todayInfo = getPatrolBusinessDateInfo({ timestamp: getLocalDateTimeStr() }, allRounds);
-  const targetDateKey = todayInfo.dateKey;
+  const targetDateKey = selectedPatrolDateStr || formatDateKeyStr(new Date());
   const standaloneNamesLower = standaloneAreas.map(a => a.areaName.trim().toLowerCase());
 
   const pool = [
@@ -2458,7 +2578,6 @@ function getStandaloneInspectionInfo(formId, roundName, standaloneAreas) {
   }
 
   if (matches.length === 0) return null;
-  // ให้ความสำคัญกับรายการที่ตนเองเคยส่งก่อน (เพื่อดักบล็อกแก้ไขเดิมได้แม่นยำ)
   const selfMatch = matches.find(m => m.isSelf);
   return selfMatch || matches[matches.length - 1];
 }
@@ -2927,23 +3046,30 @@ function toggleCheckpointStatus(cb) {
   selectedFormPhotos = [];
   selectedZones = [];
   const form = patrolData.forms.find(f => parseInt(f.id) === parseInt(formId));
+  const now = new Date();
 
   document.getElementById('viewStaffHome').classList.add('hidden');
   document.getElementById('viewAdminDashboard').classList.add('hidden');
   document.getElementById('viewFormFill').classList.remove('hidden');
 
   if (existingLog) {
+    selectedPatrolDateStr = getPatrolBusinessDateInfo(existingLog, patrolData.rounds).dateKey;
     document.getElementById('fillFormTitle').textContent = `แก้ไข: ${form.formName}`;
     document.getElementById('fillFormSubTitle').textContent = `กำลังแก้ไขข้อมูลรายการ #${existingLog.id}`;
     document.getElementById('lblSubmitBtn').textContent = 'บันทึกการแก้ไขรายงาน';
   } else {
     editingLogItem = null;
+    if (isCurrentlyBeforeFirstRound()) {
+      const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      selectedPatrolDateStr = formatDateKeyStr(yest);
+    } else {
+      selectedPatrolDateStr = formatDateKeyStr(now);
+    }
     document.getElementById('fillFormTitle').textContent = form.formName;
     document.getElementById('fillFormSubTitle').textContent = 'กรุณาตรวจสอบและบันทึกผลการลาดตระเวนให้ครบถ้วน';
     document.getElementById('lblSubmitBtn').textContent = 'ส่งรายงานตรวจความปลอดภัย';
   }
 
- // ถ้าเป็นการแก้ไข (existingLog) ให้แสดงชื่อผู้ลาดตระเวนคนเดิม (นาย A) เสมอ
   const offName = existingLog ? (existingLog.officerName || '-') : (currentPatrolStaff ? currentPatrolStaff.name : '-');
   const offCard = existingLog ? String(existingLog.cardId || '-').replace(/^'/, '').trim() : (currentPatrolStaff ? currentPatrolStaff.cardId : '-');
   const offPos = existingLog ? (existingLog.officerPosition || '-') : (currentPatrolStaff ? currentPatrolStaff.position : '-');
@@ -2968,11 +3094,10 @@ function toggleCheckpointStatus(cb) {
       officerBadgeEl.className = 'text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200';
       officerBadgeEl.textContent = 'ยืนยันตัวตนแล้ว';
     }
-    // แอบอัปเดตข้อมูลล่าสุดของฟอร์มนี้ในวันนี้จากเซิร์ฟเวอร์เงียบๆ เพื่อให้ป้าย "ส่งแล้วโดย..." แม่นยำแม้เปิดหน้าเว็บค้างไว้นาน
     refreshTodayFormLogsQuietly(formId);
   }
 
-  // 1. จัดการรอบเวลาตรวจ
+  // จัดการรอบเวลาตรวจ
   const activeRounds = (patrolData.rounds || []).filter(r => r.status === 'active' || isTrue(r.status));
   let roundsToShow = [...activeRounds];
   if (existingLog && existingLog.roundName) {
@@ -2987,10 +3112,9 @@ function toggleCheckpointStatus(cb) {
   }
   roundsToShow.sort((a, b) => (parseInt(a.orderIndex) || 0) - (parseInt(b.orderIndex) || 0));
 
-  const smartRoundId = !existingLog ? findSmartDefaultRoundId(roundsToShow) : null;
+  const smartRoundId = !existingLog ? findSmartDefaultRoundId(roundsToShow, selectedPatrolDateStr) : null;
 
   const roundSelect = document.getElementById('selectPatrolRound');
-  // จุดที่ 1: กำหนดให้เรียก onPatrolRoundChanged() เมื่อเปลี่ยนรอบเวลา
   roundSelect.setAttribute('onchange', 'onPatrolRoundChanged()');
   roundSelect.innerHTML = roundsToShow.map(r => {
     const fullVal = `${r.roundName} (${r.timeRange})`;
@@ -3000,11 +3124,10 @@ function toggleCheckpointStatus(cb) {
     return `<option value="${fullVal}" data-round-id="${r.id}" ${isSelected ? 'selected' : ''}>${r.roundName} - ${r.timeRange}</option>`;
   }).join('');
 
-  // 2. จัดการพื้นที่/โซนตรวจ
+  // จัดการโซนแม่
   const cleanId = (v) => String(v || '').replace(/^'/, '').trim();
   const areas = patrolData.areas.filter(a => parseInt(a.formId) === parseInt(formId));
   const parentZones = areas.filter(a => !a.parentAreaId && areas.some(child => cleanId(child.parentAreaId) === cleanId(a.id)));
-
   const zoneBox = document.getElementById('zoneSelectionBox');
 
   if (parentZones.length > 0) {
@@ -3012,12 +3135,10 @@ function toggleCheckpointStatus(cb) {
 
     if (existingLog) {
       selectedZones = [];
-
       let savedDetails = {};
       if (existingLog.detailsJson) {
         try { savedDetails = JSON.parse(existingLog.detailsJson); } catch(e){}
       }
-
       const inspectedZoneNames = new Set();
 
       Object.keys(savedDetails).forEach(k => {
@@ -3043,14 +3164,11 @@ function toggleCheckpointStatus(cb) {
         const pzName = pz.areaName.trim().toLowerCase();
         const pzIdStr = cleanId(pz.id);
         let isMatched = false;
-
         for (let zName of inspectedZoneNames) {
           if (zName === pzName || zName.includes(pzName) || pzName.includes(zName)) {
-            isMatched = true;
-            break;
+            isMatched = true; break;
           }
         }
-
         if (isMatched && !selectedZones.includes(pzIdStr)) {
           selectedZones.push(pzIdStr);
         }
@@ -3063,23 +3181,18 @@ function toggleCheckpointStatus(cb) {
       selectedZones = [cleanId(parentZones[0].id)];
     }
 
-    // จุดที่ 2: เรียกใช้ renderPatrolZonePills() เพื่อวาดโซนพร้อมแสดงชื่อ/รหัส/ตำแหน่งใต้การ์ด
     renderPatrolZonePills();
-
   } else {
     zoneBox.classList.add('hidden');
     selectedZones = [];
   }
 
-  // 3. กำหนดค่าสถานะเหตุการณ์และข้อความ
+  // จัดการสถานะและรูปภาพ (รองรับการหอบรูปใหม่ตามมาจากหน้าเตือนส่งซ้ำ)
   if (existingLog) {
     document.querySelector(`input[name="overallStatus"][value="${existingLog.overallStatus}"]`).checked = true;
     document.getElementById('txtAbnormalDetails').value = existingLog.abnormalDetails || '';
 
-    // โหลดรูปเดิมทั้งหมด
     const oldPhotos = [...getLogImages(existingLog)];
-    
-    // ถ้าระบบส่งรูปใหม่ตามมาจากหน้าแจ้งเตือนส่งซ้ำ ให้นำมารวมต่อท้าย (รวมทั้งหมดไม่เกิน 5 รูป)
     if (Array.isArray(carriedPhotos) && carriedPhotos.length > 0) {
       const remainingSlots = Math.max(0, 5 - oldPhotos.length);
       if (remainingSlots > 0) {
@@ -3101,8 +3214,8 @@ function toggleCheckpointStatus(cb) {
     document.getElementById('txtAbnormalDetails').value = '';
   }
 
-  // 4. ตรวจสอบสถานะการรายงานล่าช้า
   document.getElementById('txtLateReason').value = existingLog ? (existingLog.lateReason || '') : '';
+  updatePatrolDateToggleUI();
   checkSelectedRoundLateStatus();
 
   if (formLateCheckTimer) clearInterval(formLateCheckTimer);
@@ -3113,6 +3226,17 @@ function toggleCheckpointStatus(cb) {
   renderCheckpointsUI(existingLog);
   updateOverallStatusUI();
   renderPhotoThumbnails();
+
+  // หากเป็นฟอร์มใหม่ และเวลาปัจจุบันยังไม่ถึงรอบแรกสุดของวัน -> เด้งป๊อปอัปถามวันที่ทันที!
+  if (!existingLog && isCurrentlyBeforeFirstRound()) {
+    const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('modalPatrolDateSubMsg').textContent = `ขณะนี้เวลา ${pad(now.getHours())}:${pad(now.getMinutes())} น. (ยังไม่ถึงรอบแรกเวลา ${getFirstRoundStartStr()} น.) กรุณาเลือกว่าต้องการบันทึกรายงานสำหรับวันใด`;
+    document.getElementById('popYesterdayDesc').textContent = `ย้อนหลัง: ${formatThaiDateShort(formatDateKeyStr(yest))} (ทุกรอบขึ้นสถานะล่าช้า)`;
+    document.getElementById('popTodayDesc').textContent = `วันปัจจุบัน: ${formatThaiDateShort(formatDateKeyStr(now))}`;
+    openModal('modalSelectPatrolDate');
+  }
+
   lucide.createIcons();
 }
 
@@ -3496,8 +3620,8 @@ async function executeActualSubmitPatrolReport() {
   const payload = {
     id: isEdit ? editingLogItem.id : undefined,
     formId: activeFormId,
+    patrolDate: selectedPatrolDateStr || formatDateKeyStr(new Date()),
     roundName,
-    // ถ้าเป็นการแก้ไข ให้คงข้อมูลผู้ตรวจคนแรก (นาย A) ไว้เสมอ ไม่เอาคนแก้มาทับ!
     cardId: isEdit ? editingLogItem.cardId : (currentPatrolStaff ? currentPatrolStaff.cardId : ''),
     officerName: isEdit ? editingLogItem.officerName : (currentPatrolStaff ? currentPatrolStaff.name : ''),
     officerPosition: isEdit ? editingLogItem.officerPosition : (currentPatrolStaff ? currentPatrolStaff.position : ''),
@@ -3511,20 +3635,17 @@ async function executeActualSubmitPatrolReport() {
     lateReason: currentRoundLateCheck.isLate ? lateReason : '',
     images: selectedFormPhotos.filter(p => p.startsWith('data:image')),
     existingUrls: selectedFormPhotos.filter(p => !p.startsWith('data:image')),
-    // ส่วนผู้แก้ไขใน Audit Trail บันทึกเป็นคนที่กดแก้ไขจริง (นาย B พร้อมรหัสบัตร)
     editedBy: currentPatrolStaff ? `${currentPatrolStaff.name} (${currentPatrolStaff.cardId})` : 'ผู้ดูแลระบบ'
   };
 
   const nowStr = getLocalDateTimeStr();
 
-  // --- กรณีแก้ไขรายการเดิม ---
   if (isEdit) {
     const btnSub = document.getElementById('btnSubmitPatrol');
     if (btnSub) { btnSub.disabled = true; btnSub.classList.add('opacity-50', 'cursor-not-allowed'); }
     showPatrolLoader('กำลังบันทึกการแก้ไขรายงานและอัปโหลดรูปภาพ...');
 
     try {
-      // ถ้ารายการนี้เพิ่งสร้างใหม่และกำลังซิงค์ ID จริงอยู่ ให้รอจนได้ ID จริงก่อน
       while (String(editingLogItem.id).length >= 13 && (isProcessingQueue || backgroundUploadQueue.length > 0)) {
         await new Promise(r => setTimeout(r, 300));
       }
@@ -3550,7 +3671,8 @@ async function executeActualSubmitPatrolReport() {
             lastEditedAt: res.lastEditedAt || nowStr,
             isLate: res.isLate !== undefined ? res.isLate : payload.isLate,
             lateMinutes: res.lateMinutes !== undefined ? res.lateMinutes : payload.lateMinutes,
-            lateReason: res.lateReason !== undefined ? res.lateReason : payload.lateReason
+            lateReason: res.lateReason !== undefined ? res.lateReason : payload.lateReason,
+            patrolDate: res.patrolDate || payload.patrolDate
           };
           delete arr[idx].tempImages;
         }
@@ -3580,7 +3702,6 @@ async function executeActualSubmitPatrolReport() {
     return;
   }
 
-  // --- กรณีเพิ่มรายงานใหม่ ---
   const tempId = Date.now();
   const newRecord = { 
     ...payload,
@@ -3597,7 +3718,6 @@ async function executeActualSubmitPatrolReport() {
   currentMonthRawLogs.unshift(newRecord);
   currentStaffFilteredLogs.unshift(newRecord);
 
-  // อัปเดตเข้า Cache เดือนปัจจุบันของเจ้าหน้าที่ด้วย
   if (typeof staffMonthCache !== 'undefined') {
     const dNow = new Date();
     const cleanCard = String(newRecord.cardId || '').replace(/^'/, '').trim().toUpperCase();
@@ -6358,8 +6478,43 @@ function matchLogToRoundObj(log, roundsList) {
   ) || null;
 }
 
+let selectedPatrolDateStr = ''; // YYYY-MM-DD วันที่ของรอบตรวจที่กำลังกรอก
+
+function formatDateKeyStr(d) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formatThaiDateShort(dateStr) {
+  if (!dateStr) return '-';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const shortM = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return `${d} ${shortM[m - 1]} ${y + 543}`;
+}
+
+function getFirstRoundStartStr() {
+  const mins = getFirstRoundStartMinutes();
+  const h = String(Math.floor(mins / 60)).padStart(2, '0');
+  const m = String(mins % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+function isCurrentlyBeforeFirstRound() {
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  return nowMins < getFirstRoundStartMinutes();
+}
+    
 // คำนวณ Business Date ของ Log โดยอิงกฎรอบดึกเทียบกับรอบแรกสุดของวัน
 function getPatrolBusinessDateInfo(log, roundsList) {
+  if (log && log.patrolDate) {
+    const pdStr = String(log.patrolDate).trim().slice(0, 10);
+    const m = pdStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      return { year: parseInt(m[1]), month: parseInt(m[2]), day: parseInt(m[3]), dateKey: pdStr };
+    }
+  }
+
   const dt = parsePatrolTimestampToDate(log.timestamp);
   const firstStartMins = getFirstRoundStartMinutes();
   const logMins = dt.getHours() * 60 + dt.getMinutes();
@@ -6372,7 +6527,6 @@ function getPatrolBusinessDateInfo(log, roundsList) {
       const [eH, eM] = end.split(':').map(Number);
       const sTotal = sH * 60 + sM;
       const eTotal = eH * 60 + eM;
-      // ถ้ารายงานก่อนเวลาเริ่มรอบแรกของวัน (เช่น 00:00 - 05:59) และเป็นรอบช่วงบ่าย/ค่ำ หรือข้ามคืน -> ปัดเป็นรอบของวันก่อนหน้า
       if (logMins < firstStartMins && (sTotal >= 12 * 60 || eTotal < sTotal)) {
         dt.setDate(dt.getDate() - 1);
       }
@@ -6381,12 +6535,9 @@ function getPatrolBusinessDateInfo(log, roundsList) {
     dt.setDate(dt.getDate() - 1);
   }
 
-  const pad = n => String(n).padStart(2, '0');
   return {
-    year: dt.getFullYear(),
-    month: dt.getMonth() + 1,
-    day: dt.getDate(),
-    dateKey: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
+    year: dt.getFullYear(), month: dt.getMonth() + 1, day: dt.getDate(),
+    dateKey: formatDateKeyStr(dt)
   };
 }
 
