@@ -154,41 +154,64 @@
 
       <!-- ส่วนประวัติการส่งรายงานของเจ้าหน้าที่ -->
       <div class="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <!-- หัวข้อ + ปุ่มอัปเดตข้อมูลล่าสุด -->
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <h4 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
             <i data-lucide="history" class="w-4 h-4 text-blue-600"></i> ประวัติการส่งรายงานตรวจของคุณ
           </h4>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="staffFilterForm" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
-            <option value="">ทุกแบบฟอร์ม</option>
-          </select>
-          <!-- เพิ่มตัวกรองวันที่ในหน้าเจ้าหน้าที่ -->
-          <select id="staffFilterDay" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
-            <option value="">ทุกวัน</option>
-          </select>
-          <select id="staffFilterMonth" onchange="staffHistoryPagination.page=1; onStaffMonthYearChange();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
-          <select id="staffFilterYear" onchange="staffHistoryPagination.page=1; onStaffMonthYearChange();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
-          <select id="staffFilterLate" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-slate-50">
-            <option value="">การส่งตรวจ (ทั้งหมด)</option>
-            <option value="ontime">ตรงเวลา</option>
-            <option value="late">ส่งล่าช้า</option>
-          </select>
-          <select id="staffPageSize" onchange="changeStaffPageSize(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-bold outline-none bg-white">
-            <option value="5" selected>แสดง 5 รายการ</option>
-            <option value="10">แสดง 10 รายการ</option>
-            <option value="15">แสดง 15 รายการ</option>
-            <option value="all">แสดงทั้งหมด</option>
-          </select>
+          <button onclick="filterStaffLogs(true)" class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl text-[11px] font-bold transition flex items-center gap-1.5 shrink-0" title="ดึงประวัติล่าสุดจากเซิร์ฟเวอร์">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> อัปเดตล่าสุด
+          </button>
         </div>
 
-        <div id="staffRecentLogs" class="space-y-3"></div>
+        <!-- กลุ่มตัวกรองจัดหมวดหมู่ 2 แถวชัดเจน -->
+        <div class="bg-slate-50/80 p-3 rounded-2xl border border-slate-100 space-y-2.5">
+          <!-- แถวที่ 1: กลุ่มช่วงเวลา (วันที่ / เดือน / ปี) -->
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1 pl-0.5">วันที่</label>
+              <select id="staffFilterDay" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-white focus:border-blue-500">
+                <option value="">ทุกวัน</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1 pl-0.5">เดือน</label>
+              <select id="staffFilterMonth" onchange="staffHistoryPagination.page=1; onStaffMonthYearChange();" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-white focus:border-blue-500"></select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1 pl-0.5">ปี (พ.ศ.)</label>
+              <select id="staffFilterYear" onchange="staffHistoryPagination.page=1; onStaffMonthYearChange();" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-white focus:border-blue-500"></select>
+            </div>
+          </div>
 
-        <div id="staffPaginationControls" class="flex justify-between items-center pt-3 border-t border-slate-100 text-xs">
-          <span id="staffPageCountText" class="text-slate-500 font-medium">แสดง 0 รายการ</span>
-          <div id="staffPageButtons" class="flex items-center gap-1"></div>
+          <!-- แถวที่ 2: กลุ่มแบบฟอร์ม / สถานะการส่ง / จำนวนต่อหน้า -->
+          <div class="grid grid-cols-2 sm:grid-cols-[1fr_140px_125px] gap-2">
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-[10px] font-bold text-slate-500 mb-1 pl-0.5">แบบฟอร์มตรวจ</label>
+              <select id="staffFilterForm" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-white focus:border-blue-500">
+                <option value="">ทุกแบบฟอร์ม</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1 pl-0.5">เวลาส่งตรวจ</label>
+              <select id="staffFilterLate" onchange="staffHistoryPagination.page=1; filterStaffLogs();" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-white focus:border-blue-500">
+                <option value="">ทั้งหมด</option>
+                <option value="ontime">ตรงเวลา</option>
+                <option value="late">ส่งล่าช้า</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-1 pl-0.5">แสดงต่อหน้า</label>
+              <select id="staffPageSize" onchange="changeStaffPageSize(this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-white focus:border-blue-500">
+                <option value="5" selected>5 รายการ</option>
+                <option value="10">10 รายการ</option>
+                <option value="15">15 รายการ</option>
+                <option value="all">ทั้งหมด</option>
+              </select>
+            </div>
+          </div>
         </div>
-      </div>
+        </div>
     </div>
 
     <!-- 3. แบบฟอร์มกรอกรายงาน / แก้ไขรายงาน -->
@@ -439,6 +462,9 @@
                 </select>
               </div>
               <span id="adminTableCount" class="text-xs font-bold text-slate-500 bg-white px-2.5 py-1 rounded-lg border border-slate-200">พบ 0 รายการ</span>
+              <span id="adminAutoSyncLabel" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 hidden sm:inline-flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> อัปเดตอัตโนมัติ (1 นาที)
+              </span>
             </div>
           </div>
 
@@ -3415,7 +3441,8 @@ function toggleZoneSelection(cb) {
     document.getElementById('viewStaffHome').classList.add('hidden');
     document.getElementById('viewAdminDashboard').classList.remove('hidden');
     document.getElementById('lblSwitchView').textContent = 'หน้าเจ้าหน้าที่ (ส่งตรวจ)';
-    applyAdminClientFilters();
+    //applyAdminClientFilters();
+    applyAdminClientFilters(false);
   } else {
     document.getElementById('viewStaffHome').classList.remove('hidden');
     // ถ้ายังมีรายการกำลังอัปโหลดเบื้องหลัง ให้วาดจากความจำทันทีเพื่อให้เห็นการ์ดกำลังอัปโหลด (0 วิ)
@@ -3859,7 +3886,8 @@ async function processBackgroundQueue() {
     renderStaffRecentLogsList(displayLogs);
   }
   if (!document.getElementById('viewAdminDashboard').classList.contains('hidden')) {
-    applyAdminClientFilters();
+    //applyAdminClientFilters();
+    applyAdminClientFilters(false);
   }
 
   showPatrolLoader('กำลังลบข้อมูลและรูปภาพใน Drive...');
@@ -3947,34 +3975,61 @@ function openLateReasonModal(logId) {
       }
     }
 
+    function updateAdminLastSyncText() {
+  const el = document.getElementById('adminAutoSyncLabel');
+  if (!el) return;
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> อัปเดตล่าสุด ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
     // ========================================================
     // 6. แดชบอร์ดแอดมิน Reactive (โหลดเดือน 1 ครั้ง ที่เหลือกวน 0 ms)
     // ========================================================
-    async function fetchAdminMonthData() {
-      const month = document.getElementById('adminFilterMonth').value;
-      const year = document.getElementById('adminFilterYear').value;
+    async function fetchAdminMonthData(isSilent = false) {
+  const month = document.getElementById('adminFilterMonth').value;
+  const year = document.getElementById('adminFilterYear').value;
 
-      showPatrolLoader('กำลังดึงข้อมูลประจำเดือน...');
-      try {
-        let logs = await patrolApi('getPatrolFilteredLogs', { month, year, formId: '' });
-        hidePatrolLoader();
+  if (!isSilent) showPatrolLoader('กำลังดึงข้อมูลประจำเดือน...');
+  try {
+    let logs = await patrolApi('getPatrolFilteredLogs', { month, year, formId: '' });
+    if (!isSilent) hidePatrolLoader();
+    if (!Array.isArray(logs)) logs = [];
 
-        logs.sort((a, b) => {
-          const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
-          const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
-          return tA - tB;
-        });
+    logs.sort((a, b) => {
+      const tA = new Date(String(a.timestamp).replace(/-/g, '/')).getTime() || a.id;
+      const tB = new Date(String(b.timestamp).replace(/-/g, '/')).getTime() || b.id;
+      return tA - tB;
+    });
 
-        currentMonthRawLogs = logs;
-        populateAdminDaySelect();
-        applyAdminClientFilters();
-      } catch (e) {
-        hidePatrolLoader();
-        showPatrolToast(e.message, 'error');
+    // หากเป็น Auto-refresh ให้เทียบลายเซ็นข้อมูลก่อน หากเหมือนเดิมจะไม่วาดตารางซ้ำให้กระพริบ
+    if (isSilent) {
+      const makeSig = (arr) => (arr || []).map(x => `${x.id}_${x.editCount || 0}_${x.overallStatus}_${x.isLate}_${x.lastEditedAt || ''}`).join('|');
+      if (makeSig(logs) === makeSig(currentMonthRawLogs)) {
+        updateAdminLastSyncText();
+        return;
       }
     }
 
-  function applyAdminClientFilters() {
+    currentMonthRawLogs = logs;
+    if (typeof matrixState !== 'undefined') {
+      matrixState.monthCache[`${parseInt(year)}_${parseInt(month)}`] = [...logs];
+    }
+
+    if (!isSilent) populateAdminDaySelect();
+
+    // ถ้าเป็นการโหลดแบบเงียบ (isSilent = true) ให้คงเลขหน้าเดิมไว้ (resetPage = false)
+    applyAdminClientFilters(!isSilent);
+    updateAdminLastSyncText();
+  } catch (e) {
+    if (!isSilent) {
+      hidePatrolLoader();
+      showPatrolToast(e.message, 'error');
+    }
+  }
+}
+
+  function applyAdminClientFilters(resetPage = true) {
   const formId = document.getElementById('adminFilterForm').value;
   const statusFilter = document.getElementById('adminFilterStatus').value;
   const lateFilter = document.getElementById('adminFilterLate')?.value || '';
@@ -3984,7 +4039,7 @@ function openLateReasonModal(logId) {
   if (formId) {
     baseLogs = baseLogs.filter(l => String(l.formId) === String(formId));
   }
-  // กรองตามวันที่ (ถ้าเลือกเจาะจงวันที่)
+    // กรองตามวันที่ (ถ้าเลือกเจาะจงวันที่)
   if (dayFilter) {
     const targetDay = parseInt(dayFilter);
     baseLogs = baseLogs.filter(l => {
@@ -3993,8 +4048,7 @@ function openLateReasonModal(logId) {
       return dt.getDate() === targetDay;
     });
   }
-
-  // นับสถิติ 4 การ์ดตามวันที่/เดือนที่กรอง
+// นับสถิติ 4 การ์ดตามวันที่/เดือนที่กรอง
   document.getElementById('statTotalChecks').textContent = baseLogs.length;
   document.getElementById('statNormalChecks').textContent = baseLogs.filter(l => l.overallStatus === 'NORMAL').length;
   document.getElementById('statAbnormalChecks').textContent = baseLogs.filter(l => l.overallStatus === 'ABNORMAL').length;
@@ -4018,7 +4072,16 @@ function openLateReasonModal(logId) {
   document.getElementById('adminTableHeading').innerHTML = `<i data-lucide="list" class="w-4 h-4 text-blue-600"></i> รายการบันทึกผลการลาดตระเวน (${formTitleText}) ${datePeriodText}`;
   document.getElementById('adminTableCount').textContent = `พบ ${filtered.length} รายการ`;
 
-  adminLogsPagination.page = 1;
+  // ถ้า resetPage === false (เช่น แก้ไข/ลบ/ออโต้อัปเดต) ให้คงอยู่หน้าเดิมเสมอ!
+  if (resetPage) {
+    adminLogsPagination.page = 1;
+  } else {
+    const totalPages = Math.ceil(filtered.length / (adminLogsPagination.size || 10)) || 1;
+    if (adminLogsPagination.page > totalPages) {
+      adminLogsPagination.page = totalPages;
+    }
+  }
+
   renderAdminTable(filtered);
 }
 
@@ -7303,7 +7366,8 @@ async function deleteMatrixLogFromPopup(logId, fromSummaryModal = false) {
   }
 
   renderMatrixView();
-  applyAdminClientFilters();
+  //applyAdminClientFilters();
+  applyAdminClientFilters(false);
 
   showPatrolLoader('กำลังลบข้อมูลและรูปภาพใน Google Drive...');
   try {
@@ -8104,6 +8168,93 @@ async function runMatrixExcelExport() {
     hidePatrolLoader();
   }
 }
+
+    // =========================================================================
+// ระบบ Auto-Refresh เงียบๆ ทุก 60 วินาที (เฉพาะแท็บแดชบอร์ด และสรุปความครบถ้วน)
+// =========================================================================
+let isAdminAutoRefreshing = false;
+
+function isAnyModalCurrentlyOpen() {
+  const modalIds = [
+    'modalAdminLogin', 'modalSetPin', 'modalChangePin', 'modalAdminSetStaffPin',
+    'modalEnterPin', 'modalAuditHistory', 'modalPdfPrintOptions', 'modalLogDetail',
+    'modalPurgeMonth', 'modalFormBuilder', 'modalAreaBuilder', 'modalRoundBuilder',
+    'modalLateReasonDetail', 'modalMatrixExportOptions', 'modalMatrixCellDetail',
+    'modalPatrolSuccessSummary', 'modalCustomConfirm', 'modalDuplicateSelfReport',
+    'modalDuplicateOtherReport', 'modalSelectPatrolDate', 'modalLightbox'
+  ];
+  return modalIds.some(id => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+}
+
+async function silentRefreshMatrixTab() {
+  if (typeof matrixState === 'undefined' || !matrixState.initialized) return;
+  const y = matrixState.year;
+  const m = matrixState.month;
+  const makeSig = (arr) => (arr || []).map(x => `${x.id}_${x.editCount || 0}_${x.overallStatus}_${x.isLate}_${x.lastEditedAt || ''}`).join('|');
+
+  if (matrixState.level === 'year') {
+    const fresh = await patrolApi('getPatrolFilteredLogs', { month: '', year: y, formId: '' });
+    if (!Array.isArray(fresh)) return;
+    if (makeSig(fresh) !== makeSig(matrixState.yearCache[y])) {
+      matrixState.yearCache[y] = fresh;
+      for (let mo = 1; mo <= 12; mo++) matrixState.monthCache[`${y}_${mo}`] = [];
+      const rounds = patrolData.rounds || [];
+      fresh.forEach(l => {
+        const bInfo = getPatrolBusinessDateInfo(l, rounds);
+        if (bInfo && bInfo.year === y && matrixState.monthCache[`${y}_${bInfo.month}`]) {
+          matrixState.monthCache[`${y}_${bInfo.month}`].push(l);
+        }
+      });
+      renderMatrixView();
+    }
+  } else {
+    const key = `${y}_${m}`;
+    const fresh = await patrolApi('getPatrolFilteredLogs', { month: m, year: y, formId: '' });
+    if (!Array.isArray(fresh)) return;
+    if (makeSig(fresh) !== makeSig(matrixState.monthCache[key])) {
+      matrixState.monthCache[key] = fresh;
+      // ซิงค์เข้า currentMonthRawLogs ด้วยถ้าเปิดเดือน/ปีเดียวกันอยู่
+      const dashY = parseInt(document.getElementById('adminFilterYear')?.value);
+      const dashM = parseInt(document.getElementById('adminFilterMonth')?.value);
+      if (dashY === y && dashM === m) {
+        currentMonthRawLogs = [...fresh];
+      }
+      renderMatrixView();
+    }
+  }
+}
+
+setInterval(async () => {
+  // ข้ามถ้าแท็บเบราว์เซอร์ถูกพับ/ไม่เปิดดูอยู่, ออฟไลน์, กำลังโหลด, มี Popup เปิดอยู่ หรือมีคิวอัปโหลดค้าง
+  if (document.hidden || !navigator.onLine || isAdminAutoRefreshing || isProcessingQueue) return;
+  if (typeof backgroundUploadQueue !== 'undefined' && backgroundUploadQueue.length > 0) return;
+  const loader = document.getElementById('patrolLoader');
+  if (loader && !loader.classList.contains('hidden')) return;
+  if (isAnyModalCurrentlyOpen()) return;
+
+  const adminView = document.getElementById('viewAdminDashboard');
+  if (!adminView || adminView.classList.contains('hidden')) return;
+
+  const isDashTab = !document.getElementById('adminTabContentDashboard').classList.contains('hidden');
+  const isMatrixTab = !document.getElementById('adminTabContentMatrix').classList.contains('hidden');
+  if (!isDashTab && !isMatrixTab) return;
+
+  isAdminAutoRefreshing = true;
+  try {
+    if (isDashTab) {
+      await fetchAdminMonthData(true); // อัปเดตเงียบ + คงเลขหน้าเดิมไว้!
+    } else if (isMatrixTab) {
+      await silentRefreshMatrixTab(); // อัปเดตเงียบ + คงชั้น/โซนที่พับกางไว้!
+    }
+  } catch (e) {
+    console.warn('Auto-sync skipped:', e);
+  } finally {
+    isAdminAutoRefreshing = false;
+  }
+}, 60000); // ทุก 1 นาที (60,000 ms)
   </script>
 </body>
 </html>
