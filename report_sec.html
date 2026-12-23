@@ -529,9 +529,13 @@
               <select id="matrixFilterRound" onchange="onMatrixClientOptionChange()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none bg-slate-50"></select>
             </div>
 
+            
             <button onclick="refreshMatrixData()" class="p-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl font-bold text-xs transition flex items-center gap-1.5" title="อัปเดตข้อมูลล่าสุดจากเซิร์ฟเวอร์">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span class="hidden sm:inline">อัปเดตล่าสุด</span>
             </button>
+            <span id="adminAutoSyncLabel" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 hidden sm:inline-flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> อัปเดตอัตโนมัติ (1 นาที)
+              </span>
 
             <div class="flex items-center gap-2 ml-auto flex-wrap">
               <button onclick="openMatrixExportModal('pdf')" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-black text-xs shadow transition flex items-center gap-1.5">
