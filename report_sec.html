@@ -555,10 +555,17 @@
               <input type="checkbox" id="matrixShowInactiveForms" onchange="onMatrixClientOptionChange()" class="w-4 h-4 text-blue-600 rounded">
               <span>แสดงแบบฟอร์มที่ปิดใช้งาน</span>
             </label>
-            <label class="flex items-center gap-1.5 cursor-pointer font-bold text-rose-700 ml-auto bg-rose-50 px-3 py-1 rounded-xl border border-rose-200">
-              <input type="checkbox" id="matrixExportIncludeLate" checked class="w-4 h-4 text-rose-600 rounded">
-              <span>แสดงข้อมูลการส่งล่าช้าตอน Export</span>
-            </label>
+
+            <!-- จัดกลุ่มป้ายเวลาซิงค์ล่าสุดคู่กับตัวเลือก Export ล่าช้าทางด้านขวา -->
+            <div class="flex flex-wrap items-center gap-2 ml-auto">
+              <span id="matrixAutoSyncLabel" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 inline-flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> อัปเดตอัตโนมัติ (1 นาที)
+              </span>
+              <label class="flex items-center gap-1.5 cursor-pointer font-bold text-rose-700 bg-rose-50 px-3 py-1 rounded-xl border border-rose-200">
+                <input type="checkbox" id="matrixExportIncludeLate" checked class="w-4 h-4 text-rose-600 rounded">
+                <span>แสดงข้อมูลการส่งล่าช้าตอน Export</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -3992,6 +3999,14 @@ function openLateReasonModal(logId) {
   el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> อัปเดตล่าสุด ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
 
+    function updateMatrixLastSyncText() {
+  const el = document.getElementById('matrixAutoSyncLabel');
+  if (!el) return;
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> อัปเดตล่าสุด ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
     // ========================================================
     // 6. แดชบอร์ดแอดมิน Reactive (โหลดเดือน 1 ครั้ง ที่เหลือกวน 0 ms)
     // ========================================================
@@ -6346,6 +6361,7 @@ async function initAndOpenMatrixTab() {
     const dashM = parseInt(document.getElementById('adminFilterMonth')?.value);
     if (dashY && dashM && Array.isArray(currentMonthRawLogs) && currentMonthRawLogs.length > 0) {
       matrixState.monthCache[`${dashY}_${dashM}`] = [...currentMonthRawLogs];
+      updateMatrixLastSyncText();
     }
   }
 
@@ -6472,6 +6488,7 @@ async function ensureMatrixLogsLoaded(targetLevel = matrixState.level) {
       try {
         const logs = await patrolApi('getPatrolFilteredLogs', { month: '', year: y, formId: '' });
         matrixState.yearCache[y] = Array.isArray(logs) ? logs : [];
+        
         // กระจายใส่ monthCache ไว้เลย เพื่อไม่ให้ต้องโหลดซ้ำตอนเจาะเข้าเดือน
         for (let mo = 1; mo <= 12; mo++) {
           matrixState.monthCache[`${y}_${mo}`] = [];
@@ -6483,6 +6500,8 @@ async function ensureMatrixLogsLoaded(targetLevel = matrixState.level) {
             matrixState.monthCache[`${y}_${bInfo.month}`].push(l);
           }
         });
+
+        updateMatrixLastSyncText(); // <-- อัปเดตเวลาซิงค์ล่าสุด (โหมดรายปี)
       } finally { hidePatrolLoader(); }
     }
     return matrixState.yearCache[y];
@@ -6493,6 +6512,8 @@ async function ensureMatrixLogsLoaded(targetLevel = matrixState.level) {
       try {
         const logs = await patrolApi('getPatrolFilteredLogs', { month: m, year: y, formId: '' });
         matrixState.monthCache[key] = Array.isArray(logs) ? logs : [];
+
+        updateMatrixLastSyncText(); // <-- อัปเดตเวลาซิงค์ล่าสุด (โหมดรายเดือน/รายวัน)
       } finally { hidePatrolLoader(); }
     }
     return matrixState.monthCache[key];
@@ -8219,13 +8240,13 @@ async function silentRefreshMatrixTab() {
       });
       renderMatrixView();
     }
+    updateMatrixLastSyncText(); // อัปเดตเวลาซิงค์ล่าสุด
   } else {
     const key = `${y}_${m}`;
     const fresh = await patrolApi('getPatrolFilteredLogs', { month: m, year: y, formId: '' });
     if (!Array.isArray(fresh)) return;
     if (makeSig(fresh) !== makeSig(matrixState.monthCache[key])) {
       matrixState.monthCache[key] = fresh;
-      // ซิงค์เข้า currentMonthRawLogs ด้วยถ้าเปิดเดือน/ปีเดียวกันอยู่
       const dashY = parseInt(document.getElementById('adminFilterYear')?.value);
       const dashM = parseInt(document.getElementById('adminFilterMonth')?.value);
       if (dashY === y && dashM === m) {
@@ -8233,6 +8254,7 @@ async function silentRefreshMatrixTab() {
       }
       renderMatrixView();
     }
+    updateMatrixLastSyncText(); // อัปเดตเวลาซิงค์ล่าสุด
   }
 }
 
