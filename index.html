@@ -5672,8 +5672,23 @@ async function processScanQueue() {
                     updateBackgroundSaveWidget(scanData.taskId, true);
                     if (onlineScanQueue.length === 0) refreshHomeData(true);
                 }
+            } else if (scanData.isGroupCheckout) {
+                // --- กรณีคิวเช็กเอาต์กลุ่ม (OUT) ---
+                const res = await apiCall('processBulkGroupCheckout', scanData.payload, false);
+                if (scanData.fakeProgress) clearInterval(scanData.fakeProgress);
+                if (res.success) {
+                    onlineScanQueue.shift();
+                    queueRetryCount = 0;
+                    updateBackgroundSaveWidget(
+                        scanData.taskId,
+                        true,
+                        `เช็กเอาต์กลุ่มสำเร็จ ${res.count} คน (${res.gateName})`
+                    );
+                    if (onlineScanQueue.length === 0) {
+                        refreshHomeData(true);
+                    }
+                }
             } else if (scanData.isVehicle) {
-                // --- กรณีเป็นคิวบันทึกรถ ---
                 const res = await apiCall('processBulkVehicleScan', scanData.payload, false);
                 if (scanData.fakeProgress) clearInterval(scanData.fakeProgress);
                 if (res.success) {
@@ -5683,7 +5698,6 @@ async function processScanQueue() {
                     if (onlineScanQueue.length === 0) refreshHomeData(true);
                 }
             } else {
-                // --- กรณีเป็นคิวสแกนเดี่ยวปกติ ---
                 const res = await apiCall('processScan', {
                     gateId: scanData.gateId,
                     cardId: scanData.cardId,
@@ -5703,10 +5717,19 @@ async function processScanQueue() {
             queueRetryCount++;
             
             if (queueRetryCount >= 3) {
-                if (scanData.isGroup || scanData.isVehicle) {
+                if (scanData.isGroup || scanData.isVehicle || scanData.isGroupCheckout) {
                     if (scanData.fakeProgress) clearInterval(scanData.fakeProgress);
-                    updateBackgroundSaveWidget(scanData.taskId, false);
-                    addToFailedQueue(scanData.isVehicle ? scanData.payload.vehicleCardId : 'GROUP', scanData.isVehicle ? `รถ ${scanData.vehicleReg}` : `กลุ่ม ${scanData.payload.members.length} คน`);
+                    updateBackgroundSaveWidget(
+                        scanData.taskId,
+                        false,
+                        '',
+                        scanData.isGroupCheckout ? `เช็กเอาต์กลุ่ม ${scanData.groupTitle} ล้มเหลว` : 'เกิดข้อผิดพลาดในการบันทึก'
+                    );
+                    addToFailedQueue(
+                        scanData.isVehicle ? scanData.payload.vehicleCardId : (scanData.isGroupCheckout ? 'GROUP-OUT' : 'GROUP'),
+                        scanData.isVehicle ? `รถ ${scanData.vehicleReg}` : (scanData.isGroupCheckout ? `เช็กเอาต์ ${scanData.groupTitle}` : `กลุ่ม ${scanData.payload.members.length} คน`)
+                    );
+                    if (scanData.isGroupCheckout) refreshHomeData(true);
                 } else {
                     addToFailedQueue(scanData.cardId, scanData.fullName);
                 }
@@ -8101,7 +8124,7 @@ function buildAndRenderActiveGroups(inGroupCards) {
   renderActiveInsideTable();
 } 
 
-	  async function executeBulkGroupCheckout(gIdx) {
+async function executeBulkGroupCheckout(gIdx) {
   const g = activeGroupsList[gIdx];
   if (!g) return;
 
@@ -8127,44 +8150,63 @@ function buildAndRenderActiveGroups(inGroupCards) {
   });
   if (!ok) return;
 
-  showLoader(`กำลังบันทึกเช็กเอาต์กลุ่ม ${selectedCardIds.length + selectedEscortIds.length} คน...`);
-  try {
-    const res = await apiCall('processBulkGroupCheckout', {
-      gateId: gateId,
-      cardIds: selectedCardIds,
-      escortCardIds: selectedEscortIds,
-      recordedBy: `${currentUser.firstName} ${currentUser.lastName} (Group Checkout)`
-    }, false);
+  const payload = {
+    gateId: gateId,
+    cardIds: selectedCardIds,
+    escortCardIds: selectedEscortIds,
+    recordedBy: `${currentUser.firstName} ${currentUser.lastName} (Group Checkout)`
+  };
 
-    if (res && res.success) {
-      const doneSet = new Set((res.checkedOutCardIds || []).map(x => String(x).toUpperCase()));
-      allCards.forEach(c => {
-        if (doneSet.has(String(c.cardId || '').toUpperCase())) {
-          c.currentStatus = 'OUT';
-          c.lastLogTime = res.timestamp;
-          c.currentCompanionId = '';
-          c.currentVehicleId = '';
-          c.currentIsDriver = false;
-          c.currentGroupId = '';
-        }
-      });
+  // 1. Optimistic UI: ปรับสถานะในความจำเครื่องและอัปเดตหน้าผู้ตกค้างทันทีใน 0 วินาที
+  const nowIso = new Date().toISOString();
+  const totalOutCount = selectedCardIds.length + selectedEscortIds.length;
+  const doneSet = new Set([...selectedCardIds, ...selectedEscortIds].map(x => String(x).toUpperCase()));
 
-      delete groupCheckoutSelections[g.groupKey];
-      delete groupEscortSelections[g.groupKey];
-      delete groupExpandedState[g.groupKey];
-      delete groupSearchKeywords[g.groupKey];
-
-      renderActiveInsideTable();
-      refreshHomeData(true); // อัปเดตสถิติและรายการบันทึกล่าสุดหน้าแรกเบื้องหลัง
-      try { new Audio('https://assets.mixkit.co/active_storage/sfx/961/961-preview.mp3').play(); } catch(e){}
-      showToast(`เช็กเอาต์กลุ่มสำเร็จ ${res.count} คน (ที่ ${res.gateName})`, 'success');
+  allCards.forEach(c => {
+    if (doneSet.has(String(c.cardId || '').toUpperCase())) {
+      c.currentStatus = 'OUT';
+      c.lastLogTime = nowIso;
+      c.currentCompanionId = '';
+      c.currentVehicleId = '';
+      c.currentIsDriver = false;
+      c.currentGroupId = '';
     }
-  } catch (e) {
-    console.error(e);
-    showAlert('บันทึกออกล้มเหลว', e.message || 'กรุณาลองใหม่อีกครั้ง', 'error');
-  } finally {
-    hideLoader();
-  }
+  });
+
+  delete groupCheckoutSelections[g.groupKey];
+  delete groupEscortSelections[g.groupKey];
+  delete groupExpandedState[g.groupKey];
+  delete groupSearchKeywords[g.groupKey];
+
+  renderActiveInsideTable(); // การ์ดกลุ่มหายไป/อัปเดตตัวเลขทันที ไม่ต้องรอหน้าจอดำโหลด
+  try { new Audio('https://assets.mixkit.co/active_storage/sfx/961/961-preview.mp3').play(); } catch(e){}
+
+  // 2. แสดงแถบสถานะการดำเนินการที่มุมขวาล่างจอ (เหมือนตอนบันทึกขาเข้า)
+  const taskId = 'bgGrpOut_' + Date.now();
+  showBackgroundSaveWidget(taskId, totalOutCount, `กำลังเช็กเอาต์กลุ่ม (${totalOutCount} คน)...`);
+
+  let fakePct = 10;
+  const fakeProgress = setInterval(() => {
+    if (fakePct < 90) {
+      fakePct += Math.floor(Math.random() * 15) + 5;
+      if (fakePct > 90) fakePct = 90;
+      const prog = document.getElementById(`${taskId}_progress`);
+      const txt = document.getElementById(`${taskId}_text`);
+      if (prog) prog.style.width = fakePct + '%';
+      if (txt) txt.textContent = `กำลังบันทึกเช็กเอาต์ ${fakePct}%...`;
+    }
+  }, 500);
+
+  // 3. ส่งเข้าคิวกลาง onlineScanQueue (เรียงคิวปลอดภัย ไม่ชนกับการสแกนอื่น)
+  onlineScanQueue.push({
+    isGroupCheckout: true,
+    payload: payload,
+    groupTitle: g.title,
+    gateName: gateName,
+    taskId: taskId,
+    fakeProgress: fakeProgress
+  });
+  processScanQueue();
 }
 
    async function forceOut(dbId, name) {
@@ -11531,7 +11573,7 @@ function cancelGroupSession() {
 // ==========================================
 // Widget แจ้งเตือนการทำงานเบื้องหลัง (ไม่บังหน้าจอ)
 // ==========================================
-function showBackgroundSaveWidget(id, totalCount) {
+function showBackgroundSaveWidget(id, totalCount, customTitle = 'กำลังบันทึกข้อมูลกลุ่ม...') {
     const container = document.getElementById('toastContainer');
     if (!container) return;
     
@@ -11541,7 +11583,7 @@ function showBackgroundSaveWidget(id, totalCount) {
     widget.innerHTML = `
         <div class="flex items-center gap-3 mb-2">
             <i class="spinner inline-block w-4 h-4 border-2 border-white/30 border-t-white shrink-0"></i> 
-            <span class="text-sm font-bold truncate">กำลังบันทึกข้อมูลกลุ่ม...</span>
+            <span class="text-sm font-bold truncate">${customTitle}</span>
         </div>
         <div class="w-full bg-indigo-950 rounded-full h-1.5 overflow-hidden">
             <div id="${id}_progress" class="bg-green-400 h-1.5 rounded-full transition-all duration-300" style="width: 10%"></div>
@@ -11551,7 +11593,7 @@ function showBackgroundSaveWidget(id, totalCount) {
     container.appendChild(widget);
 }
 
-function updateBackgroundSaveWidget(id, isSuccess) {
+function updateBackgroundSaveWidget(id, isSuccess, customSuccessMsg = 'บันทึกข้อมูลเข้าพื้นที่สำเร็จแล้ว!', customErrorMsg = 'เกิดข้อผิดพลาดในการบันทึก') {
     const widget = document.getElementById(id);
     if (!widget) return;
     
@@ -11559,16 +11601,16 @@ function updateBackgroundSaveWidget(id, isSuccess) {
     const txt = document.getElementById(`${id}_text`);
     
     if (isSuccess) {
-        if(prog) prog.style.width = '100%';
-        if(txt) txt.innerHTML = 'เสร็จสมบูรณ์';
+        if (prog) prog.style.width = '100%';
+        if (txt) txt.innerHTML = 'เสร็จสมบูรณ์';
         widget.className = `toast bg-emerald-600 text-white p-4 rounded-xl shadow-2xl pointer-events-auto border border-emerald-400 w-72 sm:w-80 mb-2 transition-colors duration-500`;
-        widget.innerHTML = `<div class="flex items-center gap-3"><i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i><span class="text-sm font-bold">บันทึกข้อมูลเข้าพื้นที่สำเร็จแล้ว!</span></div>`;
+        widget.innerHTML = `<div class="flex items-center gap-3"><i data-lucide="check-circle" class="w-5 h-5 shrink-0"></i><span class="text-sm font-bold">${customSuccessMsg}</span></div>`;
     } else {
         widget.className = `toast bg-red-600 text-white p-4 rounded-xl shadow-2xl pointer-events-auto border border-red-400 w-72 sm:w-80 mb-2 transition-colors duration-500`;
-        widget.innerHTML = `<div class="flex items-center gap-3"><i data-lucide="x-circle" class="w-5 h-5 shrink-0"></i><span class="text-sm font-bold">เกิดข้อผิดพลาดในการบันทึก</span></div>`;
+        widget.innerHTML = `<div class="flex items-center gap-3"><i data-lucide="x-circle" class="w-5 h-5 shrink-0"></i><span class="text-sm font-bold">${customErrorMsg}</span></div>`;
     }
     
-    if(window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
     setTimeout(() => {
         widget.style.opacity = '0';
         widget.style.transform = 'translateX(100px)';
