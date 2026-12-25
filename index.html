@@ -1143,47 +1143,65 @@ gap: 1px !important;
       <!-- หน้าผู้ตกค้างในพื้นที่ (Active Inside) -->
       <!-- ============================================== -->
       <div id="activeInsidePage" class="page hidden p-4 lg:p-6">
-       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
-           <div class="flex flex-col">
-               <h2 class="text-xl font-bold flex items-center gap-2 text-gray-800"><i data-lucide="user-check" class="w-6 h-6 text-orange-500"></i> ตรวจสอบผู้ตกค้างในพื้นที่</h2>
-               <p class="text-sm text-gray-500 mt-1">รายชื่อผู้ใช้งานที่มีสถานะ "เข้า (IN)" และยังไม่ได้แสกนออก</p>
-           </div>
-           <div class="flex items-center gap-2">
-               <button onclick="refreshActiveInsideData()" class="px-4 py-2.5 bg-white text-gray-600 border border-gray-200 rounded-xl flex items-center gap-2 text-sm font-bold transition shadow-sm hover:bg-gray-50">
-                   <i data-lucide="refresh-cw" class="w-4 h-4"></i> โหลดข้อมูลใหม่
-               </button>
-               <button id="btnForceOutAll" onclick="forceOutAll()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-lg text-sm font-bold transition hover:-translate-y-1">
-    				<i data-lucide="log-out" class="w-4 h-4"></i> บังคับออกทั้งหมด
-				</button>
-           </div>
-       </div>
-
-       <!-- เพิ่มปุ่มสลับแท็บ คน / รถ -->
-    <div class="flex gap-2 mb-6 bg-gray-100 p-1 rounded-2xl w-fit">
-    <button onclick="switchInsideTab('person')" id="tabInsidePerson" class="px-6 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-indigo-600 transition">
-        พนักงาน (<span id="countInsidePerson">0</span>)
-    </button>
-    <button onclick="switchInsideTab('vehicle')" id="tabInsideVehicle" class="px-6 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50 transition">
-        ยานพาหนะ (<span id="countInsideVehicle">0</span>)
-    </button>
-</div>
-
-    <!-- สรุปตัวเลข (ปรับให้เปลี่ยนตามแท็บ) -->
-    <div id="insideSummaryBox" class="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-6 flex justify-between items-center shadow-sm">
-        <!-- ... เนื้อหาจะถูกวาดโดย JS ... -->
-    </div>
-
-    <div class="bg-white rounded-2xl card-shadow overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead id="activeInsideThead" class="bg-gray-50 border-b">
-                    <!-- หัวตารางจะเปลี่ยนตามแท็บ -->
-                </thead>
-                <tbody id="activeInsideTableBody"></tbody>
-            </table>
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+          <div class="flex flex-col">
+            <h2 class="text-xl font-bold flex items-center gap-2 text-gray-800"><i data-lucide="user-check" class="w-6 h-6 text-orange-500"></i> ตรวจสอบผู้ตกค้างในพื้นที่</h2>
+            <p class="text-sm text-gray-500 mt-1">รายชื่อผู้ใช้งาน ยานพาหนะ และกลุ่มทัศนศึกษาที่มีสถานะ "เข้า (IN)" และยังไม่ได้แสกนออก</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="refreshActiveInsideData()" class="px-4 py-2.5 bg-white text-gray-600 border border-gray-200 rounded-xl flex items-center gap-2 text-sm font-bold transition shadow-sm hover:bg-gray-50">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> โหลดข้อมูลใหม่
+            </button>
+            <button id="btnForceOutAll" onclick="forceOutAll()" class="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-lg text-sm font-bold transition hover:-translate-y-1">
+              <i data-lucide="log-out" class="w-4 h-4"></i> บังคับออกทั้งหมด
+            </button>
+          </div>
         </div>
-    </div>
-</div>
+
+        <!-- ปุ่มสลับ 3 แท็บ: พนักงาน / แบบกลุ่ม-ทัศนศึกษา / ยานพาหนะ (เห็นได้ทั้ง User และ Admin) -->
+        <div class="flex flex-wrap gap-2 mb-5 bg-gray-100 p-1 rounded-2xl w-fit">
+          <button onclick="switchInsideTab('person')" id="tabInsidePerson" class="px-5 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-indigo-600 transition">
+            พนักงาน (<span id="countInsidePerson">0</span>)
+          </button>
+          <button onclick="switchInsideTab('group')" id="tabInsideGroup" class="px-5 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50 transition flex items-center gap-1.5">
+            <i data-lucide="users" class="w-4 h-4"></i> แบบกลุ่ม / ทัศนศึกษา (<span id="countInsideGroup">0</span>)
+          </button>
+          <button onclick="switchInsideTab('vehicle')" id="tabInsideVehicle" class="px-5 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50 transition">
+            ยานพาหนะ (<span id="countInsideVehicle">0</span>)
+          </button>
+        </div>
+
+        <!-- กล่องสรุปตัวเลข -->
+        <div id="insideSummaryBox" class="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-5 flex flex-wrap justify-between items-center gap-3 shadow-sm"></div>
+
+        <!-- แสดงผลแท็บ พนักงาน & ยานพาหนะ (ตารางเดิม) -->
+        <div id="activeInsideTableWrap" class="bg-white rounded-2xl card-shadow overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead id="activeInsideThead" class="bg-gray-50 border-b"></thead>
+              <tbody id="activeInsideTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- แสดงผลแท็บ แบบกลุ่ม / ทัศนศึกษา (เช็กเอาต์ออกเป็นกลุ่มด้วยประตูจริง) -->
+        <div id="activeInsideGroupWrap" class="hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border-2 border-purple-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 bg-purple-100 text-purple-700 rounded-xl flex items-center justify-center shrink-0">
+                <i data-lucide="boom-box" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="font-black text-gray-800 text-sm">จุดเข้า-ออก สำหรับบันทึกกลุ่มออก (บันทึกเป็น OUT ปกติ)</p>
+                <p class="text-[11px] text-gray-500">เลือกประตูที่ใช้ส่งคณะกลับ เพื่อเก็บประวัติเวลาออกและประตูจริงลงรายงาน</p>
+              </div>
+            </div>
+            <select id="groupCheckoutGateSelect" class="px-4 py-2.5 border-2 border-purple-200 rounded-xl bg-purple-50/50 focus:bg-white focus:border-purple-500 font-bold text-sm text-purple-900 outline-none min-w-[240px]"></select>
+          </div>
+
+          <div id="activeInsideGroupsList" class="space-y-4"></div>
+        </div>
+      </div>
 
       <!-- ============================================== -->
       <!-- หน้าการตั้งค่า (Admin Only) -->
@@ -3817,6 +3835,7 @@ async function executeSaveVehicleToServer(peopleToSave) {
                 allCards[pIdx].currentVehicleId = '';
                 allCards[pIdx].currentIsDriver = false;
                 allCards[pIdx].currentCompanionId = '';
+				allCards[pIdx].currentGroupId = ''; // <-- เพิ่มบรรทัดนี้
             }
         }
         if (payload.ioType === 'IN' && p.companionCardId) {
@@ -7734,15 +7753,53 @@ systemSettings.ttsGreeting = document.getElementById('ttsGreeting').value;
     function openImagePreview(url){ document.getElementById('previewImage').src = url; document.getElementById('imagePreviewModal').classList.remove('hidden'); } 
     function closeImagePreview(){ document.getElementById('imagePreviewModal').classList.add('hidden'); }
 //
+
+// =========================================================================
+// ระบบจัดการหน้าผู้ตกค้างในพื้นที่ 3 แท็บ (พนักงาน / แบบกลุ่ม-ทัศนศึกษา / ยานพาหนะ)
+// =========================================================================
+let activeGroupsList = [];
+let groupCheckoutSelections = {}; // { [groupKey]: Set<cardId> }
+let groupEscortSelections = {};   // { [groupKey]: Set<escortCardId> }
+let groupExpandedState = {};      // { [groupKey]: true/false }
+let groupSearchKeywords = {};     // { [groupKey]: string }
+
+function isGroupCard(card) {
+  const t = typeCards.find(tc => String(tc.id) === String(card.typeId));
+  return t ? isTrue(t.isGroup) : false;
+}
+
+function populateGroupCheckoutGateSelect() {
+  const sel = document.getElementById('groupCheckoutGateSelect');
+  if (!sel) return;
+  const activeGates = (allGates || []).filter(g => g.status === 'active');
+  const prevVal = sel.value || document.getElementById('scanGateSelect')?.value || localStorage.getItem('aac_savedGate') || '';
+
+  sel.innerHTML = '<option value="">-- กรุณาเลือกจุดเข้าออก --</option>' +
+    activeGates.map(g => `<option value="${g.id}">${g.name}${g.location ? ` (${g.location})` : ''}</option>`).join('');
+
+  if (prevVal && activeGates.some(g => String(g.id) === String(prevVal))) {
+    sel.value = prevVal;
+  } else if (activeGates.length > 0) {
+    sel.value = activeGates[0].id;
+  }
+}
 // ==========================================
     // ระบบตรวจสอบผู้ตกค้างในพื้นที่ (Active Inside)
     // ==========================================
 	  	// ----------- บังคับรถออก -----------
 	function switchInsideTab(tab) {
-    currentInsideTab = tab;
-    document.getElementById('tabInsidePerson').className = tab === 'person' ? 'px-6 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-indigo-600' : 'px-6 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50';
-    document.getElementById('tabInsideVehicle').className = tab === 'vehicle' ? 'px-6 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-blue-600' : 'px-6 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50';
-    renderActiveInsideTable();
+  currentInsideTab = tab;
+  document.getElementById('tabInsidePerson').className = tab === 'person'
+    ? 'px-5 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-indigo-600 transition'
+    : 'px-5 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50 transition';
+  document.getElementById('tabInsideGroup').className = tab === 'group'
+    ? 'px-5 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-purple-700 transition flex items-center gap-1.5'
+    : 'px-5 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50 transition flex items-center gap-1.5';
+  document.getElementById('tabInsideVehicle').className = tab === 'vehicle'
+    ? 'px-5 py-2 rounded-xl font-bold text-sm bg-white shadow-sm text-blue-600 transition'
+    : 'px-5 py-2 rounded-xl font-bold text-sm text-gray-500 hover:bg-white/50 transition';
+
+  renderActiveInsideTable();
 }
 	// -----------------------------------
     function getDurationText(inTimeStr) {
@@ -7770,40 +7827,344 @@ async function refreshActiveInsideData() {
 
 
    function renderActiveInsideTable() {
-    const tbody = document.getElementById('activeInsideTableBody');
-    const thead = document.getElementById('activeInsideThead');
-    const summary = document.getElementById('insideSummaryBox');
+  const tbody = document.getElementById('activeInsideTableBody');
+  const thead = document.getElementById('activeInsideThead');
+  const summary = document.getElementById('insideSummaryBox');
+  const tableWrap = document.getElementById('activeInsideTableWrap');
+  const groupWrap = document.getElementById('activeInsideGroupWrap');
 
-	// --- เพิ่ม 2 บรรทัดนี้เพื่ออัปเดตตัวเลขบนปุ่มให้ถูกต้อง ---
-    document.getElementById('countInsidePerson').textContent = allCards.filter(c => c.currentStatus === 'IN').length;
-    document.getElementById('countInsideVehicle').textContent = allVehicles.filter(v => v.currentStatus === 'IN').length;
-	   
-    if (currentInsideTab === 'person') {
-        // --- วาดตารางคน (เหมือนเดิมแต่ย้ายมาอยู่ในเงื่อนไข) ---
-        const list = allCards.filter(c => c.currentStatus === 'IN');
-        thead.innerHTML = `<tr><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">พนักงาน</th><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">เวลาเข้า</th><th class="px-4 py-3 text-center text-sm font-bold text-gray-500">ระยะเวลา</th><th class="px-4 py-3 text-center text-sm font-bold text-gray-500">จัดการ</th></tr>`;
-        tbody.innerHTML = list.map(c => `
-            <tr class="border-b hover:bg-gray-50 transition">
-                <td class="p-3"><p class="font-bold text-gray-800">${c.firstName} ${c.lastName}</p><p class="text-[10px] text-gray-400">${c.cardId}</p></td>
-                <td class="p-3 text-xs text-gray-500">${formatDateTime(c.lastLogTime)}</td>
-                <td class="p-3 text-center">${getDurationText(c.lastLogTime)}</td>
-                <td class="p-3 text-center"><button onclick="forceOut(${c.id}, '${c.firstName}')" class="text-orange-600 bg-orange-50 px-3 py-1 rounded-lg font-bold text-xs border border-orange-200">บังคับออก</button></td>
-            </tr>
-        `).join('');
-    } else {
-        // --- วาดตารางรถ (ใหม่) ---
-        const list = allVehicles.filter(v => v.currentStatus === 'IN');
-        thead.innerHTML = `<tr><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">ยานพาหนะ</th><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">หน่วยงาน</th><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">เวลาเข้า</th><th class="px-4 py-3 text-center text-sm font-bold text-gray-500">จัดการ</th></tr>`;
-        tbody.innerHTML = list.map(v => `
-            <tr class="border-b hover:bg-blue-50/30 transition">
-                <td class="p-3"><p class="font-black text-blue-900">${v.vehicleReg}</p><p class="text-[10px] text-blue-500">${v.cardId}</p></td>
-                <td class="p-3 text-sm font-bold text-gray-600">${v.organization || '-'}</td>
-                <td class="p-3 text-xs text-gray-500">${formatDateTime(v.lastLogTime)}</td>
-                <td class="p-3 text-center"><button onclick="forceOutVehicle(${v.id}, '${v.vehicleReg}')" class="text-red-600 bg-red-50 px-3 py-1 rounded-lg font-bold text-xs border border-red-200 shadow-sm">บังคับรถออก</button></td>
-            </tr>
-        `).join('');
+  const inPeopleNormal = allCards.filter(c => String(c.currentStatus || '').trim().toUpperCase() === 'IN' && !isGroupCard(c));
+  const inPeopleGroup = allCards.filter(c => String(c.currentStatus || '').trim().toUpperCase() === 'IN' && isGroupCard(c));
+  const inVehicles = allVehicles.filter(v => String(v.currentStatus || '').trim().toUpperCase() === 'IN');
+
+  document.getElementById('countInsidePerson').textContent = inPeopleNormal.length;
+  document.getElementById('countInsideGroup').textContent = inPeopleGroup.length;
+  document.getElementById('countInsideVehicle').textContent = inVehicles.length;
+
+  if (currentInsideTab === 'group') {
+    tableWrap.classList.add('hidden');
+    groupWrap.classList.remove('hidden');
+    populateGroupCheckoutGateSelect();
+    buildAndRenderActiveGroups(inPeopleGroup);
+    summary.className = 'bg-purple-50 border border-purple-200 rounded-2xl p-4 mb-5 flex flex-wrap justify-between items-center gap-3 shadow-sm';
+    summary.innerHTML = `
+      <div>
+        <p class="text-xs font-bold text-purple-600 uppercase tracking-wider">คณะ/กลุ่มทัศนศึกษาที่ยังอยู่ในพื้นที่</p>
+        <p class="text-2xl font-black text-purple-900 mt-0.5">${activeGroupsList.length} กลุ่ม <span class="text-base font-bold text-purple-600">(${inPeopleGroup.length} คน)</span></p>
+      </div>
+      <div class="text-xs font-bold text-purple-700 bg-white px-3 py-2 rounded-xl border border-purple-200">
+        นับจำนวนบัตรในมือเทียบกับตัวเลขบนการ์ด แล้วกดเช็กเอาต์ออกพร้อมกันได้เลย
+      </div>`;
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+
+  tableWrap.classList.remove('hidden');
+  groupWrap.classList.add('hidden');
+
+  if (currentInsideTab === 'person') {
+    summary.className = 'bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-5 flex flex-wrap justify-between items-center gap-3 shadow-sm';
+    summary.innerHTML = `
+      <div>
+        <p class="text-xs font-bold text-orange-600 uppercase tracking-wider">พนักงาน / ผู้ติดต่อทั่วไปที่ยังอยู่ในพื้นที่</p>
+        <p class="text-2xl font-black text-orange-900 mt-0.5">${inPeopleNormal.length} คน</p>
+      </div>
+      <p class="text-xs text-orange-700 font-medium">(ไม่รวมบัตรแบบกลุ่ม / ทัศนศึกษา ซึ่งแยกอยู่ที่แท็บด้านข้าง)</p>`;
+
+    thead.innerHTML = `<tr><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">พนักงาน</th><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">เวลาเข้า</th><th class="px-4 py-3 text-center text-sm font-bold text-gray-500">ระยะเวลา</th><th class="px-4 py-3 text-center text-sm font-bold text-gray-500">จัดการ</th></tr>`;
+    tbody.innerHTML = inPeopleNormal.length === 0
+      ? `<tr><td colspan="4" class="p-8 text-center text-gray-400">ไม่มีพนักงานตกค้างในพื้นที่</td></tr>`
+      : inPeopleNormal.map(c => `
+        <tr class="border-b hover:bg-gray-50 transition">
+          <td class="p-3"><p class="font-bold text-gray-800">${c.firstName} ${c.lastName}</p><p class="text-[10px] text-gray-400">${c.cardId} ${c.organization ? `| ${c.organization}` : ''}</p></td>
+          <td class="p-3 text-xs text-gray-500">${formatDateTime(c.lastLogTime)}</td>
+          <td class="p-3 text-center">${getDurationText(c.lastLogTime)}</td>
+          <td class="p-3 text-center"><button onclick="forceOut(${c.id}, '${c.firstName}')" class="text-orange-600 bg-orange-50 hover:bg-orange-100 px-3 py-1 rounded-lg font-bold text-xs border border-orange-200 transition">บังคับออก</button></td>
+        </tr>`).join('');
+  } else {
+    summary.className = 'bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-5 flex flex-wrap justify-between items-center gap-3 shadow-sm';
+    summary.innerHTML = `
+      <div>
+        <p class="text-xs font-bold text-blue-600 uppercase tracking-wider">ยานพาหนะที่ยังอยู่ในพื้นที่</p>
+        <p class="text-2xl font-black text-blue-900 mt-0.5">${inVehicles.length} คัน</p>
+      </div>`;
+
+    thead.innerHTML = `<tr><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">ยานพาหนะ</th><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">หน่วยงาน</th><th class="px-4 py-3 text-left text-sm font-bold text-gray-500">เวลาเข้า</th><th class="px-4 py-3 text-center text-sm font-bold text-gray-500">จัดการ</th></tr>`;
+    tbody.innerHTML = inVehicles.length === 0
+      ? `<tr><td colspan="4" class="p-8 text-center text-gray-400">ไม่มียานพาหนะตกค้างในพื้นที่</td></tr>`
+      : inVehicles.map(v => `
+        <tr class="border-b hover:bg-blue-50/30 transition">
+          <td class="p-3"><p class="font-black text-blue-900">${v.vehicleReg}</p><p class="text-[10px] text-blue-500">${v.cardId}</p></td>
+          <td class="p-3 text-sm font-bold text-gray-600">${v.organization || '-'}</td>
+          <td class="p-3 text-xs text-gray-500">${formatDateTime(v.lastLogTime)}</td>
+          <td class="p-3 text-center"><button onclick="forceOutVehicle(${v.id}, '${v.vehicleReg}')" class="text-red-600 bg-red-50 hover:bg-red-100 px-3 py-1 rounded-lg font-bold text-xs border border-red-200 shadow-sm transition">บังคับรถออก</button></td>
+        </tr>`).join('');
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+	// จัดกลุ่มบัตรทัศนศึกษา (อิง currentGroupId เป็นหลัก, fallback ชื่อหน่วยงานสำหรับข้อมูลเก่า)
+function buildAndRenderActiveGroups(inGroupCards) {
+  const container = document.getElementById('activeInsideGroupsList');
+  const groupsMap = new Map();
+
+  inGroupCards.forEach(card => {
+    const rawGid = String(card.currentGroupId || '').trim();
+    const tInfo = typeCards.find(tc => String(tc.id) === String(card.typeId));
+    const typeName = tInfo ? tInfo.typeName : 'แบบกลุ่ม';
+    const orgName = String(card.organization || '').trim();
+
+    const gKey = rawGid ? `GID::${rawGid}` : `ORG::${card.typeId}::${orgName.toLowerCase()}`;
+    if (!groupsMap.has(gKey)) {
+      groupsMap.set(gKey, {
+        groupKey: gKey,
+        groupId: rawGid,
+        isLegacy: !rawGid,
+        typeName: typeName,
+        orgsSet: new Set(),
+        members: [],
+        escortIdsSet: new Set(),
+        firstInTime: card.lastLogTime || ''
+      });
     }
-    lucide.createIcons();
+    const grp = groupsMap.get(gKey);
+    if (orgName) grp.orgsSet.add(orgName);
+    grp.members.push(card);
+    if (card.currentCompanionId) grp.escortIdsSet.add(String(card.currentCompanionId).trim().toUpperCase());
+    if (card.lastLogTime && (!grp.firstInTime || new Date(card.lastLogTime) < new Date(grp.firstInTime))) {
+      grp.firstInTime = card.lastLogTime;
+    }
+  });
+
+  activeGroupsList = Array.from(groupsMap.values()).map(g => {
+    g.members.sort((a, b) => String(a.cardId).localeCompare(String(b.cardId), undefined, { numeric: true }));
+    g.title = g.orgsSet.size > 0 ? Array.from(g.orgsSet).join(', ') : g.typeName;
+    g.escorts = Array.from(g.escortIdsSet).map(cid => {
+      const eCard = allCards.find(c => String(c.cardId || '').trim().toUpperCase() === cid);
+      return eCard ? { cardId: eCard.cardId, name: `${eCard.firstName} ${eCard.lastName}`, isInside: String(eCard.currentStatus || '').toUpperCase() === 'IN' }
+                   : { cardId: cid, name: cid, isInside: false };
+    });
+
+    // ค่าเริ่มต้น: ติ๊กเลือกสมาชิกทุกคนไว้ทั้งหมด / ผู้ติดตามไม่ติ๊กเป็นค่าเริ่มต้น
+    if (!groupCheckoutSelections[g.groupKey]) {
+      groupCheckoutSelections[g.groupKey] = new Set(g.members.map(m => String(m.cardId)));
+    } else {
+      // กรองเฉพาะบัตรที่ยัง IN อยู่
+      const validIds = new Set(g.members.map(m => String(m.cardId)));
+      groupCheckoutSelections[g.groupKey] = new Set([...groupCheckoutSelections[g.groupKey]].filter(id => validIds.has(id)));
+    }
+    if (!groupEscortSelections[g.groupKey]) {
+      groupEscortSelections[g.groupKey] = new Set();
+    }
+    return g;
+  });
+
+  // เรียงกลุ่มใหม่สุดก่อน
+  activeGroupsList.sort((a, b) => new Date(b.firstInTime || 0) - new Date(a.firstInTime || 0));
+
+  if (activeGroupsList.length === 0) {
+    container.innerHTML = `
+      <div class="bg-white rounded-2xl card-shadow p-12 text-center text-gray-400">
+        <i data-lucide="users" class="w-12 h-12 mx-auto mb-3 opacity-20"></i>
+        <p class="font-bold text-gray-600">ไม่มีกลุ่ม/ทัศนศึกษาตกค้างในพื้นที่ขณะนี้</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = activeGroupsList.map((g, gIdx) => {
+    const selSet = groupCheckoutSelections[g.groupKey];
+    const escSet = groupEscortSelections[g.groupKey];
+    const isExpanded = !!groupExpandedState[g.groupKey];
+    const kw = (groupSearchKeywords[g.groupKey] || '').trim().toLowerCase();
+
+    const filteredMembers = kw
+      ? g.members.filter(m =>
+          String(m.cardId || '').toLowerCase().includes(kw) ||
+          `${m.firstName} ${m.lastName}`.toLowerCase().includes(kw) ||
+          String(m.organization || '').toLowerCase().includes(kw))
+      : g.members;
+
+    const escortHtml = g.escorts.length === 0 ? '' : `
+      <div class="mt-3 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold text-gray-500 flex items-center gap-1"><i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-600"></i> ผู้ติดตาม:</span>
+        ${g.escorts.map(esc => {
+          const isChecked = escSet.has(String(esc.cardId));
+          return `
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border transition ${esc.isInside ? (isChecked ? 'bg-indigo-100 border-indigo-400 text-indigo-900 cursor-pointer' : 'bg-indigo-50 border-indigo-200 text-indigo-800 cursor-pointer hover:bg-indigo-100') : 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'}">
+              <input type="checkbox" ${esc.isInside ? '' : 'disabled'} ${isChecked && esc.isInside ? 'checked' : ''} onchange="toggleGroupEscortCheck(${gIdx}, '${esc.cardId}', this.checked)" class="w-3.5 h-3.5 text-indigo-600 rounded">
+              <span class="font-bold">${esc.name} (${esc.cardId})</span>
+              <span class="text-[9px] font-black px-1.5 rounded ${esc.isInside ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-500'}">${esc.isInside ? 'IN - ติ๊กเพื่อนำออกด้วย' : 'OUT แล้ว'}</span>
+            </label>`;
+        }).join('')}
+      </div>`;
+
+    const memberListHtml = !isExpanded ? '' : `
+      <div class="mt-4 pt-4 border-t border-purple-100 space-y-3 animate-fadeIn">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="relative flex-1 min-w-[200px] max-w-sm">
+            <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" value="${groupSearchKeywords[g.groupKey] || ''}" oninput="onGroupMemberSearch(${gIdx}, this.value)" placeholder="ค้นหารหัสบัตร / ชื่อ เพื่อเอาติ๊กออก..." class="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-xl text-xs font-medium bg-gray-50 focus:bg-white outline-none focus:border-purple-500">
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="setAllGroupMembersCheck(${gIdx}, true)" class="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-lg text-xs border border-purple-200 transition">เลือกทั้งหมด</button>
+            <button onclick="setAllGroupMembersCheck(${gIdx}, false)" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-lg text-xs border border-gray-200 transition">เอาติ๊กออกหมด</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
+          ${filteredMembers.map(m => {
+            const isC = selSet.has(String(m.cardId));
+            return `
+              <label class="p-2.5 rounded-xl border-2 flex items-center gap-2.5 cursor-pointer transition ${isC ? 'bg-purple-50/70 border-purple-400' : 'bg-gray-50 border-gray-200 opacity-60'}">
+                <input type="checkbox" ${isC ? 'checked' : ''} onchange="toggleGroupMemberCheck(${gIdx}, '${m.cardId}', this.checked)" class="w-4 h-4 text-purple-600 rounded shrink-0">
+                <div class="min-w-0 flex-1">
+                  <p class="font-bold text-xs text-gray-800 truncate">${m.firstName} ${m.lastName}</p>
+                  <p class="text-[10px] font-bold text-purple-700 truncate">${m.cardId}${m.organization ? ` • ${m.organization}` : ''}</p>
+                </div>
+              </label>`;
+          }).join('')}
+        </div>
+      </div>`;
+
+    const totalSelected = selSet.size + escSet.size;
+    return `
+      <div class="bg-white rounded-2xl card-shadow border border-purple-100 p-4 sm:p-5 transition">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start gap-3.5 min-w-0">
+            <!-- กล่องนับจำนวนคนค้างตัวใหญ่ เทียบกับบัตรในมือได้ทันที -->
+            <div class="w-16 h-16 bg-purple-600 text-white rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-md">
+              <span class="text-2xl font-black leading-none">${g.members.length}</span>
+              <span class="text-[10px] font-bold opacity-90 mt-0.5">คน</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-100 text-purple-800 border border-purple-200">${g.typeName}</span>
+                ${g.groupId
+                  ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-gray-100 text-gray-600 border border-gray-200">${g.groupId}</span>`
+                  : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">กลุ่มเดิมก่อนอัปเดต</span>`}
+              </div>
+              <h4 class="font-black text-base sm:text-lg text-gray-800 leading-tight break-words">${g.title}</h4>
+              <p class="text-xs text-gray-500 mt-1">เข้าเมื่อ: ${formatDateTime(g.firstInTime)} • อยู่มาแล้ว: ${getDurationText(g.firstInTime)}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button onclick="toggleGroupExpand(${gIdx})" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl text-xs transition flex items-center gap-1.5 border border-gray-200">
+              <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
+              <span>${isExpanded ? 'พับเก็บรายชื่อ' : 'กางดูรายชื่อ / เลือกบางคน'}</span>
+            </button>
+            <button onclick="executeBulkGroupCheckout(${gIdx})" ${totalSelected === 0 ? 'disabled' : ''} class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-black rounded-xl text-xs shadow-lg transition flex items-center gap-1.5">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span>เช็กเอาต์ที่เลือก (${selSet.size} คน${escSet.size > 0 ? ` + ผู้ติดตาม ${escSet.size}` : ''})</span>
+            </button>
+          </div>
+        </div>
+        ${escortHtml}
+        ${memberListHtml}
+      </div>`;
+  }).join('');
+}  
+
+	  function toggleGroupExpand(gIdx) {
+  const g = activeGroupsList[gIdx];
+  if (!g) return;
+  groupExpandedState[g.groupKey] = !groupExpandedState[g.groupKey];
+  renderActiveInsideTable();
+}
+
+	  function onGroupMemberSearch(gIdx, val) {
+  const g = activeGroupsList[gIdx];
+  if (!g) return;
+  groupSearchKeywords[g.groupKey] = val;
+  renderActiveInsideTable();
+}
+
+	  function toggleGroupMemberCheck(gIdx, cardId, isChecked) {
+  const g = activeGroupsList[gIdx];
+  if (!g) return;
+  if (isChecked) groupCheckoutSelections[g.groupKey].add(String(cardId));
+  else groupCheckoutSelections[g.groupKey].delete(String(cardId));
+  renderActiveInsideTable();
+}
+
+	  function setAllGroupMembersCheck(gIdx, isChecked) {
+  const g = activeGroupsList[gIdx];
+  if (!g) return;
+  groupCheckoutSelections[g.groupKey] = isChecked ? new Set(g.members.map(m => String(m.cardId))) : new Set();
+  renderActiveInsideTable();
+}
+
+	 function toggleGroupEscortCheck(gIdx, cardId, isChecked) {
+  const g = activeGroupsList[gIdx];
+  if (!g) return;
+  if (isChecked) groupEscortSelections[g.groupKey].add(String(cardId));
+  else groupEscortSelections[g.groupKey].delete(String(cardId));
+  renderActiveInsideTable();
+} 
+
+	  async function executeBulkGroupCheckout(gIdx) {
+  const g = activeGroupsList[gIdx];
+  if (!g) return;
+
+  const gateId = document.getElementById('groupCheckoutGateSelect')?.value;
+  if (!gateId) return showAlert('ข้อมูลไม่ครบ', 'กรุณาเลือกจุดเข้า-ออก (ประตู) สำหรับบันทึกออกก่อนครับ', 'warning');
+  const gate = allGates.find(x => String(x.id) === String(gateId));
+  const gateName = gate ? gate.name : '-';
+
+  const selectedCardIds = Array.from(groupCheckoutSelections[g.groupKey] || []);
+  const selectedEscortIds = Array.from(groupEscortSelections[g.groupKey] || []);
+  if (selectedCardIds.length === 0 && selectedEscortIds.length === 0) {
+    return showToast('กรุณาเลือกบัตรอย่างน้อย 1 ใบ', 'warning');
+  }
+
+  const escNote = selectedEscortIds.length > 0 ? `<br><span class="text-indigo-700 font-bold">+ ผู้ติดตามจำนวน ${selectedEscortIds.length} คน</span>` : '';
+  const ok = await showCustomConfirm({
+    title: 'ยืนยันเช็กเอาต์ออกเป็นกลุ่ม',
+    message: `ยืนยันบันทึกออกกลุ่ม <b class="text-gray-900">${g.title}</b><br>จำนวน <b class="text-emerald-700 text-base">${selectedCardIds.length} คน</b>${escNote}<br>ที่จุดเข้า-ออก <b class="text-purple-700">${gateName}</b> หรือไม่?`,
+    confirmText: 'ยืนยันบันทึกออก',
+    cancelText: 'ยกเลิก',
+    theme: 'purple',
+    icon: 'log-out'
+  });
+  if (!ok) return;
+
+  showLoader(`กำลังบันทึกเช็กเอาต์กลุ่ม ${selectedCardIds.length + selectedEscortIds.length} คน...`);
+  try {
+    const res = await apiCall('processBulkGroupCheckout', {
+      gateId: gateId,
+      cardIds: selectedCardIds,
+      escortCardIds: selectedEscortIds,
+      recordedBy: `${currentUser.firstName} ${currentUser.lastName} (Group Checkout)`
+    }, false);
+
+    if (res && res.success) {
+      const doneSet = new Set((res.checkedOutCardIds || []).map(x => String(x).toUpperCase()));
+      allCards.forEach(c => {
+        if (doneSet.has(String(c.cardId || '').toUpperCase())) {
+          c.currentStatus = 'OUT';
+          c.lastLogTime = res.timestamp;
+          c.currentCompanionId = '';
+          c.currentVehicleId = '';
+          c.currentIsDriver = false;
+          c.currentGroupId = '';
+        }
+      });
+
+      delete groupCheckoutSelections[g.groupKey];
+      delete groupEscortSelections[g.groupKey];
+      delete groupExpandedState[g.groupKey];
+      delete groupSearchKeywords[g.groupKey];
+
+      renderActiveInsideTable();
+      refreshHomeData(true); // อัปเดตสถิติและรายการบันทึกล่าสุดหน้าแรกเบื้องหลัง
+      try { new Audio('https://assets.mixkit.co/active_storage/sfx/961/961-preview.mp3').play(); } catch(e){}
+      showToast(`เช็กเอาต์กลุ่มสำเร็จ ${res.count} คน (ที่ ${res.gateName})`, 'success');
+    }
+  } catch (e) {
+    console.error(e);
+    showAlert('บันทึกออกล้มเหลว', e.message || 'กรุณาลองใหม่อีกครั้ง', 'error');
+  } finally {
+    hideLoader();
+  }
 }
 
    async function forceOut(dbId, name) {
@@ -7824,24 +8185,23 @@ async function refreshActiveInsideData() {
     }
 }
 
-   async function forceOutAll() {
-    const personCount = allCards.filter(c => c.currentStatus === 'IN').length;
-    const vehicleCount = allVehicles.filter(v => v.currentStatus === 'IN').length;
-    
-    if(personCount === 0 && vehicleCount === 0) return showToast('ไม่มีข้อมูลตกค้าง', 'info');
-    
-    if(confirm(`ยืนยันการบังคับเคลียร์พนักงาน (${personCount}) และยานพาหนะ (${vehicleCount}) ให้ออกจากพื้นที่ทั้งหมดใช่หรือไม่?`)) {
-        const adminName = `${currentUser.firstName} ${currentUser.lastName} (Admin Force)`;
-        showLoader('กำลังเคลียร์ข้อมูลทั้งหมด...');
-        try {
-            await apiCall('forceOutAllCards', { recordedBy: adminName });
-            showToast(`เคลียร์ข้อมูลสำเร็จ`, 'success');
-            
-            // โหลดข้อมูลใหม่ทั้งหมดจาก Server เพื่อความแม่นยำ
-            await refreshActiveInsideData(); 
-        } catch(e) { console.error(e); }
-        hideLoader();
-    }
+async function forceOutAll() {
+  const personCount = allCards.filter(c => c.currentStatus === 'IN' && !isGroupCard(c)).length;
+  const groupCount = allCards.filter(c => c.currentStatus === 'IN' && isGroupCard(c)).length;
+  const vehicleCount = allVehicles.filter(v => v.currentStatus === 'IN').length;
+
+  if (personCount === 0 && groupCount === 0 && vehicleCount === 0) return showToast('ไม่มีข้อมูลตกค้าง', 'info');
+
+  if (confirm(`ยืนยันการบังคับเคลียร์พนักงาน (${personCount}), กลุ่มทัศนศึกษา (${groupCount}) และยานพาหนะ (${vehicleCount}) ให้ออกจากพื้นที่ทั้งหมดใช่หรือไม่?`)) {
+    const adminName = `${currentUser.firstName} ${currentUser.lastName} (Admin Force)`;
+    showLoader('กำลังเคลียร์ข้อมูลทั้งหมด...');
+    try {
+      await apiCall('forceOutAllCards', { recordedBy: adminName });
+      showToast('เคลียร์ข้อมูลสำเร็จ', 'success');
+      await refreshActiveInsideData();
+    } catch (e) { console.error(e); }
+    hideLoader();
+  }
 }
 
 /**
@@ -11257,12 +11617,19 @@ async function saveGroupSession() {
     const totalCount = payload.members.length + newCompanions.length;
     const timestampStr = new Date().toISOString();
 
+	// ใน saveGroupSession() ต่อจาก const timestampStr = new Date().toISOString();
+    const pad2 = n => String(n).padStart(2, '0');
+    const nd = new Date();
+    const genGroupId = `GRP-${nd.getFullYear()}${pad2(nd.getMonth()+1)}${pad2(nd.getDate())}-${pad2(nd.getHours())}${pad2(nd.getMinutes())}${pad2(nd.getSeconds())}-${Math.floor(10 + Math.random() * 89)}`;
+    payload.groupId = genGroupId;
+
     payload.members.forEach(m => {
         const idx = allCards.findIndex(c => c.cardId === m.cardId);
         if (idx !== -1) {
             allCards[idx].currentStatus = 'IN';
             allCards[idx].lastLogTime = timestampStr;
             allCards[idx].currentCompanionId = m.companionCardId;
+			allCards[idx].currentGroupId = genGroupId; // <-- เพิ่มบรรทัดนี้
         }
     });
     groupSession.companions.forEach(c => {
@@ -12360,6 +12727,7 @@ function executeInterruptScan(gateId, card, typeInfo, predictedStatus, compCard 
         allCards[cardIdx].currentStatus = predictedStatus;
         allCards[cardIdx].lastLogTime = logTimeStr;
         allCards[cardIdx].currentCompanionId = (predictedStatus === 'IN' && compCardId) ? compCardId : '';
+		if (predictedStatus === 'OUT') allCards[cardIdx].currentGroupId = ''; // <-- เพิ่มบรรทัดนี้
     }
 
     if (predictedStatus === 'IN' && compCard) {
@@ -12745,6 +13113,7 @@ async function executeScanFinal(gateId, cardId, companionCardId, predictedStatus
         allCards[cardIdx].currentStatus = predictedStatus;
         allCards[cardIdx].lastLogTime = logTimeStr;
         allCards[cardIdx].currentCompanionId = (predictedStatus === 'IN' && companionCardId) ? companionCardId : '';
+		if (predictedStatus === 'OUT') allCards[cardIdx].currentGroupId = ''; // <-- เพิ่มบรรทัดนี้
         cardInfo = allCards[cardIdx];
         typeInfo = typeCards.find(t => String(t.id) === String(cardInfo.typeId)) || typeInfo;
     }
