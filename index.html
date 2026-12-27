@@ -1722,7 +1722,8 @@ gap: 1px !important;
                 </div>
                 <!-- ผลลัพธ์รหัสบัตร -->
                 <input type="text" id="cardIdInp" readonly class="w-full border-2 border-green-400 p-3 rounded-xl outline-none focus:ring-2 focus:ring-green-500 uppercase font-black text-xl bg-green-50 text-center tracking-widest shadow-inner text-green-900" placeholder="ผลลัพธ์รหัสบัตร (แก้ไขเองได้)" oninput="this.value = this.value.toUpperCase()">
-            </div>
+            	<p id="cardIdDupWarning" class="hidden text-xs font-bold text-red-600 mt-1 text-center bg-red-50 border border-red-200 rounded-lg py-1 px-2"></p>
+			</div>
 
             <!-- บรรทัดที่ 1: ประเภทบัตร (เต็มแถว) -->
     <div class="col-span-2">
@@ -1903,7 +1904,8 @@ gap: 1px !important;
                     <input type="number" id="vGenYear" oninput="updateVehicleIdPreview()" class="border p-3 rounded-xl text-center font-bold bg-gray-50" placeholder="ปี พ.ศ.">
                 </div>
                 <input type="text" id="vCardIdInp" readonly class="w-full border-2 border-blue-400 p-3 rounded-2xl text-center font-black text-2xl bg-blue-50 text-blue-900 tracking-widest" placeholder="รหัสบัตรสุทธิ">
-            </div>
+            	<p id="vCardIdDupWarning" class="hidden text-xs font-bold text-red-600 mt-1 text-center bg-red-50 border border-red-200 rounded-lg py-1 px-2"></p>
+			</div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="col-span-1">
@@ -4213,7 +4215,10 @@ function renderVehiclesTable() {
             <td class="px-4 py-4 text-center">
                 <input type="checkbox" value="${v.id}" ${selectedVehiclesArray.includes(parseInt(v.id)) ? 'checked' : ''} onchange="toggleVehicleSelection(${v.id}, this.checked)" class="vehicle-delete-cb w-4 h-4 rounded text-blue-600 cursor-pointer shadow-sm">
             </td>
-            <td class="px-4 py-4 font-black text-blue-700 select-all">${v.cardId}</td>
+            <td class="px-4 py-4 font-black text-blue-700 select-all">
+  ${v.cardId}
+  ${v._isSaving ? `<span class="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 text-[9px] font-bold animate-pulse">กำลังบันทึก...</span>` : ''}
+</td>
             <td class="px-4 py-4 font-bold text-gray-800">${v.vehicleReg}</td>
             <td class="px-4 py-4">
                 <div class="font-bold text-gray-800 leading-tight">${fullName}</div>
@@ -4266,11 +4271,12 @@ async function deleteVehicle(id) {
 }
 
 function updateVehicleIdPreview() {
-    const p = document.getElementById('vGenPrefix').value.toUpperCase().trim();
-    let n = document.getElementById('vGenNum').value;
-    const y = document.getElementById('vGenYear').value;
-    if(n) { n = parseInt(n).toString().padStart(3, '0'); }
-    document.getElementById('vCardIdInp').value = p + (n||'') + (y ? '/' + y : '');
+  const p = document.getElementById('vGenPrefix').value.toUpperCase().trim();
+  let n = document.getElementById('vGenNum').value;
+  const y = document.getElementById('vGenYear').value;
+  if (n) { n = parseInt(n).toString().padStart(3, '0'); }
+  document.getElementById('vCardIdInp').value = p + (n || '') + (y ? '/' + y : '');
+  checkVehicleIdDuplicateRealtime();
 }
 
 function calcVehicleExpiry(forceRecalc = true) {
@@ -4359,6 +4365,7 @@ function openVehicleModal() {
     document.getElementById('vGenNum').value = maxNum + 1;
     document.getElementById('vGenYear').value = currentYear;
     updateVehicleIdPreview();
+	checkVehicleIdDuplicateRealtime(); // <-- วางต่อจากบรรทัด updateVehicleIdPreview();
 	
     // ล้างช่องกรอกอื่นๆ
     ['vApplicantFirstName','vApplicantLastName','vApplicantPosition','vOrganization','vVehicleReg','vOtherDetails'].forEach(id => document.getElementById(id).value = '');
@@ -4373,59 +4380,177 @@ function openVehicleModal() {
     document.getElementById('vehicleModal').classList.remove('hidden');
     lucide.createIcons();
 }
-	async function saveVehicle() {
-    const id = document.getElementById('editVehicleDbId').value;
-    const cardId = document.getElementById('vCardIdInp').value.trim().toUpperCase();
-    const typeId = document.getElementById('vTypeInp').value;
-    const reg = document.getElementById('vVehicleReg').value.trim();
-    const fName = document.getElementById('vApplicantFirstName').value.trim();
+	// 2. ฟังก์ชันบันทึกบัตรยานพาหนะแบบ Non-blocking (ตรวจสอบรหัสซ้ำ + ปิดหน้าต่างทันที)
+async function saveVehicle() {
+  const id = document.getElementById('editVehicleDbId').value;
+  const isEdit = !!id;
+  const editDbId = isEdit ? parseInt(id) : null;
+  const cardId = document.getElementById('vCardIdInp').value.trim().toUpperCase();
+  const typeId = document.getElementById('vTypeInp').value;
+  const reg = document.getElementById('vVehicleReg').value.trim();
+  const fName = document.getElementById('vApplicantFirstName').value.trim();
 
-    if(!cardId || !typeId || !reg || !fName) return showToast('กรุณากรอกข้อมูลให้ครบ', 'error');
+  if (!cardId || !typeId || !reg || !fName) return showToast('กรุณากรอกข้อมูลให้ครบ', 'error');
 
-    const data = {
-        cardId: cardId,
-        typeId: typeId,
-        applicantFirstName: fName,
-        applicantLastName: document.getElementById('vApplicantLastName').value.trim(),
-        applicantPosition: document.getElementById('vApplicantPosition').value.trim(),
-        organization: document.getElementById('vOrganization').value.trim(),
-        vehicleReg: reg,
-        issueDate: document.getElementById('vIssueDate').value,
-        expiryDate: document.getElementById('vExpiryDate').value,
-        otherDetails: document.getElementById('vOtherDetails').value.trim(),
-        status: document.querySelector('input[name="vStatus"]:checked').value,
-        allowedGateIds: String(Array.from(document.querySelectorAll('.v-gate-cb:checked')).map(cb => cb.value).join(',')),
+  // ตรวจสอบรหัสบัตรรถซ้ำ
+  const dup = findDuplicateVehicleCard(cardId, editDbId);
+  if (dup) {
+    checkVehicleIdDuplicateRealtime();
+    return showAlert('รหัสบัตรรถซ้ำ!', `รหัสบัตรรถ "${cardId}" มีอยู่ในระบบแล้ว\n(ทะเบียน: ${dup.vehicleReg || '-'})\n\nกรุณาเปลี่ยนรหัสบัตรใหม่ก่อนบันทึก`, 'error');
+  }
+
+  const data = {
+    cardId: cardId,
+    typeId: typeId,
+    applicantFirstName: fName,
+    applicantLastName: document.getElementById('vApplicantLastName').value.trim(),
+    applicantPosition: document.getElementById('vApplicantPosition').value.trim(),
+    organization: document.getElementById('vOrganization').value.trim(),
+    vehicleReg: reg,
+    issueDate: document.getElementById('vIssueDate').value,
+    expiryDate: document.getElementById('vExpiryDate').value,
+    otherDetails: document.getElementById('vOtherDetails').value.trim(),
+    status: document.querySelector('input[name="vStatus"]:checked').value,
+    allowedGateIds: String(Array.from(document.querySelectorAll('.v-gate-cb:checked')).map(cb => cb.value).join(',')),
     areaAccessIds: String(Array.from(document.querySelectorAll('.v-area-cb:checked')).map(cb => cb.value).join(','))
-    };
+  };
+  if (isEdit) data.id = editDbId;
 
-    showLoader('กำลังบันทึกข้อมูลรถ...');
-    try {
-        let result;
-        if(id) {
-            data.id = id;
-            result = await apiCall('updateVehicle', data);
-            
-            // อัปเดตข้อมูลใน Master Array
-            const mIdx = allVehicles.findIndex(x => Number(x.id) === Number(id));
-            if(mIdx !== -1) allVehicles[mIdx] = result;
-            
-            showToast('แก้ไขข้อมูลรถสำเร็จ', 'success');
-        } else {
-            result = await apiCall('addVehicle', data);
-            allVehicles.unshift(result);
-            showToast('เพิ่มรถใหม่สำเร็จ', 'success');
-        }
-        
-        closeVehicleModal();
-        
-        // บังคับให้ค้นหาและวาดตารางใหม่เพื่อให้ข้อมูลในตารางเป็นปัจจุบัน
-        filterVehiclesTable(); 
+  const tempDbId = Date.now() + Math.floor(Math.random() * 1000);
+  let backupVehicle = null;
 
-    } catch (err) {
-        showToast('เกิดข้อผิดพลาดในการบันทึก', 'error');
-    } finally {
-        hideLoader();
+  if (isEdit) {
+    const idx = allVehicles.findIndex(x => Number(x.id) === editDbId);
+    if (idx !== -1) {
+      backupVehicle = { ...allVehicles[idx] };
+      allVehicles[idx] = { ...allVehicles[idx], ...data, _isSaving: true };
     }
+  } else {
+    allVehicles.unshift({ ...data, id: tempDbId, currentStatus: 'OUT', lastLogTime: '', _isSaving: true });
+  }
+
+  closeVehicleModal();
+  filterVehiclesTable();
+
+  const taskId = 'bgVehCard_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  showBackgroundSaveWidget(taskId, 1, isEdit ? `กำลังแก้ไขบัตรรถ ${cardId}...` : `กำลังเพิ่มบัตรรถ ${cardId}...`);
+
+  let fakePct = 10;
+  const fakeProgress = setInterval(() => {
+    if (fakePct < 90) {
+      fakePct += Math.floor(Math.random() * 18) + 5;
+      if (fakePct > 90) fakePct = 90;
+      const prog = document.getElementById(`${taskId}_progress`);
+      const txt = document.getElementById(`${taskId}_text`);
+      if (prog) prog.style.width = fakePct + '%';
+      if (txt) txt.textContent = `กำลังบันทึกฐานข้อมูล ${fakePct}%...`;
+    }
+  }, 450);
+
+  cardSaveQueue.push({
+    type: 'vehicle',
+    isEdit,
+    editDbId,
+    tempDbId,
+    backupVehicle,
+    payload: data,
+    taskId,
+    fakeProgress
+  });
+  processCardSaveQueue();
+}
+
+// 3. เครื่องยนต์ประมวลผลคิวบันทึกบัตร (บุคคล + ยานพาหนะ) เรียงทีละรายการปลอดภัย
+async function processCardSaveQueue() {
+  if (isProcessingCardSaveQueue || cardSaveQueue.length === 0) return;
+  isProcessingCardSaveQueue = true;
+
+  while (cardSaveQueue.length > 0) {
+    const task = cardSaveQueue[0];
+    try {
+      if (task.type === 'card') {
+        const result = await apiCall(task.isEdit ? 'updateCard' : 'addCard', task.payload, false);
+
+        // แทนที่ข้อมูลชั่วคราวด้วยข้อมูลจริง (ID จริง + ลิงก์ Drive จริง)
+        const targetId = task.isEdit ? task.editDbId : task.tempDbId;
+        const idx = allCards.findIndex(x => Number(x.id) === Number(targetId));
+        if (idx !== -1) {
+          allCards[idx] = { ...allCards[idx], ...result, _isSaving: false };
+        }
+
+        // บันทึกข้อมูลใบหน้า AI (ถ้ามีรูปใหม่และพบใบหน้า)
+        if (task.payload.imageBase64 && task.faceDescriptor) {
+          try {
+            await apiCall('saveSupplementalFace', {
+              cardId: task.payload.cardId,
+              imageBase64: task.payload.imageBase64,
+              faceDescriptor: task.faceDescriptor,
+              faceType: 'main',
+              confidence: 100
+            }, false);
+            initFaceMatcherForWebcam();
+          } catch (faceErr) {
+            console.warn('Face save warning:', faceErr);
+          }
+        }
+
+        if (task.fakeProgress) clearInterval(task.fakeProgress);
+        updateBackgroundSaveWidget(
+          task.taskId,
+          true,
+          task.isEdit ? `แก้ไขบัตร ${task.payload.cardId} สำเร็จ!` : `เพิ่มบัตร ${task.payload.cardId} สำเร็จ!`
+        );
+        if (currentPage === 'manageCards') filterCardsTable();
+
+      } else if (task.type === 'vehicle') {
+        const result = await apiCall(task.isEdit ? 'updateVehicle' : 'addVehicle', task.payload, false);
+        const targetId = task.isEdit ? task.editDbId : task.tempDbId;
+        const idx = allVehicles.findIndex(x => Number(x.id) === Number(targetId));
+        if (idx !== -1) {
+          allVehicles[idx] = { ...allVehicles[idx], ...result, _isSaving: false };
+        }
+
+        if (task.fakeProgress) clearInterval(task.fakeProgress);
+        updateBackgroundSaveWidget(
+          task.taskId,
+          true,
+          task.isEdit ? `แก้ไขบัตรรถ ${task.payload.cardId} สำเร็จ!` : `เพิ่มบัตรรถ ${task.payload.cardId} สำเร็จ!`
+        );
+        if (currentPage === 'manageVehicles') filterVehiclesTable();
+      }
+    } catch (err) {
+      console.error('Card Queue Error:', err);
+      if (task.fakeProgress) clearInterval(task.fakeProgress);
+
+      // Rollback ข้อมูล Optimistic UI กลับสู่สภาพเดิมหากเซิร์ฟเวอร์ปฏิเสธ (เช่น รหัสซ้ำ)
+      if (task.type === 'card') {
+        if (task.isEdit && task.backupCard) {
+          const idx = allCards.findIndex(x => Number(x.id) === Number(task.editDbId));
+          if (idx !== -1) allCards[idx] = task.backupCard;
+        } else if (!task.isEdit) {
+          allCards = allCards.filter(x => Number(x.id) !== Number(task.tempDbId));
+          if (cardStats.total > 0) cardStats.total--;
+        }
+        if (currentPage === 'manageCards') filterCardsTable();
+      } else if (task.type === 'vehicle') {
+        if (task.isEdit && task.backupVehicle) {
+          const idx = allVehicles.findIndex(x => Number(x.id) === Number(task.editDbId));
+          if (idx !== -1) allVehicles[idx] = task.backupVehicle;
+        } else if (!task.isEdit) {
+          allVehicles = allVehicles.filter(x => Number(x.id) !== Number(task.tempDbId));
+        }
+        if (currentPage === 'manageVehicles') filterVehiclesTable();
+      }
+
+      updateBackgroundSaveWidget(task.taskId, false, '', `บันทึก ${task.payload.cardId} ไม่สำเร็จ`);
+      showAlert(`บันทึก ${task.payload.cardId} ไม่สำเร็จ`, err.message || 'กรุณาตรวจสอบข้อมูลและลองใหม่อีกครั้ง', 'error');
+    } finally {
+      cardSaveQueue.shift();
+    }
+    await new Promise(r => setTimeout(r, 300));
+  }
+
+  isProcessingCardSaveQueue = false;
 }
 // -------------------------------
 	  /**
@@ -4636,6 +4761,7 @@ function populateVehicleModal(v) {
         document.getElementById('vGenYear').value = '';
     }
     document.getElementById('vCardIdInp').value = v.cardId;
+	checkVehicleIdDuplicateRealtime(); // <-- วางต่อจากบรรทัดนี้ครับ
 
     // โหลดประเภทบัตรรถ
     document.getElementById('vTypeInp').innerHTML = typeVehicles.map(t => 
@@ -6558,7 +6684,10 @@ function renderCardsTable() {
             <td class="p-3 text-center">
                 <input type="checkbox" value="${c.id}" ${selectedCardsArray.includes(parseInt(c.id)) ? 'checked' : ''} onchange="toggleCardSelection(${c.id}, this.checked)" class="card-delete-cb w-4 h-4 rounded text-red-600 cursor-pointer">
             </td>
-            <td class="p-3 text-sm font-black text-gray-800 select-all">${c.cardId}</td>
+            <td class="p-3 text-sm font-black text-gray-800 select-all">
+  ${c.cardId}
+  ${c._isSaving ? `<span class="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 text-[9px] font-bold animate-pulse">กำลังบันทึก...</span>` : ''}
+</td>
             <td class="p-3 text-sm font-bold text-gray-800">${c.firstName} ${c.lastName}</td>
             <td class="p-3 text-xs text-sky-600 font-medium">${c.organization||'-'}</td>
             <td class="p-3 text-xs text-gray-600 font-bold"><span class="bg-gray-100 px-2 py-1 rounded border">${t.typeName}</span></td>
@@ -6598,20 +6727,106 @@ function renderCardsTable() {
     lucide.createIcons();
 }
 
-    // --- Card Auto Gen ID Logic ---
-    function updateCardIdPreview() {
-        const p = document.getElementById('cardGenPrefix').value.toUpperCase().trim();
-        let n = document.getElementById('cardGenNum').value;
-        const y = document.getElementById('cardGenYear').value;
-        
-        if(n) { n = parseInt(n); n = n >= 1000 ? n.toString() : n.toString().padStart(3, '0'); }
-        
-        // ต่อข้อความโดยมี / ขั้นก่อนปี พ.ศ.
-        let result = p + (n||'');
-        if(y) result += '/' + y;
-        
-        document.getElementById('cardIdInp').value = result;
-    }
+    // =========================================================================
+// ระบบตรวจสอบรหัสบัตรซ้ำ + คิวบันทึกเบื้องหลัง (Non-blocking Card & Vehicle Queue)
+// =========================================================================
+let cardSaveQueue = [];
+let isProcessingCardSaveQueue = false;
+
+// ค้นหาบัตรบุคคลที่รหัสซ้ำ (เช็กทั้งใน allCards และในคิวที่กำลังบันทึกอยู่)
+function findDuplicatePersonCard(cardId, excludeDbId = null) {
+  const target = String(cardId || '').replace(/^'/, '').trim().toUpperCase();
+  if (!target) return null;
+
+  const foundInDb = allCards.find(c => {
+    if (excludeDbId !== null && Number(c.id) === Number(excludeDbId)) return false;
+    return String(c.cardId || '').replace(/^'/, '').trim().toUpperCase() === target;
+  });
+  if (foundInDb) return foundInDb;
+
+  const foundInQueue = cardSaveQueue.find(q => {
+    if (q.type !== 'card') return false;
+    if (excludeDbId !== null && Number(q.editDbId) === Number(excludeDbId)) return false;
+    return String(q.payload.cardId || '').replace(/^'/, '').trim().toUpperCase() === target;
+  });
+  return foundInQueue ? foundInQueue.payload : null;
+}
+
+// ค้นหาบัตรรถที่รหัสซ้ำ (เช็กทั้งใน allVehicles และในคิวที่กำลังบันทึกอยู่)
+function findDuplicateVehicleCard(cardId, excludeDbId = null) {
+  const target = String(cardId || '').replace(/^'/, '').trim().toUpperCase();
+  if (!target) return null;
+
+  const foundInDb = allVehicles.find(v => {
+    if (excludeDbId !== null && Number(v.id) === Number(excludeDbId)) return false;
+    return String(v.cardId || '').replace(/^'/, '').trim().toUpperCase() === target;
+  });
+  if (foundInDb) return foundInDb;
+
+  const foundInQueue = cardSaveQueue.find(q => {
+    if (q.type !== 'vehicle') return false;
+    if (excludeDbId !== null && Number(q.editDbId) === Number(excludeDbId)) return false;
+    return String(q.payload.cardId || '').replace(/^'/, '').trim().toUpperCase() === target;
+  });
+  return foundInQueue ? foundInQueue.payload : null;
+}
+
+// เตือนรหัสซ้ำแบบ Real-time ขณะกำลังพิมพ์รหัสบัตรบุคคล
+function checkCardIdDuplicateRealtime() {
+  const inp = document.getElementById('cardIdInp');
+  const warn = document.getElementById('cardIdDupWarning');
+  if (!inp || !warn) return;
+
+  const cardId = inp.value.trim().toUpperCase();
+  const editId = document.getElementById('editCardDbId').value;
+  const dup = findDuplicatePersonCard(cardId, editId ? parseInt(editId) : null);
+
+  if (dup) {
+    warn.innerHTML = `<i data-lucide="alert-triangle" class="w-3.5 h-3.5 inline mr-1"></i> รหัสบัตร "${cardId}" มีอยู่ในระบบแล้ว (${dup.firstName || ''} ${dup.lastName || ''})`;
+    warn.classList.remove('hidden');
+    inp.classList.remove('border-green-400', 'bg-green-50', 'text-green-900');
+    inp.classList.add('border-red-500', 'bg-red-50', 'text-red-700');
+    if (window.lucide) lucide.createIcons();
+  } else {
+    warn.classList.add('hidden');
+    inp.classList.remove('border-red-500', 'bg-red-50', 'text-red-700');
+    inp.classList.add('border-green-400', 'bg-green-50', 'text-green-900');
+  }
+}
+
+// เตือนรหัสซ้ำแบบ Real-time ขณะกำลังพิมพ์รหัสบัตรรถ
+function checkVehicleIdDuplicateRealtime() {
+  const inp = document.getElementById('vCardIdInp');
+  const warn = document.getElementById('vCardIdDupWarning');
+  if (!inp || !warn) return;
+
+  const cardId = inp.value.trim().toUpperCase();
+  const editId = document.getElementById('editVehicleDbId').value;
+  const dup = findDuplicateVehicleCard(cardId, editId ? parseInt(editId) : null);
+
+  if (dup) {
+    warn.innerHTML = `<i data-lucide="alert-triangle" class="w-3.5 h-3.5 inline mr-1"></i> รหัสบัตรรถ "${cardId}" มีอยู่ในระบบแล้ว (${dup.vehicleReg || ''})`;
+    warn.classList.remove('hidden');
+    inp.classList.remove('border-blue-400', 'bg-blue-50', 'text-blue-900');
+    inp.classList.add('border-red-500', 'bg-red-50', 'text-red-700');
+    if (window.lucide) lucide.createIcons();
+  } else {
+    warn.classList.add('hidden');
+    inp.classList.remove('border-red-500', 'bg-red-50', 'text-red-700');
+    inp.classList.add('border-blue-400', 'bg-blue-50', 'text-blue-900');
+  }
+}
+
+function updateCardIdPreview() {
+  const p = document.getElementById('cardGenPrefix').value.toUpperCase().trim();
+  let n = document.getElementById('cardGenNum').value;
+  const y = document.getElementById('cardGenYear').value;
+  if (n) { n = parseInt(n); n = n >= 1000 ? n.toString() : n.toString().padStart(3, '0'); }
+  let result = p + (n || '');
+  if (y) result += '/' + y;
+  document.getElementById('cardIdInp').value = result;
+  checkCardIdDuplicateRealtime();
+}
 
     function openCardModal() {
     removeCardImage(); 
@@ -6638,6 +6853,7 @@ function renderCardsTable() {
     document.getElementById('cardGenNum').value = maxNum + 1;
     document.getElementById('cardGenYear').value = currentYear;
     updateCardIdPreview();
+	checkCardIdDuplicateRealtime(); // <-- วางต่อจากบรรทัด updateCardIdPreview();
     
     const typeSel = document.getElementById('cardTypeInp');
     typeSel.innerHTML = typeCards.map(t => `<option value="${t.id}">${t.typeName}</option>`).join('');
@@ -6720,6 +6936,7 @@ function renderCardsTable() {
     }
 
     document.getElementById('cardIdInp').value = c.cardId;
+	   checkCardIdDuplicateRealtime(); // <-- วางต่อจากบรรทัดนี้ครับ
     document.getElementById('cardTypeInp').innerHTML = typeCards.map(t => `<option value="${t.id}" ${parseInt(t.id)===parseInt(c.typeId)?'selected':''}>${t.typeName}</option>`).join('');
     
     document.getElementById('cardFirstName').value = c.firstName || ''; 
@@ -6811,103 +7028,102 @@ function renderCardsTable() {
  * ฟังก์ชันบันทึกข้อมูลบัตร (Add/Update) 1 รายการ
  * อัปเกรด: ป้องกันกดซ้ำ, โชว์ Alert สวยงาม, และแก้ปัญหาจอค้าง
  */
+// 1. ฟังก์ชันบันทึกบัตรบุคคลแบบ Non-blocking (ตรวจสอบรหัสซ้ำ + ปิดหน้าต่างทันที)
 async function saveCard() {
-    const id = document.getElementById('editCardDbId').value;
-    const cardId = document.getElementById('cardIdInp').value.trim().toUpperCase();
-    const fName = document.getElementById('cardFirstName').value.trim();
-    const typeId = document.getElementById('cardTypeInp').value;
-    
-    // ตรวจสอบข้อมูลเบื้องต้น
-    if(!cardId || !fName || !typeId) return showToast('กรุณากรอกข้อมูลให้ครบ', 'error');
+  const id = document.getElementById('editCardDbId').value;
+  const isEdit = !!id;
+  const editDbId = isEdit ? parseInt(id) : null;
+  const cardId = document.getElementById('cardIdInp').value.trim().toUpperCase();
+  const fName = document.getElementById('cardFirstName').value.trim();
+  const typeId = document.getElementById('cardTypeInp').value;
 
-    // --- 1. ป้องกันกดซ้ำ (Disable Button) ---
-    const btnSave = document.querySelector('#cardModal button[onclick="saveCard()"]');
-    if (btnSave) {
-        btnSave.disabled = true;
-        btnSave.classList.add('opacity-50', 'cursor-not-allowed');
-        btnSave.innerHTML = '<i class="spinner inline-block w-4 h-4 border-2 border-white/30 border-t-white mr-2"></i> กำลังบันทึก...';
+  if (!cardId || !fName || !typeId) return showToast('กรุณากรอกข้อมูลให้ครบ', 'error');
+
+  // ตรวจสอบรหัสบัตรซ้ำทันทีก่อนปิด Modal (ไม่ล้างข้อมูลที่กรอกไว้)
+  const dup = findDuplicatePersonCard(cardId, editDbId);
+  if (dup) {
+    checkCardIdDuplicateRealtime();
+    return showAlert('รหัสบัตรซ้ำ!', `รหัสบัตร "${cardId}" มีอยู่ในระบบแล้ว\n(${dup.firstName || ''} ${dup.lastName || ''})\n\nกรุณาเปลี่ยนรหัสบัตรใหม่ก่อนบันทึก`, 'error');
+  }
+
+  const d = {
+    cardId: cardId,
+    typeId: typeId,
+    firstName: fName,
+    lastName: document.getElementById('cardLastName').value.trim(),
+    position: document.getElementById('cardPosition').value.trim(),
+    organization: document.getElementById('cardOrg').value.trim(),
+    vehicleReg: document.getElementById('cardVehicle').value.trim(),
+    areaAccessIds: Array.from(document.querySelectorAll('.input-area-cb:checked')).map(cb => cb.value).join(','),
+    canDrive: document.getElementById('cardCanDrive').checked,
+    issueDate: document.getElementById('cardIssueDate').value,
+    expiryDate: document.getElementById('cardExpiryDate').value,
+    status: document.querySelector('input[name="cardStatusInp"]:checked').value,
+    imageBase64: tempCardImageBase64,
+    removeImage: isRemovingCardImage
+  };
+  if (isEdit) d.id = editDbId;
+
+  const faceDescSnapshot = tempFaceDescriptor;
+  const tempDbId = Date.now() + Math.floor(Math.random() * 1000);
+  let backupCard = null;
+
+  // Optimistic UI: อัปเดตตารางทันที 0 วินาที
+  if (isEdit) {
+    const idx = allCards.findIndex(x => Number(x.id) === editDbId);
+    if (idx !== -1) {
+      backupCard = { ...allCards[idx] };
+      allCards[idx] = {
+        ...allCards[idx],
+        ...d,
+        imageUrl: d.imageBase64 ? d.imageBase64 : (d.removeImage ? '' : allCards[idx].imageUrl),
+        _isSaving: true
+      };
     }
-
-    const d = {
-        cardId: cardId, 
-        typeId: typeId, 
-        firstName: fName, 
-        lastName: document.getElementById('cardLastName').value.trim(),
-        position: document.getElementById('cardPosition').value.trim(),
-        organization: document.getElementById('cardOrg').value.trim(), 
-        vehicleReg: document.getElementById('cardVehicle').value.trim(),
-        areaAccessIds: Array.from(document.querySelectorAll('.input-area-cb:checked')).map(cb => cb.value).join(','),
-        canDrive: document.getElementById('cardCanDrive').checked,
-        issueDate: document.getElementById('cardIssueDate').value, 
-        expiryDate: document.getElementById('cardExpiryDate').value,
-        status: document.querySelector('input[name="cardStatusInp"]:checked').value,
-        imageBase64: tempCardImageBase64, 
-        removeImage: isRemovingCardImage    
+  } else {
+    const optimisticCard = {
+      ...d,
+      id: tempDbId,
+      currentStatus: 'OUT',
+      lastLogTime: '',
+      imageUrl: d.imageBase64 || '',
+      _isSaving: true
     };
+    allCards.unshift(optimisticCard);
+    cardStats.total++;
+  }
 
-    showLoader('กำลังบันทึกข้อมูล...');
-    let isSuccess = false;
-    let actionText = id ? "แก้ไขข้อมูลบัตร" : "เพิ่มบัตรใหม่";
-    
-    try {
-        let result;
-        if(id) { 
-            d.id = parseInt(id); 
-            result = await apiCall('updateCard', d); 
-            const idx = allCards.findIndex(x => Number(x.id) == Number(result.id)); 
-            if(idx !== -1) allCards[idx] = { ...allCards[idx], ...result }; 
+  closeCardModal();
+  filterCardsTable();
 
-            if (tempCardImageBase64 && tempFaceDescriptor) {
-                await apiCall('saveSupplementalFace', {
-                    cardId: cardId, imageBase64: tempCardImageBase64,
-                    faceDescriptor: tempFaceDescriptor, faceType: 'main', confidence: 100
-                }, false); 
-            }
-        } else { 
-            result = await apiCall('addCard', d); 
-            allCards.unshift(result); 
-            cardStats.total++; 
+  // แสดงสถานะที่มุมขวาล่างจอ
+  const taskId = 'bgCard_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  showBackgroundSaveWidget(taskId, 1, isEdit ? `กำลังแก้ไขบัตร ${cardId}...` : `กำลังเพิ่มบัตร ${cardId}...`);
 
-            if (tempCardImageBase64 && tempFaceDescriptor) {
-                await apiCall('saveSupplementalFace', {
-                    cardId: cardId, imageBase64: tempCardImageBase64,
-                    faceDescriptor: tempFaceDescriptor, faceType: 'main', confidence: 100
-                }, false);
-            }
-        }
-        
-        isSuccess = true; // ทำเครื่องหมายว่าสำเร็จ
-
-    } catch (err) {
-        console.error("Save Card Error:", err);
-        showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
-    } finally {
-        hideLoader();
-        
-        // --- 2. คืนค่าปุ่มให้กลับมากดได้ปกติ ---
-        if (btnSave) {
-            btnSave.disabled = false;
-            btnSave.classList.remove('opacity-50', 'cursor-not-allowed');
-            btnSave.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i> บันทึกข้อมูล';
-            if (window.lucide) lucide.createIcons();
-        }
-
-        // --- 3. การจัดการหน้าจอเมื่อสำเร็จ (แก้ปัญหาจอค้าง) ---
-        if (isSuccess) {
-            // ปิด Modal แบบทันที
-            closeCardModal(); 
-            
-            // แสดง Pop-up สวยๆ เด้งขึ้นมากลางจอ
-            showAlert('บันทึกสำเร็จ!', `${actionText} ของคุณ ${fName} ลงในระบบเรียบร้อยแล้ว`, 'success');
-            
-            // ใช้เทคนิค setTimeout เพื่อให้บราวเซอร์วาดหน้าจอ (ปิดฟอร์ม/เปิด Alert) ให้เสร็จก่อน
-            // แล้วค่อยไปแอบโหลดตารางและ AI เบื้องหลัง (ป้องกันอาการค้างกระตุก)
-            setTimeout(() => {
-                filterCardsTable(); 
-                initFaceMatcherForWebcam();
-            }, 100);
-        }
+  let fakePct = 10;
+  const fakeProgress = setInterval(() => {
+    if (fakePct < 90) {
+      fakePct += Math.floor(Math.random() * 18) + 5;
+      if (fakePct > 90) fakePct = 90;
+      const prog = document.getElementById(`${taskId}_progress`);
+      const txt = document.getElementById(`${taskId}_text`);
+      if (prog) prog.style.width = fakePct + '%';
+      if (txt) txt.textContent = `กำลังบันทึกฐานข้อมูล ${fakePct}%...`;
     }
+  }, 450);
+
+  cardSaveQueue.push({
+    type: 'card',
+    isEdit,
+    editDbId,
+    tempDbId,
+    backupCard,
+    payload: d,
+    faceDescriptor: faceDescSnapshot,
+    taskId,
+    fakeProgress
+  });
+  processCardSaveQueue();
 }
 
     async function deleteCard(id) {
@@ -10039,24 +10255,8 @@ saveTypeCard = async function() {
         // >>> สิ้นสุดส่วนที่เพิ่ม <<<
     }
     
-
-    const originalSaveCard = saveCard;
-    saveCard = async function() {
-        const oldApiCall = window.apiCall;
-        window.apiCall = async function(action, data, hide) {
-            data.position = document.getElementById('cardPosition').value.trim();
-            data.canDrive = document.getElementById('cardCanDrive').checked;
-            
-            // รวบรวมหมายเลขพื้นที่ที่ติ๊กถูก แล้วคั่นด้วยคอมม่า (เช่น "1,5")
-            const checkedBoxes = Array.from(document.querySelectorAll('.input-area-cb:checked')).map(cb => cb.value);
-            data.areaAccessIds = checkedBoxes.join(',');
-            
-            return oldApiCall(action, data, hide);
-        };
-        await originalSaveCard();
-        window.apiCall = oldApiCall;
-    }
-///////////////
+// >>> ค้นหาและลบบล็อกนี้ทิ้งทั้งหมด <<<ลบบล็อก originalSaveCard ตัวเก่าที่คอยครอบ window.apiCall ออก!
+   
 //////////////
 // ==========================================
     // JS: อัปเดตการตั้งค่า & การจัดการจุดเข้าออก (Gate)
