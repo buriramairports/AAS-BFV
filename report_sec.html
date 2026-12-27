@@ -1457,7 +1457,7 @@
   </div>
 
   <!-- Modal Lightbox รูปภาพ -->
-  <div id="modalLightbox" class="fixed inset-0 z-[115] hidden flex flex-col bg-black/95 backdrop-blur-md">
+  <div id="modalLightbox" class="fixed inset-0 z-[145] hidden flex flex-col bg-black/95 backdrop-blur-md">
     <div class="p-4 flex justify-between items-center text-white shrink-0">
       <span id="lightboxIndex" class="text-xs font-black bg-white/20 px-3 py-1 rounded-full">1 / 1</span>
       <button onclick="closeLightbox()" class="p-2 hover:bg-white/20 rounded-full transition"><i data-lucide="x" class="w-6 h-6"></i></button>
@@ -2009,10 +2009,19 @@ function showPatrolSuccessSummaryModal(payload, recordId, timestampStr, customPh
   const photos = customPhotos !== null ? customPhotos : (selectedFormPhotos || []);
   document.getElementById('sumModalPhotoCount').textContent = `${photos.length} รูป`;
 
-  photos.forEach(src => {
+  // สร้างข้อความคำอธิบายใต้ภาพในแกลลอรี่
+  const lightboxCaption = `${payload.roundName || ''} • ${payload.officerName || ''}`;
+
+  photos.forEach((src, idx) => {
     const img = document.createElement('img');
+    // หน้าสรุปใช้ภาพย่อ s200 เพื่อให้โหลดไว
     img.src = (src && src.startsWith('data:image')) ? src : getPatrolThumbUrl(src, 200);
-    img.className = 'w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 shadow-sm';
+    img.className = 'w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 shadow-sm cursor-pointer hover:scale-105 hover:border-blue-400 transition';
+    img.title = `คลิกเพื่อดูรูปใหญ่ (${idx + 1}/${photos.length})`;
+
+    // คลิกเพื่อเปิดดูรูปภาพความละเอียดสูงแบบแกลลอรี่ (กดเลื่อนซ้าย-ขวาได้)
+    img.onclick = () => openLightboxForUrls(photos, lightboxCaption, idx);
+
     photoContainer.appendChild(img);
   });
 
